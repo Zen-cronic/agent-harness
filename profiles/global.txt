@@ -1,0 +1,20 @@
+# Skills linked into ~/.agents/skills and ~/.claude/skills by ./install.sh global.
+# One name per line; "*" means every skill in skills/.
+attempts-log
+change-request
+commit-split
+compose-check
+designer
+disk-cleanup
+docs-pass
+load-pass
+log-scrub
+pr-brief
+product-signals
+prompt-scars
+review-lgtm
+security-pass
+spec-to-tests
+team-brief
+team-message
+weekly-standup
