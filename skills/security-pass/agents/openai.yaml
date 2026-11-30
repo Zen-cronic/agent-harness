@@ -1,0 +1,4 @@
+interface:
+  display_name: "Security Pass"
+  short_description: "Secrets, static analysis, dependency and image scans, authz and validation checks"
+  default_prompt: "Use $security-pass to run a security pass on this project."
