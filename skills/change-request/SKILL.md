@@ -20,11 +20,11 @@ A requirement change re-enters the feature loop at `spec-to-tests`. Never patch 
 1. **Pin both versions.** Get the old requirements (the trace table, the spec at its last commit) and the new ones. Number the new list in the same scheme (`R1`, `R2`, ... from `spec-to-tests`).
 2. **Diff them** into a table: each requirement marked `unchanged`, `changed`, `added` or `removed`, with old and new wording side by side.
 3. **Assess impact** for each changed, added or removed row:
-   - tests to change, add or delete (from the trace table);
-   - code paths affected (`path:line`);
-   - stored data and migrations (existing rows that no longer fit);
-   - public interfaces and clients (API shape, CLI flags, events);
-   - docs and `FACTS.md` claims that become false;
+   - tests to change, add or delete (from the trace table)
+   - code paths affected (`path:line`)
+   - stored data and migrations (existing rows that no longer fit)
+   - public interfaces and clients (API shape, CLI flags, events)
+   - docs and `FACTS.md` claims that become false
    - effort (S, M, L) and risk.
    Show the table to the human when anything touches stored data, a public interface, or more than about a day of work.
 4. **Update tests first.** Follow `spec-to-tests` for the changed rows. Run them and confirm the new ones fail for the right reason.

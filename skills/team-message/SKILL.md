@@ -9,7 +9,7 @@ One message, right for its platform, in the user's tone. Settings come from `~/.
 
 ## Rules that always hold
 
-- **Never send without approval.** Slack: draft only. Discord: return paste-ready text; post through a webhook only after the user approves this exact text in this session.
+- **Never send without approval.** Slack: draft only. Discord: return paste-ready text. Post through a webhook only after the user approves this exact text in this session.
 - **Brief, warm, direct.** Lead with what happened or what you need. Short lines, one idea each. Usually three to eight lines.
 - **No AI-sounding openers or closers:** no "I hope this finds you well", "Exciting news!", "Just wanted to", "Quick update:", "Let me know if you have any questions", "Happy to help". Start with the point.
 - **No decorative glyphs:** no arrow glyphs (the right arrow, the slanted arrow, single or double chevrons) and no middle-dot separators. No emoji unless the user's own posts use them. No em or en dashes.

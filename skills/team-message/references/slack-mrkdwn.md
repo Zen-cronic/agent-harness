@@ -11,7 +11,7 @@ Source: Slack's formatting guide, https://docs.slack.dev/messaging/formatting-me
 | Code block | three backticks on their own lines | No language highlighting. |
 | Quote | `> quoted line` | |
 | Link with text | `<https://example.com\|text>` | A bare URL also links. `[text](url)` does not work in mrkdwn. |
-| Mention a person | `<@U012AB3CD>` | Needs the user id. Look it up; never invent it. |
+| Mention a person | `<@U012AB3CD>` | Needs the user id. Look it up. Never invent it. |
 | Mention a channel | `<#C123ABC456>` | Needs the channel id. |
 | Notify the channel | `<!here>`, `<!channel>` | Only when the user asks. |
 | Date in reader's time zone | `<!date^1700000000^{date_short} {time}\|fallback>` | |

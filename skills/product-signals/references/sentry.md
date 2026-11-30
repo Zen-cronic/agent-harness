@@ -18,8 +18,8 @@ Checked against Sentry's docs on 2026-11-29. Re-check before relying on a tool n
 
 ## CLI
 
-- The newer `sentry` CLI (https://cli.sentry.dev/getting-started/): install with `brew install getsentry/tools/sentry` or `npm install -g sentry`; log in with `sentry auth`. Issues: `sentry issue list <org>/<project> --query "is:unresolved" --sort user --period 7d -n 20` (https://cli.sentry.dev/commands/issue/).
-- The older `sentry-cli` (https://docs.sentry.io/cli/installation/, https://docs.sentry.io/cli/configuration/): `brew install getsentry/tools/sentry-cli`; auth with `SENTRY_AUTH_TOKEN`, plus `SENTRY_ORG` and `SENTRY_PROJECT`. `sentry-cli issues list --query "is:unresolved"` and `sentry-cli releases list`.
+- The newer `sentry` CLI (https://cli.sentry.dev/getting-started/): install with `brew install getsentry/tools/sentry` or `npm install -g sentry`. Log in with `sentry auth`. Issues: `sentry issue list <org>/<project> --query "is:unresolved" --sort user --period 7d -n 20` (https://cli.sentry.dev/commands/issue/).
+- The older `sentry-cli` (https://docs.sentry.io/cli/installation/, https://docs.sentry.io/cli/configuration/): `brew install getsentry/tools/sentry-cli`. Auth with `SENTRY_AUTH_TOKEN`, plus `SENTRY_ORG` and `SENTRY_PROJECT`. `sentry-cli issues list --query "is:unresolved"` and `sentry-cli releases list`.
 
 ## REST API
 
@@ -46,4 +46,4 @@ The search-syntax page does not list an `is:regressed` filter, so read regressio
 
 ## Release health in the fix list
 
-Report crash-free sessions and users for the newest release and the one before, with the session counts, so a small release does not look like a big change. A drop of more than about one point with at least a few hundred sessions is worth an item; below that, mention it in the summary only.
+Report crash-free sessions and users for the newest release and the one before, with the session counts, so a small release does not look like a big change. A drop of more than about one point with at least a few hundred sessions is worth an item. Below that, mention it in the summary only.

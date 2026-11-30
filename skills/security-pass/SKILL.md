@@ -1,23 +1,23 @@
 ---
 name: security-pass
-description: Run a security pass on a TypeScript or Python project before merge or release - secret scanning (gitleaks), static analysis (semgrep), dependency audit (npm audit, pip-audit), container image scan (trivy), plus checks that authorization, rate limits and input validation are tested and that secrets come only from the environment, and a payments checklist when a change touches checkout, charges, refunds, saved cards or payment webhooks. Use at the checks step of feature-to-merge, before a release or deploy, after adding a dependency or endpoint, or when the user asks for a security review.
+description: Run a security pass on a TypeScript or Python project before merge or release: secret scanning (gitleaks), static analysis (semgrep), dependency audit (npm audit, pip-audit), container image scan (trivy), plus checks that authorization, rate limits and input validation are tested and that secrets come only from the environment, and a payments checklist when a change touches checkout, charges, refunds, saved cards or payment webhooks. Use at the checks step of feature-to-merge, before a release or deploy, after adding a dependency or endpoint, or when the user asks for a security review.
 ---
 
 # Security pass
 
-A repeatable pass with tools first, then the checks tools cannot do. Report findings with severity, evidence and a fix; fix only what the user approves or what the task already covers.
+A repeatable pass with tools first, then the checks tools cannot do. Report findings with severity, evidence and a fix. Fix only what the user approves or what the task already covers.
 
 ## Rules that always hold
 
-- **Never print a secret.** Run scanners with redaction (`gitleaks --redact`). Report the file, line and rule, never the value. If a real secret is found in history, tell the human to rotate it first; removing it from git does not make it safe.
+- **Never print a secret.** Run scanners with redaction (`gitleaks --redact`). Report the file, line and rule, never the value. If a real secret is found in history, tell the human to rotate it first. Removing it from git does not make it safe.
 - **Secrets only from the environment or a secret store.** Any key, token, password or connection string in code, tests, fixtures, docs, Dockerfiles or compose files is a finding. `.env.example` holds names and placeholders only.
 - **Read-only by default.** Do not run `npm audit fix`, upgrade packages, or rewrite history without approval. Propose the change with its risk.
 - **A tool that is not installed is a gap, not a pass.** Say which tools ran, with versions, and which did not.
-- Do not send code to a third-party service the user has not approved. `semgrep scan --config auto` fetches rules from the Semgrep Registry and sends the project URL to it; offer `--config p/default` with metrics off, or a local rules file, when that matters.
+- Do not send code to a third-party service the user has not approved. `semgrep scan --config auto` fetches rules from the Semgrep Registry and sends the project URL to it. Offer `--config p/default` with metrics off, or a local rules file, when that matters.
 
 ## 1. Tools
 
-Run what applies; commands and install lines are in `references/tools.md`.
+Run what applies. Commands and install lines are in `references/tools.md`.
 
 | Area | Command | Finding when |
 |---|---|---|

@@ -1,6 +1,6 @@
 ---
 name: e2e-browser
-description: Check a user flow end to end in a real browser against a provider's sandbox, in two layers - a scripted Playwright run (a template whose worked example is a payment checkout - happy path, a declined card and its recovery, a saved-method repeat purchase and a refund) and a browser-agent check that drives the same flow and confirms that what the user saw matches what the sandbox API or the app recorded. Refuses to start when a key looks live. Use at the checks step of feature-to-merge when a user-facing flow changed, before releasing a checkout, sign-up or other money or account flow, after changing payment code, or when the user asks for an end-to-end or browser test.
+description: Check a user flow end to end in a real browser against a provider's sandbox, in two layers: a scripted Playwright run (a template whose worked example is a payment checkout: happy path, a declined card and its recovery, a saved-method repeat purchase and a refund), then a browser-agent check that drives the same flow and confirms that what the user saw matches what the sandbox API or the app recorded. Refuses to start when a key looks live. Use at the checks step of feature-to-merge when a user-facing flow changed, before releasing a checkout, sign-up or other money or account flow, after changing payment code, or when the user asks for an end-to-end or browser test.
 ---
 
 # End-to-end browser checks
@@ -85,7 +85,7 @@ A trace holds page snapshots and network traffic for every step, so anything typ
 
 ## 2. Browser-agent layer: flow-checker
 
-After the scripted run passes, start the `flow-checker` agent in a fresh context. Give it only the brief below. It drives the flow in a real browser, through Claude Code's Chrome integration or Playwright MCP (setup, flags and which to pick are in `references/browser-agent.md`), and never sees the spec file or this conversation, so it checks what a user would see rather than what the script asserts.
+After the scripted run passes, start the `flow-checker` agent in a new session. Give it only the brief below. It drives the flow in a real browser, through Claude Code's Chrome integration or Playwright MCP (setup, flags and which to pick are in `references/browser-agent.md`), and never sees the spec file or this conversation, so it checks what a user would see rather than what the script asserts.
 
 ```text
 Flow: checkout. Paths: happy path, declined card then recovery, saved-method repeat purchase, refund.

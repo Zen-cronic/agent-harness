@@ -1,6 +1,11 @@
 # Discord markdown and webhooks
 
-Sources (checked 2026-11-29): message object and flags, https://docs.discord.com/developers/resources/message; webhooks, https://docs.discord.com/developers/resources/webhook; markdown, https://support.discord.com/hc/en-us/articles/210298617; embed suppression, https://support.discord.com/hc/en-us/articles/206342858.
+Sources (checked 2026-11-29):
+
+- message object and flags: https://docs.discord.com/developers/resources/message
+- webhooks: https://docs.discord.com/developers/resources/webhook
+- markdown: https://support.discord.com/hc/en-us/articles/210298617
+- embed suppression: https://support.discord.com/hc/en-us/articles/206342858
 
 | Want | Write | Notes |
 |---|---|---|
@@ -8,17 +13,17 @@ Sources (checked 2026-11-29): message object and flags, https://docs.discord.com
 | Italic | `*italic*` or `_italic_` | |
 | Underline | `__underline__` | |
 | Strikethrough | `~~strike~~` | |
-| Heading | `# Big`, `## Medium`, `### Small` | A space after the hashes is required. |
+| Heading | `# Big`, `## Medium`, `### Small` | Needs a space after the hashes. |
 | Subtext | `-# small grey line` | |
 | Masked link | `[text](https://example.com)` | |
-| No preview embed | `<https://example.com>` | Angle brackets stop the embed for that link. |
+| No preview embed | `<https://example.com>` | Angle brackets stop that link's embed. |
 | Quote | `> line`, `>>> rest of message` | |
 | Spoiler | `\|\|hidden\|\|` | |
 | Lists | `- item`, `1. item` | |
 | Code | `` `code` ``, fenced blocks with a language | |
 | Mentions | `<@user_id>`, `<#channel_id>`, `<@&role_id>` | Never invent an id. |
 
-Limit: message `content` is at most 2,000 characters through the API and webhooks.
+Message `content` is at most 2,000 characters through the API and webhooks.
 
 ## Webhook
 

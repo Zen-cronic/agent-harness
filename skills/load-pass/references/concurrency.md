@@ -35,11 +35,11 @@ What breaks when requests overlap, how to test it, and the usual fix.
 - Serverless and many-worker setups need a pooler (PgBouncer, a managed proxy) or a small per-instance pool.
 - Every connection is released on error (use the driver's transaction helper or `try/finally`).
 - Watch pool wait time under load. Rising wait with idle CPU means pool starvation or long transactions.
-- Node: one pool per process, created once, not per request. Python: one engine per process; with async drivers, do not share a connection across tasks.
+- Node: one pool per process, created once, not per request. Python: one engine per process. With async drivers, do not share a connection across tasks.
 
 ## Other overlap bugs
 
 - Background jobs picked up twice: claim with `UPDATE ... WHERE status = 'queued' ... RETURNING` or `SKIP LOCKED`.
 - Caches: a stampede on expiry (use a lock or stale-while-revalidate), and stale reads after a write.
-- Files and uploads: two writers to the same path; use unique names and atomic renames.
-- Time: ordering by timestamp with ties; use a sequence or a tiebreaker column.
+- Files and uploads: two writers to the same path. Use unique names and atomic renames.
+- Time: ordering by timestamp with ties. Use a sequence or a tiebreaker column.

@@ -24,7 +24,7 @@ Read the runtime shape first. Familiarity with a host is not a reason to choose 
 
 - **Listen on `0.0.0.0`** inside the container. `127.0.0.1` is unreachable from other containers and the host.
 - **Run as a non-root user.**
-- **One replica for stateful processes.** Two socket clients double-post; two schedulers double-run; two meters double-count.
+- **One replica for stateful processes.** Two socket clients double-post. Two schedulers double-run. Two meters double-count.
 - **Persistent volume for an embedded database,** with the database path pointing into it.
 - **Start command:** a seed or migration failure should not block the app from starting, so you can diagnose from a running instance. Chain with `;` or run migrations as a separate one-shot service whose failure is visible.
 - **Signals:** use an init (`--init`, `tini`) or exec-form `CMD` so the app receives `SIGTERM` and shuts down cleanly.
@@ -33,7 +33,7 @@ Read the runtime shape first. Familiarity with a host is not a reason to choose 
 
 - Every service others depend on has a `healthcheck`, and dependents use `depends_on: { db: { condition: service_healthy } }`.
 - The health endpoint checks what the app needs (database reachable) without heavy work, and returns non-2xx when not ready.
-- The healthcheck command exists in the image (`curl` or `wget` is often missing from slim images; use the app's own runtime, for example `node -e` or `python -c`).
+- The healthcheck command exists in the image (slim images often lack `curl` or `wget`, so use the app's own runtime, for example `node -e` or `python -c`).
 
 ## Data
 

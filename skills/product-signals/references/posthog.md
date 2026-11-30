@@ -8,7 +8,7 @@ Checked against PostHog's docs on 2026-11-29. Re-check before relying on a tool 
 - Claude Code: `claude mcp add --transport http posthog https://mcp.posthog.com/mcp -s user`, then log in on first use. https://posthog.com/docs/model-context-protocol/claude-code
 - Codex: `codex mcp add posthog --url https://mcp.posthog.com/mcp` (Codex handles the OAuth login). https://posthog.com/docs/model-context-protocol/codex
 - Auth: OAuth is recommended. Without OAuth, a personal API key made with the "MCP Server" preset, sent as `Authorization: Bearer <key>`.
-- Useful URL options (https://posthog.com/docs/model-context-protocol/faq): `?readonly=true` for read-only tools; `?features=insights,sql,flags,experiments,error_tracking` to limit the tool set; `project_id=<id>` (or the `x-posthog-project-id` header) to pin a project.
+- URL options (https://posthog.com/docs/model-context-protocol/faq): `?readonly=true` for read-only tools. `?features=insights,sql,flags,experiments,error_tracking` to limit the tool set. `project_id=<id>` (or the `x-posthog-project-id` header) to pin a project.
 - In CLI mode (the default for Claude Code and Codex) the server exposes one `exec` tool that runs `search <x>`, `info <tool>` and `call <tool> {json}`.
 
 Tools for this skill (https://posthog.com/docs/model-context-protocol/tools):
@@ -33,7 +33,7 @@ Do not call the create, update, enable, disable, launch, end or ship tools.
 - Hosts: `https://us.posthog.com` or `https://eu.posthog.com`. Auth: `Authorization: Bearer $POSTHOG_PERSONAL_API_KEY`. https://posthog.com/docs/api
 - Query: `POST /api/projects/:project_id/query/` with `{"query": {"kind": "HogQLQuery", "query": "<sql>"}, "name": "<label>"}`. Needs the Query Read scope. Default 100 rows, up to 50,000 with an explicit `LIMIT`. `OFFSET` is refused for personal keys: page on `timestamp` instead. https://posthog.com/docs/api/queries
 - Query limits: per project 240 per minute, 2,400 per hour, 3 concurrent, 10 seconds per query. A `429 api_queries_budget_exceeded` carries `Retry-After`.
-- Other limits: analytics endpoints 240 per minute and 1,200 per hour per key; other endpoints 480 per minute.
+- Other limits: analytics endpoints 240 per minute and 1,200 per hour per key. Other endpoints 480 per minute.
 - Read endpoints: `/api/projects/:id/feature_flags/` (https://posthog.com/docs/api/feature-flags), `/experiments/` (https://posthog.com/docs/api/experiments), `/insights/` (https://posthog.com/docs/api/insights).
 
 `scripts/fetch_signals.py posthog-sql --sql "..."` wraps the query endpoint.
@@ -42,7 +42,7 @@ Do not call the create, update, enable, disable, launch, end or ship tools.
 
 Replace event names with the project's own (`posthog.key_events`). Keep the window explicit.
 
-Trend with baseline:
+Trend vs previous window:
 
 ```sql
 select event,
@@ -53,7 +53,7 @@ where timestamp >= now() - interval 14 day and event in ('signed_up', 'activated
 group by event
 ```
 
-Sessions with errors (error tracking stores errors as `$exception` events; https://posthog.com/docs/error-tracking/issues-and-exceptions and https://posthog.com/learn/error-tracking/pocket-guide/querying-exceptions). There is no built-in crash-free metric, so compute it:
+Sessions with errors (error tracking stores errors as `$exception` events: https://posthog.com/docs/error-tracking/issues-and-exceptions and https://posthog.com/learn/error-tracking/pocket-guide/querying-exceptions). There is no built-in crash-free metric, so compute it:
 
 ```sql
 with errored as (

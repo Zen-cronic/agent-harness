@@ -11,7 +11,7 @@ Turn analytics and errors into a short, ranked, evidence-backed fix list that an
 
 - **Read-only.** Never create, change, enable or disable a flag, experiment, insight, issue status or alert. If the MCP offers write tools, do not call them. Prefer read-only access (PostHog: `?readonly=true` on the MCP URL, or a key with read scopes only).
 - **Every number carries its query, window and link.** If you cannot reproduce a number with a stated query, it does not go in the list.
-- **Compare against a baseline.** A delta needs its baseline window (default: the previous window of the same length).
+- **Compare two windows.** A change needs a comparison window (default: the previous window of the same length).
 - **Separate observation from inference.** "Checkout conversion fell 4.2 points" is evidence. "The new coupon field caused it" is a hypothesis, and it lowers `confidence` until checked.
 - **No personal data in the output.** Use counts, not emails, names, IPs or user ids. Link to the tool for detail.
 - **Tokens only from the environment.** Settings name the variable. Never print a token or write it into a file.
@@ -33,7 +33,7 @@ Use the first route that works and record it in `sources[].access`:
 
 1. **Official MCP server, when connected.** PostHog: `https://mcp.posthog.com/mcp`. Sentry: `https://mcp.sentry.dev/mcp`. Setup and tool names: `references/posthog.md`, `references/sentry.md`.
 2. **Official CLI.** PostHog: `posthog-cli api` (needs `POSTHOG_CLI_API_KEY`, `POSTHOG_CLI_PROJECT_ID`). Sentry: the `sentry` CLI (`sentry issue list`), or the older `sentry-cli issues list`.
-3. **REST API** through `python3 -I <skill>/scripts/fetch_signals.py <command>` (standard library only; reads the settings and the token variables).
+3. **REST API** through `python3 -I <skill>/scripts/fetch_signals.py <command>` (standard library only, reads the settings and the token variables).
 
 If a tool has no route (no MCP, no CLI, no token), mark it `unavailable` with the reason and continue with the other. Never invent its numbers.
 
@@ -41,7 +41,7 @@ If a tool has no route (no MCP, no CLI, no token), mark it `unavailable` with th
 
 **PostHog** (details and HogQL in `references/posthog.md`):
 
-- Funnels for `posthog.funnels` (or the main signup-to-value path): step conversion and the biggest drop, this window vs baseline.
+- Funnels for `posthog.funnels` (or the main signup-to-value path): step conversion and the biggest drop, this window vs the last.
 - Retention of new users (week 1 and week 4 where data allows).
 - Trends for `posthog.key_events`: counts and deltas.
 - Feature flags changed in the window and experiments running or ended, with their results. A metric move that starts when a flag rolls out is strong evidence.
@@ -64,9 +64,9 @@ Score every candidate with one formula and write it in `scoring.formula`:
 priority = reach * impact * confidence / effort_days
 ```
 
-- `reach`: users affected in the window (or sessions, when users are unknown; say which).
+- `reach`: users affected in the window (or sessions when users are unknown, saying which).
 - `impact`: 3 blocks the task, 2 major, 1 noticeable, 0.5 minor, 0.25 cosmetic.
-- `confidence`: 0 to 1. 0.9 when the cause is shown (stack trace on a known line, flag rollout lines up exactly); 0.5 when it is a strong correlation; 0.2 when it is a guess.
+- `confidence`: 0 to 1. 0.9 when the cause is shown (stack trace on a known line, flag rollout lines up exactly). 0.5 when it is a strong correlation. 0.2 when it is a guess.
 - `effort_days`: S = 1, M = 3, L = 8, XL = 20, from a quick read of the code path. Say why.
 
 Sort by score, number ranks 1 to N, and keep the list short: at most 10 items. Merge duplicates. Drop items under 5% of the top score unless they are security or data-loss issues, which always stay and say so in `risks`.
