@@ -1,0 +1,4 @@
+interface:
+  display_name: "Spec to Tests"
+  short_description: "Turn a spec into failing acceptance tests and a trace table"
+  default_prompt: "Use $spec-to-tests to write acceptance tests for this spec."
