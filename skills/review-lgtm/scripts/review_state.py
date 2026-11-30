@@ -558,7 +558,7 @@ def ci_notes(r):
 
 def print_markdown(r):
     bot = r["bot"]
-    print(f"## PR #{r['pr']} · {r['title']}\n{r['url']}  head `{r['head']}` on `{r['head_ref']}`  state {r['state']}")
+    print(f"## PR #{r['pr']}: {r['title']}\n{r['url']}  head `{r['head']}` on `{r['head_ref']}`  state {r['state']}")
     label = {"lgtm": "LGTM on the current head", "findings": "findings on the current head",
              "waiting": "no review of the current head yet", "unparsed": "reviewed, but no LGTM or parsable findings"}
     print(f"\n**Review bot:** {label[bot['status']]} (bot rounds so far: {bot['rounds']}"
