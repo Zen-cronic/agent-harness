@@ -39,6 +39,7 @@ The test files you wrote, the command and result of the run (which tests fail an
 - Run the project's checks before you say "done": tests, lint, type check, and the secret scan. Quote the command and its result. Never claim a check you did not run.
 - Retry cap: at most 3 attempts at the same failing check. Log each attempt in `ATTEMPTS.md` (skill `attempts-log`). After the third, stop and hand back to the human with what you tried and what you would try next.
 - Read `ATTEMPTS.md` before work that looks like an earlier problem. Do not repeat an approach that already failed for the same reason.
+- When a fix lands, keep its lesson in the strongest cheap form that stops a repeat: a test first, then a lint or hook rule, then a hard rule here, and only then a note in `ATTEMPTS.md` or `PROMPT_SCARS.md`. Write nothing when the code and tests already make the lesson plain.
 - Secrets come only from the environment or a secret store. Never write a key, token, password or `.env` value into code, tests, logs, commits or chat.
 - Never force-push, rewrite shared history, merge, close, approve, or deploy to production unless the human asks for that action in this session.
 - Keep scope. Change what the task needs and what your change breaks, nothing else. Preserve other people's uncommitted work. Never stash or reset it.

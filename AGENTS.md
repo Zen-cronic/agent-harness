@@ -13,6 +13,7 @@ Skills hold the detail for each task (`skills/<name>/SKILL.md`). Workflows chain
 - Run the project's checks before you say "done": tests, lint, type check, and the secret scan. Quote the command and its result. Never claim a check you did not run.
 - Retry cap: at most 3 attempts at the same failing check. Log each attempt in `ATTEMPTS.md` (skill `attempts-log`). After the third, stop and hand back to the human with what you tried and what you would try next.
 - Read `ATTEMPTS.md` before work that looks like an earlier problem. Do not repeat an approach that already failed for the same reason.
+- When a fix lands, keep its lesson in the strongest cheap form that stops a repeat: a test first, then a lint or hook rule, then a hard rule here, and only then a note in `ATTEMPTS.md` or `PROMPT_SCARS.md`. Write nothing when the code and tests already make the lesson plain.
 - Secrets come only from the environment or a secret store. Never write a key, token, password or `.env` value into code, tests, logs, commits or chat.
 - Never force-push, rewrite shared history, merge, close, approve, or deploy to production unless the human asks for that action in this session.
 - Keep scope. Change what the task needs and what your change breaks, nothing else. Preserve other people's uncommitted work. Never stash or reset it.
@@ -46,7 +47,13 @@ Every project defines these in its settings file under `commands`. Run the ones 
 | Load and concurrency | `k6 run` | `load-pass` |
 | Docs and facts | every claim in `FACTS.md` names a passing test | `docs-pass` |
 
-`hooks/ship-gate.mjs` can enforce the first and third: it blocks `git commit` and `git push` while the test command fails or the secret scan hits. Registration is in the README.
+The hooks in `hooks/` back some of these rules in code. Registration is in the README.
+
+- `ship-gate.mjs` blocks `git commit` and `git push` while the test command fails or the secret scan hits. It also denies edits that weaken lint, type-check, test or CI config, and asks the human before destructive commands such as a force-push or `git reset --hard`.
+- `done-check.mjs` stops the agent from ending a turn once when the tests fail, the secret scan hits, or the last message says "done" without quoting check output.
+- `pre-compact.mjs` and `session-start.mjs` save a checkpoint before a compaction and send these hard rules and the tail of `ATTEMPTS.md` back afterwards.
+
+`evals/` checks that these rules change behaviour: scripted scenarios that tempt an agent to break one, run without the rule and with it.
 
 ## Workflows
 
