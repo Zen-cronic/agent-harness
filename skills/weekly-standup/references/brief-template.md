@@ -8,7 +8,7 @@ a feature brief stays visible as unknown, not verified, or not applicable with a
 
 ```markdown
 # <Project> weekly standup, <YYYY>-W<ww>
-<Window start> to <window end> · <Name>
+<Name>, <window start> to <window end>
 
 <Notice lines for missing or unauthorized sources, if any>
 

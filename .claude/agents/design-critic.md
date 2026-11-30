@@ -1,6 +1,6 @@
 ---
 name: design-critic
-description: "Read-only visual design critic that inspects only the screenshots it is given, in a fresh context, and returns specific craft gaps plus rule_hits against the designer hard rules. Give it the fixed critic prompt and absolute paths to each image. Use at the fresh-critique step of the designer skill."
+description: "Read-only visual design critic that inspects only the screenshots it is given, without seeing the conversation, and returns specific craft gaps plus rule_hits against the designer hard rules. Give it the fixed critic prompt and absolute paths to each image. Use at the fresh-critique step of the designer skill."
 tools: Read
 model: inherit
 ---
