@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
+# Private settings and term lists belong in ~/.config/agent-harness/, never here
+private-terms.txt
+*.local.json
