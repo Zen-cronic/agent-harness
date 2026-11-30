@@ -1,0 +1,4 @@
+interface:
+  display_name: "PR Brief"
+  short_description: "Open or update the PR, write-up and team draft from real facts"
+  default_prompt: "Use $pr-brief to open or update this branch's PR and draft the team update."
