@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Skill frontmatter (name, description)
+        run: node scripts/check-skills.mjs
+
+      - name: Generated agents are in sync
+        run: node scripts/sync-agents.mjs --check
+
+      - name: Ship-gate unit tests
+        run: node --test tests/*.test.mjs
+
+      - name: Clean check (generic patterns only; the private term list is never in CI)
+        run: scripts/check-clean.sh --generic-only
+
+      - name: ShellCheck
+        run: shellcheck install.sh scripts/*.sh skills/disk-cleanup/scripts/survey.sh
+
+      - name: Python scripts compile (standard library only)
+        run: python3 -m py_compile $(git ls-files '*.py')
+
+      - name: Example fix list validates
+        run: python3 -I skills/product-signals/scripts/check_fix_list.py skills/product-signals/schema/example-fix-list.json
+
+      - name: Install dry run
+        run: ./install.sh global --dry-run
