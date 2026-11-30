@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prompt Scars"
+  short_description: "Keep prompt rules born from real model failures"
+  default_prompt: "Use $prompt-scars to record this prompt fix as a scar."
