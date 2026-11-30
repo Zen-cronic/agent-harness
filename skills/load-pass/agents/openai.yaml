@@ -1,0 +1,4 @@
+interface:
+  display_name: "Load Pass"
+  short_description: "k6 load test plus correctness under concurrency"
+  default_prompt: "Use $load-pass to load-test this endpoint and check it stays correct under concurrency."
