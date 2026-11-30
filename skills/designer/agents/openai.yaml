@@ -1,0 +1,4 @@
+interface:
+  display_name: "Designer"
+  short_description: "Brief, domain-derived identity, concept art, build, fresh critique, polish"
+  default_prompt: "Use $designer to design this interface after a short interview, with a palette from the product's own domain."
