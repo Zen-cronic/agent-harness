@@ -1,0 +1,278 @@
+<title>{{Short Name}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; diagrams are rows of plain boxes that stack to one column on phones. */
+:root {
+  --bg: #f3f4f5;
+  --surface: #ffffff;
+  --ink: #1d2327;
+  --muted: #5c666d;
+  --rule: #d7dcdf;
+  --teal: #0f766e;
+  --teal-soft: #e1f1ef;
+  --amber: #a15c07;
+  --amber-soft: #fbefdc;
+  --red: #b42318;
+  --red-soft: #fbe7e5;
+  --display: "Newsreader", Georgia, "Times New Roman", serif;
+  --body: "Public Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15191b; --surface: #1d2326; --ink: #e6eaec; --muted: #9aa5ab; --rule: #31393d;
+    --teal: #4fc3b5; --teal-soft: #173430; --amber: #f0b45c; --amber-soft: #3a2c17;
+    --red: #f2877c; --red-soft: #3d1f1c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15191b; --surface: #1d2326; --ink: #e6eaec; --muted: #9aa5ab; --rule: #31393d;
+  --teal: #4fc3b5; --teal-soft: #173430; --amber: #f0b45c; --amber-soft: #3a2c17;
+  --red: #f2877c; --red-soft: #3d1f1c; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+main { max-width: 860px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); }
+h2 { font-size: 1.6rem; }
+p { margin: 0; max-width: 65ch; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
+a { color: var(--teal); }
+a:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.eyebrow { font: 500 0.75rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 16px; }
+.lede { font-size: 1.12rem; color: var(--ink); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+/* Pipeline diagram */
+.flow { display: grid; gap: 10px; }
+.stage { display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; }
+.stage > div { min-width: 0; }
+.stage .tag { font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+.stage h3 { margin: 0 0 4px; font: 600 1rem/1.35 var(--body); }
+.stage p { color: var(--muted); font-size: 0.93rem; }
+.stage p + p { margin-top: 6px; }
+.stage .branch { margin-top: 8px; padding: 8px 10px; border-left: 2px solid var(--red); background: var(--red-soft); border-radius: 0 6px 6px 0; color: var(--ink); font-size: 0.88rem; }
+.stage.gate { background: var(--amber-soft); border-color: transparent; }
+.stage.gate .tag { color: var(--amber); }
+.stage.end { background: var(--teal-soft); border-color: transparent; }
+.stage.end .tag { color: var(--teal); }
+.sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.source { border: 1px dashed var(--rule); border-radius: 6px; padding: 8px 10px; font-size: 0.88rem; min-width: 0; }
+.source b { display: block; font-weight: 600; }
+.arrow { justify-self: start; margin-left: 156px; color: var(--muted); font: 500 0.8rem/1 var(--mono); }
+.confirm { font-family: var(--mono); font-size: 0.82rem; color: var(--amber); font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 0.85rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend .g::before { background: var(--amber-soft); border: 1px solid var(--amber); }
+.legend .s::before { background: var(--surface); border: 1px solid var(--rule); }
+.legend .e::before { background: var(--teal-soft); border: 1px solid var(--teal); }
+.legend .r::before { background: var(--red-soft); border: 1px solid var(--red); }
+
+/* Axes diagram */
+.axes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.axis { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.axis h3 { margin: 0; font: 600 0.95rem/1.3 var(--body); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 400 0.78rem/1.4 var(--mono); padding: 1px 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--rule); overflow-wrap: anywhere; }
+.chip.warn { background: var(--amber-soft); border-color: transparent; color: var(--amber); }
+.chip.bad { background: var(--red-soft); border-color: transparent; color: var(--red); }
+.hub { text-align: center; font: 500 0.82rem/1.4 var(--mono); color: var(--muted); }
+
+/* Rules */
+.rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rule { border-top: 2px solid var(--amber); padding-top: 10px; display: grid; gap: 4px; min-width: 0; }
+.rule b { font-weight: 600; }
+.rule span { color: var(--muted); font-size: 0.92rem; }
+
+/* Results */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 420px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+th { font: 500 0.75rem/1.2 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td.num { font-family: var(--mono); }
+.bar { display: inline-block; height: 8px; background: var(--teal); border-radius: 2px; vertical-align: middle; margin-left: 8px; }
+.note { color: var(--muted); font-size: 0.9rem; }
+
+/* Live check timeline */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.step { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.step .when { font: 500 0.72rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.step b { font-weight: 600; }
+.step span { color: var(--muted); font-size: 0.92rem; }
+.step.fail { border-color: transparent; background: var(--red-soft); }
+.step.fail .when { color: var(--red); }
+.step.pass { border-color: transparent; background: var(--teal-soft); }
+.step.pass .when { color: var(--teal); }
+
+/* Lists */
+.fix-group { display: grid; gap: 12px; }
+.fix-group + .fix-group { border-top: 1px solid var(--rule); padding-top: 20px; }
+.fix-group h3 { margin: 0; font: 500 0.75rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.fixes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; padding: 0; margin: 0; list-style: none; }
+.fixes li { display: grid; gap: 2px; min-width: 0; }
+.fixes b { font-weight: 600; }
+.fixes span { color: var(--muted); font-size: 0.92rem; }
+.open { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.open li { display: flex; gap: 10px; align-items: baseline; }
+.open li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--amber); transform: translateY(-1px); }
+
+/* Figures: inline SVG themed through the page tokens */
+figure { margin: 0; display: grid; gap: 10px; }
+.fig-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px; }
+figure svg { display: block; width: 100%; min-width: 600px; height: auto; color: var(--ink); font-family: var(--body); }
+figcaption { color: var(--muted); font-size: 0.9rem; max-width: 70ch; }
+svg text { fill: currentColor; font-size: 12px; }
+svg .muted { fill: var(--muted); }
+svg .small { font-size: 11px; }
+svg .strong { font-weight: 600; }
+svg .box { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5; }
+svg .box-new { fill: var(--teal-soft); stroke: var(--teal); stroke-width: 1.5; }
+svg .box-skip { fill: none; stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg .group { fill: none; stroke: var(--rule); stroke-width: 1.5; }
+svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+svg .edge-old { stroke: var(--muted); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+svg .edge-new { stroke: var(--teal); stroke-width: 2; fill: none; }
+svg .t-teal { fill: var(--teal); }
+svg .t-amber { fill: var(--amber); }
+svg .t-red { fill: var(--red); }
+svg .head-new { fill: var(--teal); }
+svg .head { fill: var(--muted); }
+svg .grid { stroke: var(--rule); stroke-width: 1; }
+svg .bar-new { fill: var(--teal); }
+svg .bar-ref { fill: var(--muted); opacity: 0.55; }
+svg .miss-line { stroke: var(--red); stroke-width: 2; stroke-dasharray: 6 5; }
+svg .catch { fill: var(--teal); stroke: var(--surface); stroke-width: 2; }
+svg .tick-poll { stroke: var(--teal); stroke-width: 1.5; opacity: 0.6; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--muted); }
+.key span::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--teal); margin-right: 6px; vertical-align: 4px; }
+.key span.old::before { border-top: 2px dashed var(--muted); }
+.key span.miss::before { border-top: 2px dashed var(--red); }
+
+@media (max-width: 640px) {
+  .stage { grid-template-columns: 1fr; gap: 6px; }
+  .arrow { margin-left: 16px; }
+  .sources, .rules, .fixes, .steps { grid-template-columns: 1fr; }
+  .axes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+
+<!-- pr-brief explainer template. Replace every {{...}} placeholder, delete sections that do not apply,
+     and keep the class names: the stylesheet above defines them. Plain words, no em or en dashes.
+     Visuals first: draw "How it works" as an inline SVG diagram (see the <figure> example below) and
+     chart every compared number; keep the text .flow stages only for a plain linear step list.
+     Example in practice: https://claude.ai/artifact/ (PR #215). -->
+<main>
+  <header style="display:grid;gap:14px">
+    <div class="eyebrow">{{project}} · PR #{{number}} · updated {{Mon D}}</div>
+    <h1>{{The question this change answers, in plain words}}</h1>
+    <p class="lede">{{Two sentences: what it is, where it lives, and what it is not.}}</p>
+    <div class="meta">
+      <span>{{key fact, e.g. 400 tests}}</span>
+      <span>{{key fact}}</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="flow-h">
+    <div class="eyebrow">How it works</div>
+    <h2 id="flow-h">{{One line naming the flow}}</h2>
+    <figure>
+      <div class="key"><span>{{New in this change}}</span><span class="old">{{Existing path}}</span></div>
+      <div class="fig-wrap">
+        <svg viewBox="0 0 760 160" role="img" aria-label="{{The claim this diagram shows, in one sentence}}">
+          <defs><marker id="mh-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="head-new"/></marker></defs>
+          <rect x="10" y="60" width="180" height="44" rx="6" class="box"/>
+          <text x="100" y="87" text-anchor="middle">{{Source}}</text>
+          <path d="M190,82 L288,82" class="edge-new" marker-end="url(#mh-new)"/>
+          <text x="239" y="72" text-anchor="middle" class="small t-teal">{{what moves}}</text>
+          <rect x="290" y="50" width="180" height="64" rx="8" class="box-new"/>
+          <text x="380" y="87" text-anchor="middle" class="strong">{{Component that changed}}</text>
+          <path d="M470,82 L568,82" class="edge-old" marker-end="url(#mh-new)"/>
+          <rect x="570" y="60" width="180" height="44" rx="6" class="box"/>
+          <text x="660" y="87" text-anchor="middle">{{Consumer}}</text>
+        </svg>
+      </div>
+      <figcaption>{{What the picture shows and what it does not.}}</figcaption>
+    </figure>
+    <div class="legend"><span class="s">Automatic step</span><span class="g">You confirm</span><span class="r">Stops the run</span><span class="e">Output</span></div>
+    <div class="flow">
+      <div class="stage">
+        <div class="tag">{{Step}}</div>
+        <div>
+          <h3>{{What happens}}</h3>
+          <p>{{One or two sentences.}}</p>
+        </div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="stage gate">
+        <div class="tag">{{Gate}}</div>
+        <div>
+          <h3>{{What the user confirms}}</h3>
+          <p>{{What is shown first.}} Type <span class="confirm">{{CONFIRM PHRASE}}</span>.</p>
+        </div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="stage">
+        <div class="tag">{{Check}}</div>
+        <div>
+          <h3>{{What is checked}}</h3>
+          <p>{{How.}}</p>
+          <div class="branch">{{What stops the run, and what is kept or discarded.}}</div>
+        </div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="stage end">
+        <div class="tag">Output</div>
+        <div>
+          <h3>{{What comes out}}</h3>
+          <p>{{Where it is saved and what it never contains.}}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="results-h">
+    <div class="eyebrow">{{Results context}}</div>
+    <h2 id="results-h">{{Headline result}}</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>{{Column}}</th><th>{{Column}}</th></tr></thead>
+        <tbody>
+          <tr><td>{{Row}}</td><td class="num">{{n/N}}<span class="bar" style="width:{{n/N*60}}px"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">{{What the numbers mean and what they do not prove.}}</p>
+  </section>
+
+  <section aria-labelledby="fixes-h">
+    <div class="eyebrow">{{Reviews or changes}}</div>
+    <h2 id="fixes-h">{{What changed}}</h2>
+    <div class="fix-group">
+      <h3>{{Mon D}} · {{source, e.g. xhigh review}}</h3>
+      <ul class="fixes">
+        <li><b>{{Change in plain words}}</b><span>{{Why it matters.}}</span></li>
+        <li><b>{{Change}}</b><span>{{Why.}}</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="open-h">
+    <div class="eyebrow">Before merge</div>
+    <h2 id="open-h">Still open</h2>
+    <ul class="open">
+      <li>{{Each remaining gate. Name the head SHA when stating review or CI status.}}</li>
+    </ul>
+    <p class="note">Code, numbers and commands: <a href="{{PR URL}}">PR #{{number}}</a>.</p>
+  </section>
+</main>
