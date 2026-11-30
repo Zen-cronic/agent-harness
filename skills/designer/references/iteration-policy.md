@@ -12,10 +12,10 @@ For the coordinator and implementer only. Never pass this file, the rest of the 
 ## One assessment
 
 1. Render the real interface with realistic content. Capture desktop and mobile when responsive scope applies, the primary task and the relevant states, at the same viewports and data each round. Add detail crops if text is unreadable at full page.
-2. Save the images where a fresh context can read them. Record route, state, viewport, time, image hash and build. Open them yourself to confirm they are current. Name every image by absolute path in the critic's prompt: a critic with only file reading cannot list a folder.
-3. Start a **fresh** critic context with only the fixed prompt and the enumerated images with neutral labels. No code, brief, rationale, earlier feedback, target, round number or urgency. Do not resume the last critic.
-4. Optional calibration: an anonymous board of four relevant professional screenshots plus the product, ranked first, then the product-specific assessment. References calibrate craft; they are never a target to copy.
-5. Validate the response against the prompt's fields and image ids. Missing visual access or leaked context invalidates the score; retry only within the cap. Never invent a missing score.
+2. Save the images where the critic can read them. Record route, state, viewport, time, image hash and build. Open them yourself to confirm they are current. Name every image by absolute path in the critic's prompt: a critic with only file reading cannot list a folder.
+3. Start a **new** critic session with only the fixed prompt and the enumerated images with neutral labels. No code, brief, rationale, earlier feedback, target, round number or urgency. Do not resume the last critic.
+4. Optional calibration: an anonymous board of four relevant professional screenshots plus the product, ranked first, then the product-specific assessment. References calibrate craft. They are never a target to copy.
+5. Validate the response against the prompt's fields and image ids. Missing visual access or leaked context invalidates the score. Retry only within the cap. Never invent a missing score.
 6. Before each assessment, run `design-lint.mjs` and the eye checks in `banned-defaults.md` and `ai-default-avoid.md` on the current build. When the build has a variant switcher, capture and check every option a visitor can pick, not only the default.
 7. Combine the visible gaps with product intent and functional checks. Pick the largest 1 to 3 changes, implement them in scope, run affected checks, and capture again. Run every suggested fix through the hard rules first: critics sometimes suggest a counter like "01 / 04", an arrow glyph or a dot-separated label. Keep the idea and drop the banned form, and say in the report which suggestions you declined and why.
 

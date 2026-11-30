@@ -1,6 +1,6 @@
 # Design run record
 
-One coordinator writes shared state. Workers edit only their assigned product files and return proof; they do not change the run record or another worker's files.
+One coordinator writes shared state. Workers edit only their assigned product files and return proof. They do not change the run record or another worker's files.
 
 Keep the record at `docs/design/run-<YYYY-MM-DD>.md` in the product repo (add a suffix for a second run that day), or wherever the project keeps design notes. Briefs, assets and screenshots live next to it. Do not commit large generated media unless the project's asset policy says so.
 

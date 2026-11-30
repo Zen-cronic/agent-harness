@@ -9,9 +9,9 @@ For any pass wider than one screen, decide the vocabulary table before editing: 
 ## Scope and wording
 
 - Review the changed surface and the text needed to use it. A small FAQ change does not authorize a whole-site rewrite.
-- Prefer everyday words and concrete verbs. Name what the person does, what happens, and any consequence they need to decide. A short button need not carry all three; the label and the text next to it must make the action clear together.
+- Prefer everyday words and concrete verbs. Name what the person does, what happens, and any consequence they need to decide. A short button need not carry all three. The label and the text next to it must make the action clear together.
 - FAQs use questions a user would ask, answered directly. Explain the behavior before its implementation: "How are my habits counted?" is clearer than "Counts come from code, not a model."
-- Replace unexplained internal labels and metaphors with the plain meaning ("gate" becomes "the check before saving"). Choose wording that matches this product; these are examples, not a word ban.
+- Replace unexplained internal labels and metaphors with the plain meaning ("gate" becomes "the check before saving"). Choose wording that fits this product. These are examples, not a ban.
 - Give a short verdict or status word its reason next to it ("Skip, because the price went up").
 - Keep necessary domain terms, official setting names and approved brand names, with a short explanation where the audience needs one. Change display text, not API keys, stored values or selectors.
 - A recorder or test that finds elements by text breaks when a label changes. List every changed label for the test owners, and prefer `data-testid` hooks over text selectors.
@@ -32,8 +32,8 @@ Record the build and the review mode: **self-review** or **independent agent rev
 
 ## Independent test, when requested
 
-Give a fresh context only the final visible text or screenshots and a neutral task. No code, brief, intended meaning or history. Keep it separate from the visual critic.
+Give a separate agent only the final visible text or screenshots and a neutral task. No code, brief, intended meaning, history or conversation. Keep it separate from the visual critic.
 
 > You are seeing this product surface for the first time. Use only the supplied text or screenshots. In plain words, explain what it is for, what you can do, what happens next, and any important limit. Quote phrases you cannot understand without guessing and say what is missing. Return CLEAR or NEEDS CLARIFICATION with evidence. Do not score the product or propose features.
 
-If no fresh context is available, record "independent check unavailable".
+If no such agent is available, record "independent check unavailable".

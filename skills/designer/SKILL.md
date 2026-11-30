@@ -1,6 +1,6 @@
 ---
 name: designer
-description: Design or redesign a product interface end to end - a short interview and brief, an identity (palette, type, motif) derived from the product's own domain, concept art, implementation, a fresh-context screenshot critique, and a final polish pass - while a lint and a commit or deploy gate keep generic AI-default patterns out. Use for new UI, redesigns, landing pages, dashboards, design systems, visual critique or polish of an existing interface; use its brief phase alone when only a brief is wanted.
+description: Design or redesign a product interface end to end: a short interview and brief, an identity (palette, type, motif) derived from the product's own domain, concept art, implementation, a separate agent's screenshot critique, and a final polish pass. A lint and a commit or deploy gate keep generic AI-default patterns out. Use for new UI, redesigns, landing pages, dashboards, design systems, visual critique or polish of an existing interface. Use its brief phase alone when only a brief is wanted.
 hooks:
   PreToolUse:
     - matcher: "Bash"
@@ -69,11 +69,11 @@ Turn the user's taste and the product's world into a distinctive, useful interfa
 
 ## Start at the right phase
 
-- **Brief only:** interview, identity options and the brief. Stop at `BRIEF_READY`; do not implement.
+- **Brief only:** interview, identity options and the brief. Stop at `BRIEF_READY`. Do not implement.
 - **Design, redesign, build:** all phases below.
-- **Critique or polish an existing UI:** read its current state and accepted brief first. Keep its purpose and the user's earlier choices; do not force a new identity.
+- **Critique or polish an existing UI:** read its current state and accepted brief first. Keep its purpose and the user's earlier choices. Do not force a new identity.
 
-Record the deliverable, scope, earlier approvals, phase, budget and available tools in the checkpoint (`references/checkpoint.md`). Reuse approvals; do not re-ask what is answered. Product code stays in the product repo; design notes go in its `docs/design/`.
+Record the deliverable, scope, earlier approvals, phase, budget and available tools in the checkpoint (`references/checkpoint.md`). Reuse approvals and answers. Product code stays in the product repo. Design notes go in its `docs/design/`.
 
 ## 1. Brief
 
@@ -94,13 +94,13 @@ Before building, make one or two concept frames of the representative screen whe
 
 ## 4. Build
 
-Build one representative working surface first, then expand. Delegate bounded implementation to a worker with the accepted brief, the owned paths, realistic content and the checks. Every worker brief quotes the hard rules whole and pastes the relevant rule text rather than pointing at this skill. Workers preserve other agents' changes and return screenshots and receipts; the coordinator writes the checkpoint. When a recorder or test suite drives the surface, keep its element ids, field names and test hooks stable.
+Build one representative working surface first, then expand. Delegate bounded implementation to a worker with the accepted brief, the owned paths, realistic content and the checks. Every worker brief quotes the hard rules whole and pastes the relevant rule text rather than pointing at this skill. Workers preserve other agents' changes and return screenshots and receipts. The coordinator writes the checkpoint. When a recorder or test suite drives the surface, keep its element ids, field names and test hooks stable.
 
-Run `node <skill>/scripts/design-lint.mjs <repo root>` (opt in with a `.design-lint.json` at the repo root; an empty `{}` is enough) and the eye checks in `references/banned-defaults.md` and `references/ai-default-avoid.md` before returning screenshots.
+Run `node <skill>/scripts/design-lint.mjs <repo root>` (opt in with a `.design-lint.json` at the repo root, even an empty `{}`) and the eye checks in `references/banned-defaults.md` and `references/ai-default-avoid.md` before returning screenshots.
 
-## 5. Fresh critique
+## 5. Independent critique
 
-Follow `references/iteration-policy.md`. Each assessment is a **new context** with only the fixed prompt in `references/critic-prompt.md`, the current screenshots named by absolute path, and neutral labels. Use the `design-critic` agent when available: it carries the hard rules and returns `rule_hits`. Never pass it code, the brief, earlier critiques, scores or your target. Default cap: an initial assessment plus two revision rounds. Run every suggested fix through the hard rules before it reaches a worker; keep the idea and drop a banned form.
+Follow `references/iteration-policy.md`. Each assessment is a **new session** with only the fixed prompt in `references/critic-prompt.md`, the current screenshots named by absolute path, and neutral labels. Use the `design-critic` agent when available: it carries the hard rules and returns `rule_hits`. Never pass it code, the brief, earlier critiques, scores or your target. Default cap: an initial assessment plus two revision rounds. Run every suggested fix through the hard rules before it reaches a worker. Keep the idea and drop a banned form.
 
 A screenshot cannot prove working controls, accessibility or smooth motion. Verify those separately.
 
@@ -116,7 +116,7 @@ Return the paths or preview, concise changes and reasons, before and after scree
 
 ## Gate
 
-`scripts/design-gate.mjs` is a PreToolUse hook on Bash. In a repo with a `.design-lint.json`, it blocks `git commit`, `git push` and production deploy commands (`vercel --prod`, `vercel deploy`, `netlify deploy --prod`, `fly deploy`, `wrangler deploy`, `firebase deploy`) while the lint has blocking hits. The frontmatter above registers it when this skill is invoked in Claude Code. To make it permanent for a project, add the same hook to `.claude/settings.json` (README, "Hooks"). Fix a hit, or add an allow entry with a reason to `.design-lint.json`.
+`scripts/design-gate.mjs` is a hook run before each Bash command. In a repo with a `.design-lint.json`, it blocks `git commit`, `git push` and production deploy commands (`vercel --prod`, `vercel deploy`, `netlify deploy --prod`, `fly deploy`, `wrangler deploy`, `firebase deploy`) while the lint has blocking hits. The frontmatter above registers it when this skill is invoked in Claude Code. To make it permanent for a project, add the same hook to `.claude/settings.json` (README, "Hooks"). Fix a hit, or add an allow entry with a reason to `.design-lint.json`.
 
 ## References
 
