@@ -1,0 +1,4 @@
+interface:
+  display_name: "Team Message"
+  short_description: "Slack or Discord message in the right format, drafted only with approval"
+  default_prompt: "Use $team-message to draft a short Slack update about this."
