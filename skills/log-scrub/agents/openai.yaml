@@ -1,0 +1,4 @@
+interface:
+  display_name: "Log Scrub"
+  short_description: "Export agent transcripts and strip secrets, emails and home paths"
+  default_prompt: "Use $log-scrub to export and scrub my latest session before I share it."
