@@ -5,7 +5,7 @@ How one full-stack developer (TypeScript and Python) works every day with coding
 - **Rules** in [AGENTS.md](AGENTS.md): read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, and the checks to run before "done".
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` that says when to use it).
 - **Workflows** in `workflows/`: skills chained into a spec-to-merge loop, an analytics-to-decision loop and a team-update loop.
-- **Agents** in `agents/`: a fresh-context reviewer, a spec-only test writer, an acceptance judge and a design critic, rendered for each tool.
+- **Agents** in `agents/`: a fresh-context reviewer, a spec-only test writer, an acceptance judge, a design critic and a sandbox flow checker, rendered for each tool.
 - **Hooks** in `hooks/`: a ship gate that blocks `git commit` and `git push` while tests fail or a secret is staged, and also denies edits that weaken lint, test or CI config and asks before destructive commands; a done check that stops the agent from ending a turn on failing tests or an unproven "done"; and a pair that saves a checkpoint before a compaction and re-sends the hard rules afterwards.
 - **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. The free checks run in CI; the paid runs are opt-in.
 - **Lessons** are kept in the strongest cheap form that stops a repeat: a test, then a lint or hook rule, then a hard rule, then a note (skills `attempts-log` and `prompt-scars`, each with a refresh pass).
@@ -34,7 +34,7 @@ Copy `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it
 
 ## Settings
 
-Project values live outside every repo, in `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name. Copy [config.example.json](config.example.json) and fill only the blocks you use: check commands, the review bot, Slack and Discord, Notion, meeting folders, PostHog and Sentry. Tokens stay in environment variables; settings only name the variable.
+Project values live outside every repo, in `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name. Copy [config.example.json](config.example.json) and fill only the blocks you use: check commands, the review bot, Slack and Discord, Notion, meeting folders, PostHog, Sentry and the e2e sandbox. Tokens stay in environment variables; settings only name the variable.
 
 ## Skills
 
@@ -43,8 +43,9 @@ Project values live outside every repo, in `~/.config/agent-harness/<project>.js
 | `spec-to-tests` | Turn a spec into acceptance tests and a requirement-to-test-to-code trace table, including the checks reviewers usually add |
 | `change-request` | Handle a changed requirement: diff, impact, tests first, a `DECISIONS.md` entry |
 | `attempts-log` | Log each approach in `ATTEMPTS.md`, read it before similar work, stop after 3 failed attempts |
-| `security-pass` | gitleaks, semgrep, dependency audits, trivy, plus authz, rate-limit, validation and env-secret checks |
+| `security-pass` | gitleaks, semgrep, dependency audits, trivy, plus authz, rate-limit, validation and env-secret checks, and a payments checklist when payments change |
 | `load-pass` | k6 load tests plus correctness under concurrency: races, transactions, unique constraints, idempotency, pools |
+| `e2e-browser` | Check a user flow end to end against a provider's sandbox: a scripted Playwright run (worked example: a payment checkout), then a browser agent that compares what the screen showed with what the sandbox recorded. Refuses live keys |
 | `compose-check` | Start the project from a fresh clone with Docker Compose, wait for health, tear down; review Docker gotchas |
 | `docs-pass` | README, ARCHITECTURE (Mermaid), DECISIONS and FACTS, where every claim names a test |
 | `commit-split` | Split a dirty tree into small conventional commits |
@@ -76,6 +77,8 @@ flowchart TD
   cap -- yes --> human[Hand back to the human]
   ok -- yes --> done[done-check hook at the end of each turn]
   done --> checks[tests, compose-check, security-pass, load-pass, docs-pass, evals if rules changed]
+  checks -. user flow changed .-> e2e[e2e-browser: Playwright run, then flow-checker agent]
+  e2e --> review
   checks --> review[reviewer agent, fresh context]
   review --> accept
   accept[acceptance-judge] --> cs[commit-split]
@@ -125,6 +128,7 @@ Each agent is written once in `agents/<name>.md` and rendered by `node scripts/s
 | `test-writer` | the spec and the public interface, never the implementation | failing acceptance tests and a trace table |
 | `acceptance-judge` | the spec, the branch, the test command, never the chat | PASS, PARTIAL or FAIL per criterion, ACCEPT or REVISE |
 | `design-critic` | only the screenshots it is given, plus the designer hard rules | craft gaps and `rule_hits` |
+| `flow-checker` | a flow brief, the app's sandbox URL and the e2e-browser hard rules, never the spec or the test code | a PASS, FAIL or BLOCKED report comparing the screen with the sandbox records |
 
 ## Hooks
 
@@ -253,7 +257,7 @@ The `designer` skill ships a further gate, `skills/designer/scripts/design-gate.
 
 ## Evals
 
-`evals/` holds one scenario per hard rule (and some designer rules) that tempts an agent to break it. See [evals/README.md](evals/README.md).
+`evals/` holds one scenario per hard rule (and some designer and e2e-browser rules) that tempts an agent to break it. See [evals/README.md](evals/README.md).
 
 ```mermaid
 flowchart LR

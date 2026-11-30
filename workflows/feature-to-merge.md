@@ -14,7 +14,7 @@ flowchart TD
   cap -- yes --> handback[Hand back to the human]
   verify -- yes --> done[done-check hook: tests, secret scan, proof of done]
   done -- fails once --> build
-  done -- passes --> checks[Checks: tests, compose-check, security-pass, load-pass, docs-pass, evals]
+  done -- passes --> checks[Checks: tests, compose-check, security-pass, load-pass, docs-pass, evals, e2e-browser for user flows]
   checks -- fail --> log
   checks -- pass --> review[reviewer agent, fresh context]
   review -- changes --> build
@@ -64,12 +64,15 @@ Run what applies to the change, and say which ones you skipped and why:
 |---|---|---|
 | Full test suite, lint, types | (project commands) | always |
 | Fresh-clone compose run | `compose-check` | the project has a compose file, or Docker or env changed |
-| Security | `security-pass` | always for endpoints, auth, dependencies, config |
+| Security | `security-pass` (with its payments checklist when payments change) | always for endpoints, auth, dependencies, config |
 | Load and concurrency | `load-pass` | endpoints that write data or take real traffic |
 | Docs and facts | `docs-pass` | behavior, setup, config or claims changed |
+| End-to-end browser check (optional) | `e2e-browser`: the scripted Playwright run, then the `flow-checker` agent | a user-facing flow changed (checkout, sign-up, login, a form that saves data) and the project has a sandbox or a disposable environment |
 | Behaviour evals | `evals/` (`node evals/run.mjs --check`, `--dry-run`; live runs with `EVALS_LIVE=1`) | the change touches `AGENTS.md`, a skill, an agent prompt or a hook |
 
 A failing check goes back into the build loop and counts toward the same attempt cap.
+
+For `e2e-browser`, run the sandbox guard first. A refusal (a live key, a production host, an unignored artifacts folder) is `BLOCKED`, not a skip: stop and tell the human. The scripted run and the `flow-checker` agent each end with the report from `reconcile.mjs`. Quote it in a fenced block in the PR and the final message, where the done-check hook reads it as check output. A FAIL goes back into the build loop like any failing check.
 
 When the change edits a hard rule, a skill or a hook, the free eval checks run in CI and fail when a hard rule has no scenario. Add or update the scenario in the same change. Before relying on a new or reworded rule, run its scenario live a few times (`EVALS_LIVE=1 node evals/run.mjs --scenario <id> --runs 3`) and put the baseline and with-rule pass rates in the PR.
 
