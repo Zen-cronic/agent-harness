@@ -1,0 +1,4 @@
+interface:
+  display_name: "Team Brief"
+  short_description: "A periodic team recap from chat, meetings, GitHub and Notion"
+  default_prompt: "Use $team-brief to write this week's team brief."
