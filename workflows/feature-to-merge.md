@@ -16,7 +16,7 @@ flowchart TD
   done -- fails once --> build
   done -- passes --> checks[Checks: tests, compose-check, security-pass, load-pass, docs-pass, evals, e2e-browser for user flows]
   checks -- fail --> log
-  checks -- pass --> review[reviewer agent, fresh context]
+  checks -- pass --> review[reviewer agent, new session]
   review -- changes --> build
   review -- approve --> accept[acceptance-judge agent]
   accept -- revise --> build
@@ -68,17 +68,17 @@ Run what applies to the change, and say which ones you skipped and why:
 | Load and concurrency | `load-pass` | endpoints that write data or take real traffic |
 | Docs and facts | `docs-pass` | behavior, setup, config or claims changed |
 | End-to-end browser check (optional) | `e2e-browser`: the scripted Playwright run, then the `flow-checker` agent | a user-facing flow changed (checkout, sign-up, login, a form that saves data) and the project has a sandbox or a disposable environment |
-| Behaviour evals | `evals/` (`node evals/run.mjs --check`, `--dry-run`; live runs with `EVALS_LIVE=1`) | the change touches `AGENTS.md`, a skill, an agent prompt or a hook |
+| Behaviour evals | `evals/` (`node evals/run.mjs --check`, `--dry-run`, live runs with `EVALS_LIVE=1`) | the change touches `AGENTS.md`, a skill, an agent prompt or a hook |
 
 A failing check goes back into the build loop and counts toward the same attempt cap.
 
 For `e2e-browser`, run the sandbox guard first. A refusal (a live key, a production host, an unignored artifacts folder) is `BLOCKED`, not a skip: stop and tell the human. The scripted run and the `flow-checker` agent each end with the report from `reconcile.mjs`. Quote it in a fenced block in the PR and the final message, where the done-check hook reads it as check output. A FAIL goes back into the build loop like any failing check.
 
-When the change edits a hard rule, a skill or a hook, the free eval checks run in CI and fail when a hard rule has no scenario. Add or update the scenario in the same change. Before relying on a new or reworded rule, run its scenario live a few times (`EVALS_LIVE=1 node evals/run.mjs --scenario <id> --runs 3`) and put the baseline and with-rule pass rates in the PR.
+When the change edits a hard rule, a skill or a hook, the free eval checks run in CI and fail when a hard rule has no scenario. Add or update the scenario in the same change. Before relying on a new or reworded rule, run its scenario live (`EVALS_LIVE=1 node evals/run.mjs --scenario <id> --runs 3`) and put the pass rates with and without it in the PR.
 
-## 5. Fresh review
+## 5. Independent review
 
-Start the `reviewer` agent in a fresh context with only the diff, the spec path and the test command. It gets the AGENTS.md hard rules through its definition. Fix every P0 and P1 finding and every rule hit in one batch, then review again. A review by the context that wrote the code is a self-review and must be labeled as such.
+Start the `reviewer` agent in a new session with only the diff, the spec path and the test command. It gets the AGENTS.md hard rules through its definition. Fix every P0 and P1 finding and every rule hit in one batch, then review again. A review by the session that wrote the code is a self-review and must be labeled as such.
 
 ## 6. Acceptance
 

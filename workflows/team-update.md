@@ -22,7 +22,7 @@ Skill `pr-brief`: open or update the PR with proof on its current head, the revi
 
 ## 3. Team message
 
-Skill `team-message`: a short message for Slack (mrkdwn, drafted through the Slack MCP into the draft channel) or Discord (Markdown, under 2,000 characters, returned as text or posted by webhook after approval). Brief, warm, direct; no AI-sounding openers; no decorative arrow glyphs. The human sends it.
+Skill `team-message`: a short message for Slack (mrkdwn, drafted through the Slack MCP into the draft channel) or Discord (Markdown, under 2,000 characters, returned as text or posted by webhook after approval). Brief, warm, direct. No AI-sounding openers. No decorative arrow glyphs. The human sends it.
 
 ## 4. Recaps
 
