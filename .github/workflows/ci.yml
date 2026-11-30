@@ -26,7 +26,7 @@ jobs:
       - name: Generated agents are in sync
         run: node scripts/sync-agents.mjs --check
 
-      - name: Hook and eval unit tests
+      - name: Unit tests (hooks, evals, e2e-browser guard and reconcile)
         run: node --test tests/*.test.mjs
 
       - name: Evals, free tier (scenarios parse, every hard rule covered, dry run; no model calls)
