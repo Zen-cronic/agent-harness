@@ -1,0 +1,75 @@
+{
+  "_comment": "Copy to ~/.config/agent-harness/<project>.json, where <project> is the repository name. Fill only the blocks your skills use. Tokens never go here: each *_env key names an environment variable that holds the token.",
+  "repo": "your-org/your-repo",
+
+  "commands": {
+    "test": "npm test",
+    "test_timeout_seconds": 600,
+    "lint": "npm run lint",
+    "typecheck": "npx tsc --noEmit",
+    "secret_scan": "gitleaks git --staged --redact --no-banner",
+    "audit": "npm audit --audit-level=high",
+    "compose_file": "compose.yaml",
+    "health_url": "http://localhost:8080/health"
+  },
+
+  "github": {
+    "pr_template": ".github/pull_request_template.md",
+    "review_bot": {
+      "login": "your-review-bot[bot]",
+      "marker": "<!-- ai-review:v1",
+      "skip_label": "no-bot-review",
+      "findings_prefix": "- **[P",
+      "max_rounds": 5
+    },
+    "ci_workflows": [
+      { "file": "ci.yml", "name": "CI", "start": "push", "role": "merge gate" },
+      { "file": "slow.yml", "name": "Slow checks", "start": "manual", "role": "optional" }
+    ]
+  },
+
+  "notion": {
+    "resources_data_source": "collection://00000000-0000-0000-0000-000000000000",
+    "category": ["Doc"],
+    "pr_link_property": "PR",
+    "reference_page": "00000000000000000000000000000000"
+  },
+
+  "slack": {
+    "team_channel_name": "#your-team",
+    "team_channel_id": "C0000000000",
+    "draft_channel_id": "D0000000000",
+    "author_user_id": "U0000000000"
+  },
+
+  "discord": {
+    "webhook_url_env": "DISCORD_WEBHOOK_URL"
+  },
+
+  "meetings": {
+    "dirs": ["~/meetings/your-repo"],
+    "aliases": ["Your first name"],
+    "keep_emails": ["you@example.com"]
+  },
+
+  "archives": {
+    "team_briefs": "~/team-briefs/your-repo",
+    "standups": "~/standups/your-repo"
+  },
+
+  "posthog": {
+    "host": "https://us.posthog.com",
+    "project_id": "12345",
+    "api_key_env": "POSTHOG_PERSONAL_API_KEY",
+    "key_events": ["signed_up", "activated", "purchased"],
+    "funnels": [["signed_up", "activated", "purchased"]]
+  },
+
+  "sentry": {
+    "base_url": "https://sentry.io",
+    "org": "your-org",
+    "projects": ["your-project"],
+    "environment": "production",
+    "token_env": "SENTRY_AUTH_TOKEN"
+  }
+}
