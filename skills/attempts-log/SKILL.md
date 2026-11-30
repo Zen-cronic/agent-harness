@@ -45,7 +45,7 @@ Status: handed back after 3 attempts. Next idea: <one line>. Needed from the hum
 
 ## When to start a new problem id
 
-A new id when the failing check, error or root cause is different. The same id when a fix moves the failure but the check and goal are the same; that still counts toward the cap.
+A new id when the failing check, error or root cause is different. The same id when a fix moves the failure but the check and goal are the same. That still counts toward the cap.
 
 ## Keep the lesson in its cheapest durable form
 
@@ -64,7 +64,7 @@ When the same kind of mistake shows up twice across problems (the same key twice
 
 Run a refresh when the log is long, when the session-start hook's tail of `ATTEMPTS.md` is mostly old news, or when the user asks to clean it up. For each closed block (one with a `Status:` line):
 
-1. **Check it against the code as it is now.** Do the files, tests, commands and error text it names still exist? Is the lesson now enforced by a test or rule? Search for them; do not guess.
+1. **Check it against the code as it is now.** Do the files, tests, commands and error text it names still exist? Is the lesson now enforced by a test or rule? Search for them. Do not guess.
 2. **Decide.** Keep it when it still explains something the code does not. Archive it when it is solved and its lesson is held by a test, rule or hard rule, or when the code it describes is gone. Correct it, with a new dated entry in the same block, when it has become misleading.
 3. **Archive by moving, not deleting.** Move archived blocks, unchanged, to `ATTEMPTS-archive.md` next to the log, under a `## Archived YYYY-MM-DD` heading with one line per block saying why.
 4. **Leave open blocks alone.** A block without a `Status:` line is current work.
@@ -72,5 +72,5 @@ Run a refresh when the log is long, when the session-start hook's tail of `ATTEM
 
 ## Using the log
 
-- At session start, after a compaction or on resume, read the open blocks (no `Status:` line) and continue from there. The `session-start` hook re-sends the tail of this file and the last checkpoint; read the whole file before similar work anyway.
-- Propose changes to `AGENTS.md` or to the `prompt-scars` library; do not edit them without the human's approval.
+- At session start, after a compaction or on resume, read the open blocks (no `Status:` line) and continue from there. The `session-start` hook re-sends the tail of this file and the last checkpoint. Read the whole file before similar work anyway.
+- Propose changes to `AGENTS.md` or to the `prompt-scars` library. Do not edit them without the human's approval.

@@ -20,7 +20,7 @@ folder is the root. Override with `--root`.
 - Extract previous next steps, blockers, owners, decisions and write-up links. Recheck
   mutable claims against this run's primary sources. Do not treat silence in the current
   window as completion or proof that work never started.
-- `since-last` uses the previous file to choose a time boundary; it does not load the brief
+- `since-last` uses the previous file to choose a time boundary. It does not load the brief
   or reconcile commitments. The manual reading step applies to all windows.
 - Report which prior documents were read in Sources and gaps. Missing history does not
   block a new brief. Never modify earlier briefs as part of writing the current one.
@@ -42,7 +42,7 @@ folder is the root. Override with `--root`.
 ## Codex transcripts
 
 - Paths: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` and `~/.codex/archived_sessions/`.
-- First line is `session_meta`; its `payload.cwd` decides the project. Messages are
+- First line is `session_meta`. Its `payload.cwd` decides the project. Messages are
   `response_item` records with `payload.type == "message"` and `payload.role` `user` or
   `assistant` (`developer` is skipped). Text is in `payload.content[].text`.
 - Environment and instruction blocks (`<environment_context>`, `# AGENTS.md`) are skipped.
@@ -51,7 +51,7 @@ folder is the root. Override with `--root`.
 
 - Folders searched under the root: `local-notes/meetings`, `meetings`, `notes/meetings`,
   `docs/meetings`, and any folder whose name contains `meeting` or `transcript`, up to three
-  levels deep (git-ignored folders included; build and dependency folders skipped).
+  levels deep (git-ignored folders included, build and dependency folders skipped).
 - Extra folders: `--meetings DIR` (repeatable), or `meetingDirs` in the config file.
 - Files: `.txt`, `.md`, `.vtt`. Date from a leading `YYYYMMDD` in the file name, else a
   `Meeting started: M/D/YYYY` header, else the file's modified time.
@@ -76,18 +76,18 @@ folder is the root. Override with `--root`.
 
 ## GitHub and git
 
-- `gh auth status` must pass and the folder must have a GitHub remote; otherwise the digest
+- `gh auth status` must pass and the folder must have a GitHub remote. Otherwise the digest
   says why and continues.
 - PRs and issues: `gh pr list` and `gh issue list` with `involves:@me updated:>=<start>`.
   For up to 12 PRs, the last three reviews are summarized as `LGTM` or a count of `P0` to
   `P3` findings, with the reviewed commit.
 - Write-up links: for the same PRs, the description is scanned for:
-  - Notion pages (`notion.so`, `app.notion.com`, `*.notion.site`);
-  - Claude artifacts (`claude.ai/artifact`, `claude.ai/code/artifact`);
+  - Notion pages (`notion.so`, `app.notion.com`, `*.notion.site`)
+  - Claude artifacts (`claude.ai/artifact`, `claude.ai/code/artifact`)
   - Codex or ChatGPT links (`chatgpt.com` or `chat.openai.com` paths under `/canvas`,
     `/share`, `/s` and `/codex`).
 
-  Up to four are printed as `write-up:` lines under the PR. The script only lists them; the
+  Up to four are printed as `write-up:` lines under the PR. The script only lists them. The
   agent reads them (SKILL.md step 4).
 - Commits: `git log --all --author=<git user.name> --since=<start>`, so every branch and
   worktree is covered.
@@ -96,8 +96,8 @@ folder is the root. Override with `--root`.
 
 Read by the agent, not the script, because they need the harness's connectors.
 
-- Slack search patterns (Discord: the same queries in its search): `from:@me after:<start-1d> <project>`; `to:@me after:<start-1d>`;
-  `<PR number> after:<start-1d>`; and one search per teammate named in the digest's
+- Slack search patterns (Discord: the same queries in its search): `from:@me after:<start-1d> <project>`. `to:@me after:<start-1d>`.
+  `<PR number> after:<start-1d>`. Add one search per teammate named in the digest's
   meetings or reviews. Read the thread for each hit that matters.
 - Notion: start from the digest's `write-up:` links, then "notion page:" links in the user's
   Slack briefs, then a search by PR number or title. Read only the summary, method, results

@@ -51,7 +51,7 @@ Everything below is `[observed]`, not yet proven by you. These were extracted fr
 **Rule:** open the ordered section with a literal `### Strictly follow the Step-by-step flow:` header, then number the calls, then state the precedence rule for ambiguous inputs explicitly, for example *"If the query matches both (symptom + vitals), prefer `vitals_agent` since vitals provide measurable evidence."*
 **Provenance:** [observed: 4 occurrences across repos A, B and C, 2025]
 **Status:** unproven
-**Note:** the ambiguity tie-break is the load-bearing half. A numbered list alone does not stop reordering; a stated precedence rule does.
+**Note:** the ambiguity tie-break is the load-bearing half. A numbered list alone does not stop reordering. A stated precedence rule does.
 
 ### Session-scoped context set before any delegation
 **Failure:** sub-agents running without the entity context they needed, producing plausible but unanchored answers.

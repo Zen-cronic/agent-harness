@@ -1,6 +1,6 @@
 ---
 name: log-scrub
-description: Export Claude Code and Codex session transcripts and scrub them before they are shared - strip API keys and tokens, environment and .env values, email addresses, absolute home paths and private terms - using an audit, rewrite, re-sweep method that must end clean. Use when the user wants to share, attach, publish or paste an agent session, a transcript, a chat log or tool output, or asks to clean logs of secrets or personal data.
+description: Export Claude Code and Codex session transcripts and scrub them before they are shared. Strips API keys and tokens, environment and .env values, email addresses, absolute home paths and private terms with an audit, rewrite and re-sweep method that must end clean. Use when the user wants to share, attach, publish or paste an agent session, a transcript, a chat log or tool output, or asks to clean logs of secrets or personal data.
 ---
 
 # Log scrub
@@ -36,4 +36,4 @@ Session logs carry more than they seem: tool output with tokens, `.env` values e
 
 API keys and tokens (`sk-` style keys, Stripe, GitHub, Slack, AWS, Google, JWTs, bearer tokens, private key blocks, `KEY=value` secrets), values of secret-looking environment variables in the current shell, values from the project's `.env` files, email addresses (except `--keep-email`), absolute home paths (made into `~`), and every term in the private term list (`--terms` or `AGENT_HARNESS_TERMS` to point elsewhere).
 
-The Markdown export keeps user and assistant text and lists tool calls by name; tool results are omitted. Use `--format jsonl` only when the receiver needs the raw structure, and read it more carefully: tool results carry the most risk.
+The Markdown export keeps user and assistant text and lists tool calls by name. Tool results are omitted. Use `--format jsonl` only when the receiver needs the raw structure, and read it more carefully: tool results carry the most risk.

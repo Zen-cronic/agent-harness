@@ -6,13 +6,13 @@ description: Write a weekly standup brief for the current project using prior br
 # Weekly standup brief
 
 Writes one brief for the project the session is in. Works the same from Claude Code, Codex,
-or any harness that can run a shell command. The script does the deterministic collection;
-you add Slack and Notion through whatever connectors this harness has, then write.
+or any harness that can run a shell command. The script does the repeatable collection.
+You add Slack and Notion through whatever connectors this harness has, then write.
 
 Prepare the product decision as carefully as the implementation. Each feature or experiment
 must explain what users gain, what gets stored, who can use it, and what is still undecided.
-When asked to update this skill rather than write a standup, edit its instructions/template;
-do not collect project data or regenerate existing briefs unless also requested.
+When asked to update this skill rather than write a standup, edit its instructions/template.
+Do not collect project data or regenerate existing briefs unless also requested.
 
 ## 1. Read the request
 
@@ -28,7 +28,7 @@ do not collect project data or regenerate existing briefs unless also requested.
 
 ## 2. Collect
 
-Run from the project folder (any subfolder or worktree is fine; the script maps a worktree
+Run from the project folder (any subfolder or worktree works, as the script maps a worktree
 back to its main checkout):
 
 ```bash
@@ -48,8 +48,8 @@ existing current-week brief before replacing it. If a custom folder has no histo
 the default `~/standups/<project>/` folder. Do not count duplicate copies twice.
 
 Use these documents to recover ongoing streams, previous commitments, blockers, decisions
-and useful write-up links. Read user-referenced prior assessments or team briefs as well;
-follow older links only when needed to understand an active item. Keep this bounded to the
+and useful write-up links. Read user-referenced prior assessments or team briefs as well.
+Follow older links only when needed to understand an active item. Keep this bounded to the
 project, not a general search of the user's documents.
 
 Compare each relevant open item with current evidence: completed, progressed, still blocked,
@@ -60,7 +60,7 @@ or proof of completion. If current evidence is missing, say so rather than assum
 was completed or never started. Cite corrections and the newer source when accounts differ.
 
 List the prior documents read, with dates/paths or links, in Sources and gaps. If none are
-available, say so and continue. The collector does not read their contents; this is an
+available, say so and continue. The collector does not read their contents. This is an
 agent step for every window, not just `since-last`.
 
 ## 3. Team chat (if this harness has Slack or Discord tools)
@@ -73,7 +73,7 @@ agent step for every window, not just `since-last`.
 - If no Slack tools exist, or a call fails with an auth error, write this line at the top of
   the brief and say it in chat, then continue without Slack:
   - no tools: "Slack not read: no Slack connector in this harness. Connect the Slack connector
-    (Claude Code: the Slack plugin or `/mcp`; Codex: add a Slack MCP server to
+    (Claude Code: the Slack plugin or `/mcp`. Codex: add a Slack MCP server to
     `~/.codex/config.toml`)."
   - auth failure: "Slack not read: authorization failed. Re-authorize Slack with `/mcp`."
 
@@ -85,13 +85,13 @@ Find its write-up for the product decision, Approach, Results and current limita
 
 1. **Find each write-up.** Sources, in order:
    - the `write-up:` lines the digest prints under each PR (Notion pages, Claude artifacts,
-     and Codex or ChatGPT canvas, shared-chat or task links in the PR description);
+     and Codex or ChatGPT canvas, shared-chat or task links in the PR description).
    - a write-up link in a previous standup, then a "notion page:" or "write-up:" link in the
-     user's Slack brief for that PR;
+     user's Slack brief for that PR.
    - a Notion search by PR number or title.
 2. **Read only the parts the brief needs.** Read each page with whatever this harness has:
-   - a Notion page with the Notion fetch tool;
-   - a Claude artifact with the Artifact tool's `read` action;
+   - a Notion page with the Notion fetch tool
+   - a Claude artifact with the Artifact tool's `read` action
    - a Codex or ChatGPT link with a web fetch, when it is publicly shared. These usually need
      a sign-in, so if it won't load, keep the link and use the PR description.
 
@@ -122,15 +122,15 @@ Use the four stages in `references/brief-template.md` for each stream:
    Use "not verified" or "not applicable" with a reason instead of assuming completion.
 4. **After release:** observed user outcome versus the intended result, remaining problems,
    and the next measurement. For unreleased work, say so and give the proposed validation.
-   Turn recurring mistakes into proposed tests or reviewed shared workflows; do not claim
+   Turn recurring mistakes into proposed tests or reviewed shared workflows. Do not claim
    they were implemented or authorize changing them as part of writing the brief.
 
 Check mutable claims against current, relevant source code, PR checks, release/deployment
 records or explicitly reported observations as available. An old write-up, agent claim,
 LGTM, test pass or merge does not establish every release milestone or user value. Keep
 synthetic/local evidence separate from live end-to-end results, and requested benefits
-separate from observed outcomes. Read-only verification is enough for this reporting task;
-do not run a demo, live-data query, CI dispatch or deployment merely to fill a missing field.
+separate from observed outcomes. Read-only verification is enough for this reporting task.
+Do not run a demo, live-data query, CI dispatch or deployment merely to fill a missing field.
 
 ## 4b. Answer the engineering questions
 
@@ -163,15 +163,15 @@ Follow `references/brief-template.md` exactly: section order, length, the four-s
 brief (including Approach and Results), citation style and writing rules. Meetings feed
 Collaboration (who asked what of whom) and Next steps (actions
 assigned to the user). Carry forward relevant unresolved commitments from previous briefs.
-Use "not started" when the evidence establishes that state; otherwise say "no progress
+Use "not started" when the evidence establishes that state. Otherwise say "no progress
 found in the reviewed sources" or "not reverified".
 
 Before delivering, check each feature brief as a rehearsal: can the user explain who
 benefits, what happens after using it, where the data goes and who can access it, what the
 example proves and does not prove, what is actually released, and what decision comes next?
-Keep each feature brief within one page; put technical depth behind source links. Surface
+Keep each feature brief within one page. Put technical depth behind source links. Surface
 unanswered questions in Next steps rather than smoothing them over. This prepares a
-rehearsal; do not claim the user rehearsed or a live demo succeeded without evidence.
+rehearsal. Do not claim the user rehearsed or a live demo succeeded without evidence.
 
 ## 6. Deliver
 

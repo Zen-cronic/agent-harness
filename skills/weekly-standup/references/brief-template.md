@@ -70,19 +70,19 @@ a feature brief stays visible as unknown, not verified, or not applicable with a
 - **Before building** is the product contract, not a claim that approval happened. Name
   the consumer: storing data, displaying it, letting an agent query it, and using it for a
   qualification decision are distinct capabilities. Present unapproved choices as open.
-- **Before presenting** is a rehearsal-ready explanation, not just an implementation list.
+- **Before presenting** is a rehearsal-ready explanation, not an implementation list.
   Include Approach and Results, but explain the user journey and data/access boundary too.
   Label an example as observed, synthetic or proposed. If no successful example is
-  supported, say so and propose one; do not manufacture success to satisfy the format.
+  supported, say so and propose one. Do not manufacture success to satisfy the format.
 - **Before releasing** always separates the six milestones in the template. Tie tests and
-  reviews to their checked head/build; do not carry an older LGTM forward as current proof.
+  reviews to their checked head/build. Do not carry an older LGTM forward as current proof.
   A backend deployment does not prove enablement, an app release or end-to-end success.
   Use not applicable with a reason for stages an experiment or project does not need.
 - **After release** compares the intended result with observed user value. Before release,
   state the next validation instead. Label tests/workflow improvements as implemented or
   proposed based on evidence. Do not invent an owner, deadline, rehearsal or user outcome.
 - Take numbers from the write-up or the PR description, never from memory. Keep their
-  conditions: fictional or synthetic data, held-out or development set, local run or CI.
+  conditions: made-up data, data it never saw or data it was built with, local run or CI.
   Add what the write-up says they do not prove.
 - Link the write-up by its page title: a Notion page first, else a Claude artifact, else a
   Codex or ChatGPT link. The digest lists these as `write-up:` under each PR. Slack briefs
@@ -95,8 +95,8 @@ a feature brief stays visible as unknown, not verified, or not applicable with a
 ## Citations
 
 Use previous documents for continuity, not as a substitute for current status evidence.
-In the existing sections, make changes since the last brief clear. Do not repeat old results
-as this week's achievements; label necessary historical comparisons with their dates.
+Make changes since the last brief clear. Do not repeat old results
+as this week's achievements. Label necessary historical comparisons with their dates.
 
 End each bullet with its source in parentheses, shortest form that lets a reader find it:
 `(PR #142)`, `(Codex, Oct 16)`, `(Claude session, Oct 14)`, `(sync, Oct 13)`,

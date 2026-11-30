@@ -25,10 +25,10 @@ The author or another session may own the text. Change only what is stale.
 
 Run `python3 -I <skill>/scripts/pr_facts.py <PR> --since <last-known-head>` and use only what it reports for:
 
-- head SHA and commits since the last update;
-- the review bot verdict whose marker has `head=<current head>`;
-- CI runs on that head, per workflow, job and failing step. Settings say how each workflow starts (`github.ci_workflows[].start`: `push`, `label` or `manual`). A push-started workflow often cancels the run of an older head, so report only the run on the current head. Start a manual workflow only when the user asks;
-- mergeability and how far the base is ahead;
+- head SHA and commits since the last update
+- the review bot verdict whose marker has `head=<current head>`
+- CI runs on that head, per workflow, job and failing step. Settings say how each workflow starts (`github.ci_workflows[].start`: `push`, `label` or `manual`). A push-started workflow often cancels the run of an older head, so report only the run on the current head. Start a manual workflow only when the user asks
+- mergeability and how far the base is ahead
 - changed areas, to say whether a failure is in this PR's files.
 
 ## Editing safely
@@ -40,4 +40,4 @@ python3 -I <skill>/scripts/pr_body.py apply <PR> --base BASE.md --edits EDITS.js
 python3 -I <skill>/scripts/pr_body.py apply <PR> --base BASE.md --edits EDITS.json --out AFTER.md --write
 ```
 
-The first `apply` is a dry run that prints the diff. If an `old` string occurs twice, the script stops; lengthen it or set `"count"`.
+The first `apply` is a dry run that prints the diff. If an `old` string occurs twice, the script stops. Lengthen it or set `"count"`.

@@ -17,5 +17,5 @@ Install Python tools with `pipx`, or into the project's environment as a dev dep
 ## In CI
 
 - gitleaks: run on every push with `fetch-depth: 0` so history is scanned.
-- Dependency audits: fail on high and critical; allow a documented ignore list with a reason and an expiry date.
+- Dependency audits: fail on high and critical. Allow a documented ignore list with a reason and an expiry date.
 - trivy: scan the image you ship, after the build step.

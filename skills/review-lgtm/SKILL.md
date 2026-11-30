@@ -36,7 +36,7 @@ python3 -I <skill>/scripts/review_state.py [PR]          # Markdown report
 python3 -I <skill>/scripts/review_state.py [PR] --json   # the same, as JSON
 ```
 
-**Stop and tell the user** if: the PR is closed or merged; the PR is a draft (ask the author before `gh pr ready`, because it notifies reviewers); it has the skip label or an oversized diff; this checkout is not on the PR branch; or there are uncommitted changes you did not make (never stash them). Note in the log if the branch is behind the base. Updating it is the user's call.
+**Stop and tell the user** if: the PR is closed or merged. The PR is a draft (ask the author before `gh pr ready`, because it notifies reviewers). It has the skip label or an oversized diff. This checkout is not on the PR branch. There are uncommitted changes you did not make (never stash them). Note in the log if the branch is behind the base. Updating it is the user's call.
 
 ## 2. One round
 
@@ -66,11 +66,11 @@ It polls once a minute, follows new pushes, and exits: `0` LGTM, `10` findings, 
 
 ## 4. CI
 
-`review_state.py` reads each workflow's `on:` triggers and reports it as **merge-gate** (runs on every push, possibly path-filtered), **label-gated** (a `pull_request` `labeled` trigger; the report names the label) or **manual only** (`workflow_dispatch`). Never add a label the report does not name as label-gated CI.
+`review_state.py` reads each workflow's `on:` triggers and reports it as **merge-gate** (runs on every push, possibly path-filtered), **label-gated** (a `pull_request` `labeled` trigger, and the report names the label) or **manual only** (`workflow_dispatch`). Never add a label the report does not name as label-gated CI.
 
 Merge-gate CI needs no action: read its result. Label-gated or manual CI is slow, so do not start it every round. Start it once on the final head after LGTM, or earlier when the user asks or a fix touches risky areas.
 
-**Start it yourself, without asking, only when all hold:** the PR is the user's (`author == viewer`); that workflow has no run on the current head; you have started label-gated or manual CI at most twice in this loop. Otherwise confirm first, and always confirm before retrying a red check that looks like a flake.
+**Start it yourself, without asking, only when all hold:** the PR is the user's (`author == viewer`). That workflow has no run on the current head. You have started label-gated or manual CI at most twice in this loop. Otherwise confirm first, and always confirm before retrying a red check that looks like a flake.
 
 ```bash
 gh workflow run <file> --ref <head branch>      # manual only
@@ -81,10 +81,10 @@ gh run view <run id> --log-failed
 
 ## 5. Stop conditions
 
-Stop, cancel any monitor, and report when: LGTM on the current head with a clean tree (the goal); `max_rounds` (default 5) bot rounds without LGTM, or the same finding returns after three fixes; a finding needs a product, privacy or contract decision; the bot is silent across the repo for about 45 minutes; an unrelated CI failure persists after one rerun; the PR is closed or merged; or the user says stop.
+Stop, cancel any monitor, and report when: LGTM on the current head with a clean tree (the goal). `max_rounds` (default 5) bot rounds without LGTM, or the same finding returns after three fixes. A finding needs a product, privacy or contract decision. The bot is silent across the repo for about 45 minutes. An unrelated CI failure persists after one rerun. The PR is closed or merged. The user says stop.
 
 ## 6. Pre-merge report (always, even on LGTM)
 
-Run `review_state.py` again. Wait for merge-gate CI on the final head, or report it pending. Then list what the LGTM does **not** cover. The script flags: failing, pending or missing checks per workflow; no human approval yet, and changed paths in sensitive areas that need human review (`github.sensitive_paths` overrides the default pattern); unresolved human review threads; unchecked PR template items; behind the base or conflicting; uncommitted or unpushed work, and screenshots older than the last UI change.
+Run `review_state.py` again. Wait for merge-gate CI on the final head, or report it pending. Then list what the LGTM does **not** cover. The script flags: failing, pending or missing checks per workflow. No human approval yet, and changed paths in sensitive areas that need human review (`github.sensitive_paths` overrides the default pattern). Unresolved human review threads. Unchecked PR template items. Behind the base or conflicting. Uncommitted or unpushed work, and screenshots older than the last UI change.
 
 Add what only you know: checks not run locally, PR body claims now out of date, deferred follow-ups, unsent chat drafts, dependent PRs in other repos, and the worktree to remove after merge. Close with the PR URL, the loop log path, and the decision the user owns next.

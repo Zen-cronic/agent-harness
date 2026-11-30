@@ -1,6 +1,6 @@
 ---
 name: pr-brief
-description: Open the pull request for the current branch if it has none (push, then gh pr create from the repo's template), or update an existing PR's description; then write a matching Notion write-up with a short explainer page embedded, and a team-chat brief drafted for the user to post. Keeps all of them consistent with the PR's real head, review-bot verdict and CI results. Use when the user asks to open or write up a PR, update a PR description, make an explainer for a PR, keep PR docs in sync, or draft the team update for a PR.
+description: Open the pull request for the current branch if it has none (push, then gh pr create from the repo's template), or update an existing PR's description. Then write a matching Notion write-up with a short explainer page embedded, and a team-chat brief drafted for the user to post. Keeps all of them consistent with the PR's real head, review-bot verdict and CI results. Use when the user asks to open or write up a PR, update a PR description, make an explainer for a PR, keep PR docs in sync, or draft the team update for a PR.
 ---
 
 # PR brief: description, Notion page, explainer, team draft
@@ -54,7 +54,7 @@ The script refuses an edit whose `old` text is not unique, rebuilds AFTER from s
 
 A short visual page a teammate reads in two minutes: what it is, how it works, results, what changed, what is still open. Prefer diagrams and charts over text wherever a picture carries the point. If the user names an existing explainer, extend that one.
 
-1. **Source.** New: copy `<skill>/assets/explainer-template.html` and fill every `{{...}}`; delete sections that do not apply. Existing Claude artifact: read it first, download the page file, and unwrap it with `python3 -I <skill>/scripts/standalone_html.py unwrap index.html SOURCE.html`.
+1. **Source.** New: copy `<skill>/assets/explainer-template.html` and fill every `{{...}}`. Delete sections that do not apply. Existing Claude artifact: read it first, download the page file, and unwrap it with `python3 -I <skill>/scripts/standalone_html.py unwrap index.html SOURCE.html`.
 2. **Visuals.** An inline SVG of the mechanism for "How it works" (before and after for a fix). A chart for every number that has a comparison, with a table next to it as its accessible view. Give each figure a caption that states its claim.
 3. **Content.** Numbers with their limits, the head SHA next to any review or CI status, nothing private.
 4. **Publish.** Claude Code: publish SOURCE.html with the Artifact tool. Codex has no Artifact tool: skip to step 5.
@@ -70,7 +70,7 @@ Load the `team-message` skill and follow its tone and formatting rules plus `ref
 
 ## 6. Report
 
-Briefly: the PR URL (and that it was opened, if so), any push, the head and its review and CI state; what changed in the description; the explainer URL; the Notion page URL; the draft status or the text. List anything stale you left because another writer owns it, and every decision that needs the user.
+Briefly: the PR URL (and that it was opened, if so), any push, the head and its review and CI state. What changed in the description. The explainer URL. The Notion page URL. The draft status or the text. List anything stale you left because another writer owns it, and every decision that needs the user.
 
 ## Files
 
@@ -78,7 +78,7 @@ Briefly: the PR URL (and that it was opened, if so), any push, the head and its 
 | --- | --- |
 | `scripts/pr_facts.py` | Read-only facts: head, commits, bot verdict on head, CI jobs and steps, mergeability, changed areas |
 | `scripts/pr_body.py` | Guarded PR description edits: unique replacements, dry run, compare-before-write, verify after |
-| `scripts/standalone_html.py` | `wrap` an artifact source for a Notion embed; `unwrap` a downloaded artifact page |
+| `scripts/standalone_html.py` | `wrap` an artifact source for a Notion embed. `unwrap` a downloaded artifact page |
 | `assets/explainer-template.html` | Explainer template with placeholders |
 | `references/pr-body.md` | New-PR and update conventions, CI facts to check |
 | `references/notion-page.md` | Page properties and layout, upload and embed flow |

@@ -1,6 +1,6 @@
 ---
 name: compose-check
-description: Prove a project starts from a fresh clone with Docker Compose - clone into a temp dir, docker compose up with healthchecks, curl the health endpoint, then tear everything down - and review the compose and Dockerfile setup for common runtime-shape and Docker gotchas. Use at the checks step of feature-to-merge, before a release or handing a repo to someone else, after changing Dockerfiles, compose files, env vars or dependencies, or when "it works on my machine" is in doubt.
+description: Prove a project starts from a fresh clone with Docker Compose. It clones into a temp dir, runs docker compose up with healthchecks, curls the health endpoint and tears everything down, then reviews the compose and Dockerfile setup for common runtime-shape and Docker gotchas. Use at the checks step of feature-to-merge, before a release or handing a repo to someone else, after changing Dockerfiles, compose files, env vars or dependencies, or when "it works on my machine" is in doubt.
 ---
 
 # Compose check
@@ -22,7 +22,7 @@ A fresh clone catches what a warm checkout hides: files that were never committe
 
 `<skill>/scripts/compose-check.sh` links to the repo's `scripts/compose-check.sh`. Defaults for the compose file and health URL come from `commands.compose_file` and `commands.health_url` in `~/.config/agent-harness/<project>.json`. It clones the current commit into a temp dir, runs `docker compose config`, then `docker compose up -d --build --wait`, curls the health URL until it answers 2xx, prints service states, and tears down with `down -v`. On failure it prints `ps -a` and the last 60 log lines of each service.
 
-Docs: Compose `up --wait` waits for services to be running and healthy (https://docs.docker.com/reference/cli/docker/compose/up/); healthchecks are defined per service (https://docs.docker.com/reference/compose-file/services/#healthcheck).
+Docs: Compose `up --wait` waits for services to be running and healthy (https://docs.docker.com/reference/cli/docker/compose/up/). Healthchecks are defined per service (https://docs.docker.com/reference/compose-file/services/#healthcheck).
 
 ## Review the setup
 
@@ -32,7 +32,7 @@ Read the compose file and Dockerfiles against the list below (detail in `referen
 - **Healthchecks exist** for every service others depend on, and `depends_on` uses `condition: service_healthy`. The health endpoint checks real dependencies (database reachable), and is cheap.
 - **Runtime dependencies are in `dependencies`,** not `devDependencies` (Node) or a dev group (Python): production installs skip dev packages, and the container crashes on start.
 - **Stateful services run one replica.** Two copies of a socket client or a scheduler double every message or job.
-- **Seed and migrate steps never block start.** A failed seed should not crash-loop the app; run migrations as a separate one-shot service or step with clear logs.
+- **Seed and migrate steps never block start.** A failed seed should not crash-loop the app. Run migrations as a separate one-shot service or step with clear logs.
 - **Secrets come from env or Docker secrets,** never baked into the image (`ARG` and `ENV` values persist in image layers).
 - **The image is small and reproducible:** pinned base image tag, lockfile copied before the source for layer caching, `.dockerignore` excluding `.git`, `node_modules`, `.env*`, build output.
 - **It runs as a non-root user** and listens on `0.0.0.0` inside the container, not `127.0.0.1`.

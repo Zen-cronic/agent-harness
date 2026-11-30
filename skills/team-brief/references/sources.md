@@ -11,7 +11,7 @@ so git-ignored local notes remain visible. Start with a user-supplied folder, th
 `meetings.dirs` from settings, then `local-notes/meetings`, `meetings`, or `notes/meetings`
 in the main checkout. Read `.txt`,
 `.md`, `.vtt`, or `.srt` files. Use the meeting date in the filename/header rather than
-file modification time when available; flag uncertain dates.
+file modification time when available. Flag uncertain dates.
 
 Common formats include meeting-recorder exports with `Meeting started`, `Participants`,
 `Highlights` and `Transcript` headers, and plain-text exports with `Date`, `Source`, and `OVERVIEW`. Search relevant
@@ -19,16 +19,16 @@ terms and read the surrounding dialogue. Include relevant contributions by all s
 not just the user. Automated highlights are navigation aids, not confirmed attribution.
 
 An informal lunch, speculative discussion, or unreliable speaker label cannot establish
-an organization-wide decision. State participants only when supported by reliable metadata;
-attribute uncertain comments to the discussion rather than guessing a speaker. Meeting
+an organization-wide decision. State participants only when supported by reliable metadata.
+Attribute uncertain comments to the discussion rather than guessing a speaker. Meeting
 actions without delivery evidence remain unconfirmed, not automatically unstarted.
 
 From a worktree, the main checkout's meeting folder is still the default. Avoid copying full transcripts or sensitive personal details into the archive.
 
 ## GitHub
 
-Use available GitHub tools or authenticated `gh`. Resolve the repository from git remotes;
-include other repositories explicitly linked in Slack when relevant, such as a backend.
+Use available GitHub tools or authenticated `gh`. Resolve the repository from git remotes.
+Include other repositories explicitly linked in Slack when relevant, such as a backend.
 Fetch linked PRs, then discover all authors' activity updated during the window. Do not
 reuse weekly-standup's `involves:@me` filter. Example, substituting actual dates/repository:
 
@@ -39,7 +39,7 @@ gh pr view 159 --repo OWNER/REPO --json number,title,url,body,state,isDraft,merg
 
 These commands are examples, not a complete pagination strategy. If the list reaches its
 limit or the connector returns a cursor, paginate the API or split date ranges and
-deduplicate. Filter event timestamps to the exact window; current state alone cannot
+deduplicate. Filter event timestamps to the exact window. Current state alone cannot
 reconstruct historical state. A PR updated after the window can still contain in-window
 events, so use linked PR histories and event-time searches when reconstructing the past.
 
@@ -56,9 +56,9 @@ is not mistaken for the full document. If a needed page is not linked, search it
 a narrow project/topic query. Avoid whole-workspace crawls.
 
 Record the page's status and dates. A prototype assumption or experiment threshold is not
-an accepted product rule. A recent Slack request may revise an older page; describe the
+an accepted product rule. A recent Slack request may revise an older page. Describe the
 conflict and whether anyone resolved it. Do not silently pick a winner when authority is
-unclear. Fetch failures belong in source gaps; a title/link alone is not evidence of contents.
+unclear. Fetch failures belong in source gaps. A title/link alone is not evidence of contents.
 
 ## Prior briefs
 

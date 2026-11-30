@@ -1,6 +1,6 @@
 ---
 name: load-pass
-description: Load-test an HTTP service with a k6 script and check correctness under concurrency - races, transactions, unique constraints, idempotency keys and connection pools - not only latency. Use at the checks step of feature-to-merge for endpoints that write data or take traffic, before a launch, when the user asks about performance, throughput or "can it handle N users", or after a bug that only shows under load.
+description: Load-test an HTTP service with a k6 script and check correctness under concurrency (races, transactions, unique constraints, idempotency keys and connection pools), not only latency. Use at the checks step of feature-to-merge for endpoints that write data or take traffic, before a launch, when the user asks about performance, throughput or "can it handle N users", or after a bug that only shows under load.
 ---
 
 # Load pass
@@ -17,7 +17,7 @@ Two questions: does it stay fast enough, and does it stay correct when many requ
 
 ## 1. Plan
 
-For each endpoint under test write: the expected peak (requests per second or virtual users), the latency target (p95 and p99), the error budget, and the correctness invariants that must hold after the run. Invariants come from `references/concurrency.md`. Typical ones: total stock never negative; one order per idempotency key; a counter equals the number of successful increments; no duplicate rows for a unique business key.
+For each endpoint under test write: the expected peak (requests per second or virtual users), the latency target (p95 and p99), the error budget, and the correctness invariants that must hold after the run. Invariants come from `references/concurrency.md`. Typical ones: total stock never negative. One order per idempotency key. A counter equals the number of successful increments. No duplicate rows for a unique business key.
 
 ## 2. Script
 

@@ -23,7 +23,7 @@ Page body, modelled on `<notion.reference_page>` when set (fetch it once for str
 6. `## Still open before merge` bullets.
 7. A toggle named Details with code paths, data handling and the artifact link.
 
-Write only to the page the user asked about. Notion turns bare file names that look like domains (`SKILL.md`, `README.md`) into links; wrap them in code and check the fetched page.
+Write only to the page the user asked about. Notion turns bare file names that look like domains (`SKILL.md`, `README.md`) into links. Wrap them in code and check the fetched page.
 
 ## Embed the explainer
 

@@ -52,7 +52,7 @@ Specs describe the happy path. Tests written by others usually also check the it
 ## Idempotency, duplicates and concurrency
 
 - The same request twice (double click, retry after timeout): one effect, or an explicit 409.
-- An `Idempotency-Key` header, when the API takes one: same key and body gives the same result; same key with a different body is rejected.
+- An `Idempotency-Key` header, when the API takes one: same key and body gives the same result. Same key with a different body is rejected.
 - Two writers at once: unique constraints hold, counters do not lose updates, no partial writes.
 - A failure halfway: the operation rolls back, and no side effect (email sent, charge made) happens for a failed request.
 
