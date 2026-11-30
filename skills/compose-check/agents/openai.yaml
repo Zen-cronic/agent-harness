@@ -1,0 +1,4 @@
+interface:
+  display_name: "Compose Check"
+  short_description: "Start the project from a fresh clone with Docker Compose and check health"
+  default_prompt: "Use $compose-check to prove this project starts from a fresh clone."
