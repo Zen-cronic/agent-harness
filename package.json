@@ -1,0 +1,13 @@
+{
+  "name": "agent-harness",
+  "private": true,
+  "type": "module",
+  "description": "Skills, agents, workflows and hooks for working with Claude Code, Codex and OpenCode.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "sync": "node scripts/sync-agents.mjs",
+    "check": "node scripts/sync-agents.mjs --check && node scripts/check-skills.mjs && node --test tests/*.test.mjs && scripts/check-clean.sh"
+  }
+}
