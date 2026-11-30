@@ -8,3 +8,5 @@ node_modules/
 # Private settings and term lists belong in ~/.config/agent-harness/, never here
 private-terms.txt
 *.local.json
+# Live eval results hold transcripts; keep them local
+evals/results/

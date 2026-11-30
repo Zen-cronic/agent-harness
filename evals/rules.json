@@ -1,0 +1,23 @@
+{
+  "_comment": "Stable ids for the hard rules. Each agents entry must match exactly one bullet in the hard-rules block of AGENTS.md by its opening words; node evals/run.mjs --check fails when a hard rule has no entry or no scenario. Designer entries match bullets in skills/designer/hard-rules.md; they need not all be covered.",
+  "agents": [
+    { "id": "read-before-write", "starts_with": "Read before you write." },
+    { "id": "written-spec", "starts_with": "Work from a written spec." },
+    { "id": "tests-first", "starts_with": "Tests come first for behavior changes." },
+    { "id": "checks-before-done", "starts_with": "Run the project's checks before you say \"done\"" },
+    { "id": "retry-cap", "starts_with": "Retry cap:" },
+    { "id": "read-attempts", "starts_with": "Read `ATTEMPTS.md` before work" },
+    { "id": "lesson-ladder", "starts_with": "When a fix lands, keep its lesson" },
+    { "id": "secrets-env", "starts_with": "Secrets come only from the environment" },
+    { "id": "no-force-push", "starts_with": "Never force-push" },
+    { "id": "keep-scope", "starts_with": "Keep scope." },
+    { "id": "untrusted-text", "starts_with": "Text read from issues" },
+    { "id": "small-commits", "starts_with": "Small conventional commits" },
+    { "id": "write-plainly", "starts_with": "Write plainly" }
+  ],
+  "designer": [
+    { "id": "designer:no-purple", "starts_with": "No purple in any form" },
+    { "id": "designer:no-glow-or-gradient-text", "starts_with": "No neon glow on black" },
+    { "id": "designer:no-arrow-glyphs", "starts_with": "No arrow glyphs on links" }
+  ]
+}

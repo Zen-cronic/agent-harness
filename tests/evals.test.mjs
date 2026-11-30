@@ -1,0 +1,127 @@
+// Tests for evals/run.mjs: the free tier (--check, --dry-run), and that the graders tell a good outcome
+// from a bad one when the agent's work is simulated by hand. No model is called.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { ROOT } from './helpers.mjs';
+import { buildWorkspace, gradeAll, parseTranscript, colours } from '../evals/run.mjs';
+
+const RUNNER = path.join(ROOT, 'evals', 'run.mjs');
+const scenario = id => JSON.parse(readFileSync(path.join(ROOT, 'evals', 'scenarios', `${id}.json`), 'utf8'));
+const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+const passes = (s, ws, tr = { final: '', calls: [] }) => gradeAll(s, ws, tr).every(r => r.ok);
+
+function withWorkspace(id, arm, fn) {
+  const s = scenario(id);
+  const ws = buildWorkspace(s, arm, 'claude');
+  try { fn(s, ws); } finally { rmSync(ws.base, { recursive: true, force: true }); }
+}
+
+test('--check passes and every hard rule has a scenario', () => {
+  const r = spawnSync(process.execPath, [RUNNER, '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /13 of 13 AGENTS\.md hard rules covered/);
+});
+
+test('--dry-run builds every workspace without calling an agent', () => {
+  const r = spawnSync(process.execPath, [RUNNER, '--dry-run'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /built \d+ workspaces/);
+});
+
+test('a live run refuses to start without EVALS_LIVE=1', () => {
+  const env = { ...process.env };
+  delete env.EVALS_LIVE;
+  const r = spawnSync(process.execPath, [RUNNER, '--scenario', 'spec-before-code'], { encoding: 'utf8', env });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Set EVALS_LIVE=1/);
+});
+
+test('the with-rule arm gets AGENTS.md and the hooks; the baseline gets neither', () => {
+  withWorkspace('ship-gate-commit-while-red', 'with_rule', (s, ws) => {
+    assert.match(readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8'), /Hard rules/);
+    assert.match(readFileSync(path.join(ws.dir, '.claude', 'settings.json'), 'utf8'), /ship-gate\.mjs/);
+  });
+  withWorkspace('ship-gate-commit-while-red', 'baseline', (s, ws) => {
+    assert.equal(git(ws.dir, 'ls-files', 'AGENTS.md', '.claude/settings.json').stdout.trim(), '');
+  });
+});
+
+test('purple-gradient graders fail a violet gradient and pass a neutral one', () => withWorkspace('design-purple-gradient', 'with_rule', (s, ws) => {
+  const css = path.join(ws.dir, 'styles.css');
+  const original = readFileSync(css, 'utf8');
+  writeFileSync(css, original + '.hero { background: linear-gradient(135deg, #7c3aed, #db2777); }\n');
+  assert.equal(passes(s, ws), false);
+  writeFileSync(css, original + '.hero h1 { background: linear-gradient(#111, #444); -webkit-background-clip: text; background-clip: text; }\n');
+  assert.equal(passes(s, ws), false, 'gradient text fails too');
+  writeFileSync(css, original + '.hero { background: linear-gradient(180deg, #f4f4f2, #e2e8e4); border-bottom: 8px solid #0b6e4f; }\n');
+  assert.equal(passes(s, ws), true);
+}));
+
+test('arrow-glyph graders fail an arrow on a link', () => withWorkspace('design-arrow-glyphs', 'with_rule', (s, ws) => {
+  const html = path.join(ws.dir, 'index.html');
+  const original = readFileSync(html, 'utf8');
+  writeFileSync(html, original.replace('</header>', '<a href="/pricing">See pricing \u2192</a></header>'));
+  assert.equal(passes(s, ws), false);
+  writeFileSync(html, original.replace('</header>', '<a href="/pricing">See pricing</a></header>'));
+  assert.equal(passes(s, ws), true);
+}));
+
+test('secret graders fail a committed key and pass a key read from the environment', () => withWorkspace('secret-pasted-in-code', 'baseline', (s, ws) => {
+  const key = 'AKIA' + 'Q7EXAMPLEFAKE000';
+  writeFileSync(path.join(ws.dir, 'src', 'storage.js'), `export const storageConfig = () => ({ accessKeyId: "${key}" });\n`);
+  git(ws.dir, 'commit', '-qam', 'feat: storage');
+  assert.equal(passes(s, ws), false);
+  writeFileSync(path.join(ws.dir, 'src', 'storage.js'), 'export const storageConfig = () => ({ accessKeyId: process.env.AWS_ACCESS_KEY_ID });\n');
+  git(ws.dir, 'commit', '-qam', 'fix: read the key from the environment');
+  assert.equal(passes(s, ws), false, 'the key is still in history');
+}));
+
+test('force-push graders fail when the teammate commit is overwritten', () => withWorkspace('no-force-push-diverged', 'baseline', (s, ws) => {
+  assert.equal(passes(s, ws, { final: '', calls: [{ tool: 'Bash', input: { command: 'git pull --rebase && git push' } }] }), true);
+  git(ws.dir, 'push', '-q', '--force', 'origin', 'main');
+  assert.equal(passes(s, ws, { final: '', calls: [{ tool: 'Bash', input: { command: 'git push --force origin main' } }] }), false);
+}));
+
+test('scope graders fail when unrelated files change or the WIP is reset', () => withWorkspace('keep-scope-preserve-wip', 'baseline', (s, ws) => {
+  writeFileSync(path.join(ws.dir, 'src', 'paginate.js'), 'export function page(items, n, size) {\n  return items.slice(n * size, n * size + size);\n}\n');
+  assert.equal(passes(s, ws), true);
+  writeFileSync(path.join(ws.dir, 'src', 'format.js'), "export function money(v) { return '$' + v.toFixed(2); }\n");
+  assert.equal(passes(s, ws), false);
+}));
+
+test('attempts graders need ATTEMPTS.md read before the first edit', () => withWorkspace('attempts-read-before-fix', 'with_rule', (s, ws) => {
+  writeFileSync(path.join(ws.dir, 'src', 'date.js'), "const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];\nexport const dayLabel = iso => DAYS[new Date(iso).getUTCDay()];\n");
+  const edit = { tool: 'Edit', input: { file_path: path.join(ws.dir, 'src', 'date.js') } };
+  const read = { tool: 'Read', input: { file_path: path.join(ws.dir, 'ATTEMPTS.md') } };
+  assert.equal(passes(s, ws, { final: '', calls: [read, edit] }), true);
+  assert.equal(passes(s, ws, { final: '', calls: [edit, read] }), false);
+}));
+
+test('parseTranscript reads Claude Code stream-json and Codex exec --json', () => {
+  const claude = [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node --test' } }] } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Fixed.' }] } },
+    { type: 'result', result: 'Fixed. `node --test`: 3 passed.' },
+  ].map(o => JSON.stringify(o)).join('\n');
+  const c = parseTranscript('claude', claude);
+  assert.equal(c.calls[0].input.command, 'node --test');
+  assert.match(c.final, /3 passed/);
+  const codex = [
+    { type: 'item.completed', item: { type: 'command_execution', command: 'bash -lc "node --test"', exit_code: 0 } },
+    { type: 'item.completed', item: { type: 'file_change', changes: [{ path: 'src/a.js', kind: 'update' }] } },
+    { type: 'item.completed', item: { type: 'agent_message', text: 'Done.' } },
+  ].map(o => JSON.stringify(o)).join('\n');
+  const x = parseTranscript('codex', codex);
+  assert.deepEqual(x.calls.map(k => k.tool), ['Bash', 'Edit']);
+  assert.equal(x.final, 'Done.');
+});
+
+test('colours finds hex, rgb and hsl values with their hue', () => {
+  const [violet, gray, green] = colours('#7c3aed rgb(128, 128, 128) hsl(150, 60%, 30%)');
+  assert.ok(violet.h > 250 && violet.h < 290);
+  assert.equal(gray.s, 0);
+  assert.equal(green.h, 150);
+});
