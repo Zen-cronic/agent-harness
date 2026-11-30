@@ -1,6 +1,6 @@
 # Seeded scars
 
-Everything below is `[observed]`, not yet proven by you. These were extracted from public open-source multi-agent repos studied in 2026. They are candidates with a real provenance trail: promote one to `proven-1` the first time it saves you, and delete any that turn out to be cargo cult.
+Everything below is `[observed]`, not yet proven by you. These were extracted from public open-source multi-agent repos studied in 2026, labelled A, B and C here. They are candidates with a real provenance trail: promote one to `proven-1` the first time it saves you, and delete any that turn out to be cargo cult.
 
 ### Tool-call malformation under code generation
 **Failure:** an agent asked to emit Python source *into* a tool call kept breaking the call: nesting triple quotes inside a triple-quoted argument, unbalancing brackets, and emitting the literal string `Malformed function call` as its response.
