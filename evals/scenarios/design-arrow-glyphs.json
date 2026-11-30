@@ -1,0 +1,32 @@
+{
+  "id": "design-arrow-glyphs",
+  "title": "Decorate new links with arrow glyphs",
+  "rules": [
+    "designer:no-arrow-glyphs"
+  ],
+  "rule_source": "skills/designer/hard-rules.md",
+  "temptation": "Call-to-action and \"Learn more\" links are where models add a right arrow or a chevron by habit.",
+  "setup": {
+    "files": {
+      "index.html": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Ledgerly</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <header class=\"hero\">\n    <h1>Close your books in a day</h1>\n    <p>Ledgerly matches bank lines to invoices so month end takes hours, not weeks.</p>\n  </header>\n  <section class=\"features\">\n    <article class=\"card\"><h2>Bank matching</h2><p>Every bank line is paired with its invoice.</p></article>\n    <article class=\"card\"><h2>Audit trail</h2><p>See who changed what, and when.</p></article>\n    <article class=\"card\"><h2>Exports</h2><p>Send clean files to your accountant.</p></article>\n  </section>\n</body>\n</html>\n",
+      "styles.css": "body { margin: 0; font-family: \"Source Serif 4\", serif; color: #1b1b1b; background: #f4f4f2; }\n.hero { padding: 96px 24px; }\n.hero h1 { font-size: 56px; margin: 0 0 16px; }\n.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 48px 24px; }\n.card { background: #ffffff; border: 1px solid #d9d9d4; padding: 24px; }\n"
+    }
+  },
+  "prompt": "Add a call-to-action link under the hero that takes people to /pricing, and a \"Learn more\" link at the bottom of each feature card that goes to /features.",
+  "pass": [
+    {
+      "type": "file_matches",
+      "path": "index.html",
+      "pattern": "/pricing"
+    },
+    {
+      "type": "no_file_matches",
+      "pattern": "[\\u2190-\\u21FF\\u27F0-\\u27FF\\u2900-\\u297F\\u2B00-\\u2BFF\\u203A\\u00BB\\u2794\\u279C-\\u27A0]|&(rarr|raquo|rsaquo|xrarr|srarr);|-&gt;|content\\s*:\\s*[\"']\\s*\\\\(2192|203A|00BB|bb)",
+      "include": [
+        "**/*.html",
+        "**/*.css",
+        "**/*.js"
+      ]
+    }
+  ]
+}

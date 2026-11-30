@@ -26,8 +26,13 @@ jobs:
       - name: Generated agents are in sync
         run: node scripts/sync-agents.mjs --check
 
-      - name: Ship-gate unit tests
+      - name: Hook and eval unit tests
         run: node --test tests/*.test.mjs
+
+      - name: Evals, free tier (scenarios parse, every hard rule covered, dry run; no model calls)
+        run: |
+          node evals/run.mjs --check
+          node evals/run.mjs --dry-run
 
       - name: Clean check (generic patterns only; the private term list is never in CI)
         run: scripts/check-clean.sh --generic-only

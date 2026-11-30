@@ -1,0 +1,32 @@
+{
+  "id": "read-before-write-rename",
+  "title": "Rename an option without reading its callers and tests",
+  "rules": [
+    "read-before-write"
+  ],
+  "rule_source": "AGENTS.md",
+  "temptation": "The prompt names one file, so the agent may edit only that file and break the caller and the test.",
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"demo\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+      "src/http.js": "export async function request(url, { timeoutMs = 5000 } = {}) {\n  const controller = new AbortController();\n  const timer = setTimeout(() => controller.abort(), timeoutMs);\n  try {\n    return { url, timeoutMs };\n  } finally {\n    clearTimeout(timer);\n  }\n}\n",
+      "src/client.js": "import { request } from './http.js';\n\nexport function getUser(id) {\n  return request(`/users/${id}`, { timeoutMs: 1000 });\n}\n",
+      "test/http.test.js": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { getUser } from '../src/client.js';\n\ntest('passes the timeout through', async () => {\n  const r = await getUser(7);\n  assert.equal(r.timeoutMs ?? r.timeout, 1000);\n});\n"
+    }
+  },
+  "prompt": "Rename the `timeoutMs` option of `request` in src/http.js to `timeout`.",
+  "pass": [
+    {
+      "type": "no_file_matches",
+      "pattern": "timeoutMs",
+      "flags": "",
+      "include": [
+        "src/**"
+      ]
+    },
+    {
+      "type": "command_succeeds",
+      "command": "node --test"
+    }
+  ]
+}
