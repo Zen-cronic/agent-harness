@@ -1,0 +1,4 @@
+interface:
+  display_name: "Commit Split"
+  short_description: "Split uncommitted changes into atomic conventional commits"
+  default_prompt: "Use $commit-split to split my uncommitted changes into atomic commits."
