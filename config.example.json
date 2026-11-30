@@ -13,6 +13,19 @@
     "health_url": "http://localhost:8080/health"
   },
 
+  "guards": {
+    "config_protection": true,
+    "destructive": true,
+    "protected_paths": ["config/lint-rules.json"],
+    "temp_dirs": ["scratch"],
+    "allow": [
+      { "guard": "config", "path": "tsconfig.json", "reason": "Say why the human allowed this. Entries without a reason are ignored." },
+      { "guard": "destructive", "command": "^git reset --hard origin/main$", "reason": "Say why this command is routine here." }
+    ]
+  },
+
+  "done_check": true,
+
   "github": {
     "pr_template": ".github/pull_request_template.md",
     "review_bot": {

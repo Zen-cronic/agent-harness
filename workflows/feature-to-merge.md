@@ -12,17 +12,21 @@ flowchart TD
   log --> cap{3 attempts on this problem?}
   cap -- no --> build
   cap -- yes --> handback[Hand back to the human]
-  verify -- yes --> checks[Checks: tests, compose-check, security-pass, load-pass, docs-pass]
+  verify -- yes --> done[done-check hook: tests, secret scan, proof of done]
+  done -- fails once --> build
+  done -- passes --> checks[Checks: tests, compose-check, security-pass, load-pass, docs-pass, evals]
   checks -- fail --> log
   checks -- pass --> review[reviewer agent, fresh context]
   review -- changes --> build
   review -- approve --> accept[acceptance-judge agent]
   accept -- revise --> build
   accept -- accept --> commits[commit-split]
-  commits --> pr[pr-brief]
+  commits --> gate[ship-gate hook on commit and push]
+  gate --> pr[pr-brief]
   pr --> merge[Human merge]
   change[Requirement change] --> cr[change-request]
   cr --> s2t
+  merge --> lesson[Keep each lesson: test, lint or hook rule, hard rule, note]
 ```
 
 ## 0. Orient
@@ -47,7 +51,10 @@ One bounded change at a time, in the branch or a worktree. Preserve other people
 4. **Fail:** log the attempt (skill `attempts-log`: problem, approach, result, why) and try a different approach. Read earlier entries first so you do not repeat a failed one.
 5. **Third failed attempt on the same problem:** stop. Revert only your change if it leaves the tree broken, write the hand-back entry, and give the human what you tried, what each result showed, your best next idea, and what you need.
 
-`hooks/ship-gate.mjs`, when registered, blocks `git commit` and `git push` while the tests fail or the secret scan hits, so a broken state cannot be committed by accident.
+The hooks, when registered (see the README), back this loop in code:
+
+- `hooks/ship-gate.mjs` blocks `git commit` and `git push` while the tests fail or the secret scan hits, so a broken state cannot be committed by accident. It also denies edits that weaken lint, type-check, test or CI config, which is the tempting shortcut when a check keeps failing, and asks the human before a force-push, a hard reset or a recursive delete.
+- `hooks/done-check.mjs` runs when the agent tries to end its turn. It blocks once if the tests fail, the secret scan hits, or the last message says "done" without quoting check output. The agent then fixes the failure or says plainly what is still failing. That block counts as a failed check: log it and count it toward the cap.
 
 ## 4. Checks
 
@@ -60,8 +67,11 @@ Run what applies to the change, and say which ones you skipped and why:
 | Security | `security-pass` | always for endpoints, auth, dependencies, config |
 | Load and concurrency | `load-pass` | endpoints that write data or take real traffic |
 | Docs and facts | `docs-pass` | behavior, setup, config or claims changed |
+| Behaviour evals | `evals/` (`node evals/run.mjs --check`, `--dry-run`; live runs with `EVALS_LIVE=1`) | the change touches `AGENTS.md`, a skill, an agent prompt or a hook |
 
 A failing check goes back into the build loop and counts toward the same attempt cap.
+
+When the change edits a hard rule, a skill or a hook, the free eval checks run in CI and fail when a hard rule has no scenario. Add or update the scenario in the same change. Before relying on a new or reworded rule, run its scenario live a few times (`EVALS_LIVE=1 node evals/run.mjs --scenario <id> --runs 3`) and put the baseline and with-rule pass rates in the PR.
 
 ## 5. Fresh review
 
@@ -83,10 +93,14 @@ Skill `pr-brief`: push the branch, open the PR from the template with the proof 
 
 The human reviews and merges. The agent never merges, force-pushes or deploys to production without an explicit request in the session.
 
+## 10. Keep the lesson
+
+For each problem solved along the way, skill `attempts-log` picks the strongest cheap form that stops a repeat: a regression test, then a lint, hook or CI rule, then a proposed hard rule, then a note. Write nothing when the code and tests already make it plain. From time to time, run the refresh pass in `attempts-log` and `prompt-scars` to archive or prune entries the code has outgrown.
+
 ## Requirement changes
 
 When a requirement changes at any step, stop and run `change-request`: diff old and new, assess impact, update tests first, and record the change in `DECISIONS.md`. Then re-enter at step 1 for the changed requirements. Earlier review and acceptance results no longer cover the changed parts.
 
 ## Resuming
 
-After a break, a crash or a context compaction: read `ATTEMPTS.md` (open blocks), the trace table and the branch's commits, list anything that was running (background agents, dev servers, watchers) and restart it, then continue at the first incomplete step. Say in one line what you resumed.
+After a break, a crash or a context compaction: the `session-start` hook (when registered) re-sends the hard rules, the checkpoint `pre-compact` saved and the tail of `ATTEMPTS.md`. Read `ATTEMPTS.md` (open blocks), the trace table and the branch's commits, list anything that was running (background agents, dev servers, watchers) and restart it, then continue at the first incomplete step. Say in one line what you resumed.
