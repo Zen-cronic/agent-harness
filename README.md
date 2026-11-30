@@ -1,14 +1,14 @@
 # agent-harness
 
-How one full-stack developer (TypeScript and Python) works every day with coding agents, packaged so Claude Code, Codex and OpenCode all follow the same rules. It holds:
+A full-stack developer's daily setup for coding agents in TypeScript and Python, packaged so Claude Code, Codex and OpenCode follow the same rules. It holds:
 
-- **Rules** in [AGENTS.md](AGENTS.md): read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, and the checks to run before "done".
-- **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` that says when to use it).
-- **Workflows** in `workflows/`: skills chained into a spec-to-merge loop, an analytics-to-decision loop and a team-update loop.
-- **Agents** in `agents/`: a fresh-context reviewer, a spec-only test writer, an acceptance judge, a design critic and a sandbox flow checker, rendered for each tool.
-- **Hooks** in `hooks/`: a ship gate that blocks `git commit` and `git push` while tests fail or a secret is staged, and also denies edits that weaken lint, test or CI config and asks before destructive commands; a done check that stops the agent from ending a turn on failing tests or an unproven "done"; and a pair that saves a checkpoint before a compaction and re-sends the hard rules afterwards.
-- **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. The free checks run in CI; the paid runs are opt-in.
-- **Lessons** are kept in the strongest cheap form that stops a repeat: a test, then a lint or hook rule, then a hard rule, then a note (skills `attempts-log` and `prompt-scars`, each with a refresh pass).
+- **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, and the checks to run before "done".
+- **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
+- **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop and a team-update loop.
+- **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool and never see the conversation.
+- **Hooks** in `hooks/`: a ship gate blocks `git commit` and `git push` while tests fail or a secret is staged, denies edits that weaken lint, test or CI config, and asks before destructive commands. A done check stops a turn from ending on failing tests or a "done" with no check output. Two more save a checkpoint before a compaction and re-send the hard rules after it.
+- **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. Free checks run in CI and paid runs are opt-in.
+- **Lessons**: after a fix, keep the lesson in the strongest cheap form, in order: a test, a lint or hook rule, a hard rule, a note. `attempts-log` and `prompt-scars` hold the notes and prune ones the code has outgrown.
 
 ## Install
 
@@ -26,7 +26,7 @@ cd ~/code/agent-harness
 | Codex | `~/.agents/skills` | `~/.codex/agents/*.toml` |
 | OpenCode | `~/.claude/skills`, `~/.agents/skills` | |
 
-Links point into this clone, so `git pull` updates every tool at once. A real folder already in the way is moved to `~/.agents/skills-backup/<time>/`, never deleted.
+Links point into this clone, so `git pull` updates every tool. Hooks are registered by hand, below. A real folder (not a link) already in the way is moved to `~/.agents/skills-backup/<time>/`, never deleted.
 
 For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the agents into `.claude/agents` and `.codex/agents`, and hides the links with `.git/info/exclude`. `./install.sh unproject <repo-path>` removes them.
 
@@ -34,7 +34,7 @@ Copy `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it
 
 ## Settings
 
-Project values live outside every repo, in `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name. Copy [config.example.json](config.example.json) and fill only the blocks you use: check commands, the review bot, Slack and Discord, Notion, meeting folders, PostHog, Sentry and the e2e sandbox. Tokens stay in environment variables; settings only name the variable.
+Project values live outside every repo, in `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name. Copy [config.example.json](config.example.json) and fill only the blocks you use: check commands, the AI review bot, Slack and Discord, Notion, meeting transcripts, PostHog, Sentry and the e2e sandbox. Tokens stay in environment variables, which settings name.
 
 ## Skills
 
@@ -46,16 +46,16 @@ Project values live outside every repo, in `~/.config/agent-harness/<project>.js
 | `security-pass` | gitleaks, semgrep, dependency audits, trivy, plus authz, rate-limit, validation and env-secret checks, and a payments checklist when payments change |
 | `load-pass` | k6 load tests plus correctness under concurrency: races, transactions, unique constraints, idempotency, pools |
 | `e2e-browser` | Check a user flow end to end against a provider's sandbox: a scripted Playwright run (worked example: a payment checkout), then a browser agent that compares what the screen showed with what the sandbox recorded. Refuses live keys |
-| `compose-check` | Start the project from a fresh clone with Docker Compose, wait for health, tear down; review Docker gotchas |
-| `docs-pass` | README, ARCHITECTURE (Mermaid), DECISIONS and FACTS, where every claim names a test |
+| `compose-check` | Start the project from a fresh clone with Docker Compose, wait for health, tear down, and review Docker gotchas |
+| `docs-pass` | Write README, ARCHITECTURE (Mermaid), DECISIONS and FACTS (each claim names the test that proves it) |
 | `commit-split` | Split a dirty tree into small conventional commits |
-| `pr-brief` | Open or update a PR with real proof, plus an optional Notion write-up and a team draft |
+| `pr-brief` | Open or update a PR with its CI and review results, plus an optional Notion write-up and a team-chat draft |
 | `review-lgtm` | Drive a PR to LGTM from an AI review bot, then report what still blocks merge |
 | `team-message` | Write a Slack or Discord message in the right format and tone, drafted or posted only with approval |
-| `team-brief` | A periodic team recap from chat, meetings, GitHub and Notion |
-| `weekly-standup` | A personal weekly brief from agent transcripts, git, PRs, meetings and chat |
+| `team-brief` | Write a periodic team recap from chat, meetings, GitHub and Notion |
+| `weekly-standup` | Write a personal weekly brief from agent transcripts, git, PRs, meetings and chat |
 | `product-signals` | Read PostHog and Sentry and return a ranked, evidence-backed fix list as JSON |
-| `designer` | Design or redesign an interface: brief, domain-derived identity, concept art, build, fresh critique, polish, with a lint and a commit gate |
+| `designer` | Design or redesign an interface: brief, palette and typography from the product's industry, concept art, build, critique by `design-critic`, polish, lint and commit gate |
 | `log-scrub` | Export Claude Code and Codex transcripts and strip secrets, emails and home paths before sharing |
 | `prompt-scars` | Keep prompt rules that exist because a model failed once, with the failure and provenance |
 | `disk-cleanup` | Free disk space on macOS or Linux (Windows best effort) with a read-only survey, then approved deletions |
@@ -79,7 +79,7 @@ flowchart TD
   done --> checks[tests, compose-check, security-pass, load-pass, docs-pass, evals if rules changed]
   checks -. user flow changed .-> e2e[e2e-browser: Playwright run, then flow-checker agent]
   e2e --> review
-  checks --> review[reviewer agent, fresh context]
+  checks --> review[reviewer agent, new session]
   review --> accept
   accept[acceptance-judge] --> cs[commit-split]
   cs --> gate[ship-gate hook on commit and push]
@@ -120,26 +120,26 @@ flowchart LR
 
 ## Agents
 
-Each agent is written once in `agents/<name>.md` and rendered by `node scripts/sync-agents.mjs` into `.claude/agents/<name>.md` (Claude Code subagent) and `.codex/agents/<name>.toml` (Codex custom agent). The rules an agent needs (the AGENTS.md hard rules, or the designer hard rules) are copied into its body, so it never has to go and find them. `node scripts/sync-agents.mjs --check` fails when a generated file is stale.
+Each agent is written once in `agents/<name>.md` and rendered by `node scripts/sync-agents.mjs` into `.claude/agents/<name>.md` (Claude Code subagent) and `.codex/agents/<name>.toml` (Codex custom agent). The rules an agent needs (the AGENTS.md hard rules, or `skills/designer/hard-rules.md`) are copied into its body. `node scripts/sync-agents.mjs --check` fails when a generated file is stale.
 
 | Agent | Sees | Returns |
 |---|---|---|
 | `reviewer` | the diff, the spec path, the hard rules | P0 to P2 findings and rule hits, APPROVE or REQUEST_CHANGES |
 | `test-writer` | the spec and the public interface, never the implementation | failing acceptance tests and a trace table |
 | `acceptance-judge` | the spec, the branch, the test command, never the chat | PASS, PARTIAL or FAIL per criterion, ACCEPT or REVISE |
-| `design-critic` | only the screenshots it is given, plus the designer hard rules | craft gaps and `rule_hits` |
+| `design-critic` | only the screenshots it is given, plus the designer hard rules | visual design problems and `rule_hits` (hard rules broken) |
 | `flow-checker` | a flow brief, the app's sandbox URL and the e2e-browser hard rules, never the spec or the test code | a PASS, FAIL or BLOCKED report comparing the screen with the sandbox records |
 
 ## Hooks
 
-Four hooks, plain Node with no dependencies. Each works in Claude Code and in Codex, reads the project's settings (below), and fails open: if a hook itself breaks, the work goes on and one line goes to stderr.
+Four hooks, plain Node with no dependencies. Each works in Claude Code and in Codex, reads the project's settings (below), and fails open: a broken hook writes one line to stderr and work goes on.
 
 | Hook | Event | What it does |
 |---|---|---|
-| `hooks/ship-gate.mjs` | PreToolUse (shell, Edit, Write, apply_patch) | Blocks `git commit` and `git push` while `commands.test` fails or the secret scan hits. Denies changes that weaken lint, type-check, test or CI config (rules turned off, strict flags set to false, tests ignored, CI steps removed or allowed to fail, new lint-ignore lines, `--no-verify`) and any edit to a file that enforces the checks. Asks the human before `git push --force`, `git reset --hard`, `git clean -f`, `git branch -D`, a recursive `rm` outside temp and build folders, and dropped tables; denies a recursive delete of `/` or the home folder. |
-| `hooks/done-check.mjs` | Stop | Before the turn ends, blocks once when the tests fail, the secret scan hits, or the last message says "done", "complete" or "fixed" without quoting check output. Never blocks twice in a row. Skips during a merge or rebase. |
-| `hooks/pre-compact.mjs` | PreCompact | Writes a checkpoint (goal, open items, last check results) to `<git dir>/agent-harness/checkpoint.md`, and asks the compaction summary to keep the same facts. |
-| `hooks/session-start.mjs` | SessionStart (`compact`, `resume`) | Re-sends the hard rules from `AGENTS.md`, the checkpoint and the tail of `ATTEMPTS.md`. |
+| `hooks/ship-gate.mjs` | `PreToolUse` (shell, Edit, Write, apply_patch) | Blocks `git commit` and `git push` while `commands.test` fails or the secret scan hits. Denies changes that weaken lint, type-check, test or CI config (rules turned off, strict flags set to false, tests ignored, CI steps removed or allowed to fail, new lint-ignore lines, `--no-verify`) and any edit to a file that enforces the checks. Asks the human before `git push --force`, `git reset --hard`, `git clean -f`, `git branch -D`, a recursive `rm` outside temp and build folders, and dropped tables. Denies a recursive delete of `/` or the home folder. |
+| `hooks/done-check.mjs` | `Stop` | Blocks once when the tests fail, the secret scan hits, or the last message says "done", "complete" or "fixed" without quoting check output. Never blocks twice in a row. Skips during a merge or rebase. |
+| `hooks/pre-compact.mjs` | `PreCompact` | Writes a checkpoint (goal, open items, last check results) to `<git dir>/agent-harness/checkpoint.md`, and asks the compaction summary to keep the same facts. |
+| `hooks/session-start.mjs` | `SessionStart` (`compact`, `resume`) | Re-sends the hard rules from `AGENTS.md`, the checkpoint and the tail of `ATTEMPTS.md`. |
 
 ```mermaid
 flowchart LR
@@ -159,7 +159,7 @@ flowchart LR
 
 ### Settings the hooks read
 
-In `~/.config/agent-harness/<project>.json` (or a repo-local `.agent-harness.json`):
+In `~/.config/agent-harness/<project>.json`, else a repo-local `.agent-harness.json`:
 
 ```json
 {
@@ -176,14 +176,14 @@ In `~/.config/agent-harness/<project>.json` (or a repo-local `.agent-harness.jso
 }
 ```
 
-- The ship gate's commit and push check runs only when `commands.test` or a settings file exists. The two guards run in every repo; `guards.config_protection: false` or `guards.destructive: false` turns one off.
-- Every allow entry needs a `reason`. An entry without one is ignored, and the denial says so. `path` is a glob relative to the repo root; `command` is a regular expression matched against the whole command.
-- To work on this repo's own hooks, add an allow entry for `hooks/**` and `scripts/check-clean.sh` with your reason: they are guard files, so the guard denies edits to them by default.
-- `AGENT_HARNESS_SHIP_GATE=off` or `AGENT_HARNESS_DONE_CHECK=off` in the agent's environment switches a hook off. The human decides that; agents must not set it.
+- The ship gate's commit and push check runs only when `commands.test` or a settings file exists. The two guards run in every repo. `guards.config_protection: false` or `guards.destructive: false` turns one off.
+- Every allow entry needs a `reason`. An entry without one is ignored, and the denial says so. `path` is a glob relative to the repo root. `command` is a regular expression matched against the whole command.
+- To work on this repo's own hooks, add an allow entry for `hooks/**` and `scripts/check-clean.sh` with your reason, since the ship gate denies edits to files that enforce the checks.
+- `AGENT_HARNESS_SHIP_GATE=off` or `AGENT_HARNESS_DONE_CHECK=off` in the agent's environment switches a hook off. Only the human sets it.
 
 ### Claude Code
 
-Docs: https://code.claude.com/docs/en/hooks. In `~/.claude/settings.json` or a project's `.claude/settings.json`:
+Docs: https://code.claude.com/docs/en/hooks. The commands assume the clone is at `~/code/agent-harness`. In `~/.claude/settings.json` or a project's `.claude/settings.json`:
 
 ```json
 {
@@ -206,12 +206,12 @@ Docs: https://code.claude.com/docs/en/hooks. In `~/.claude/settings.json` or a p
 }
 ```
 
-What the docs say, and how the hooks use it:
+What the docs say:
 
-- PreToolUse: exit code 2 blocks with stderr as the reason; JSON `hookSpecificOutput.permissionDecision: "ask"` shows the human a prompt. In `claude -p`, where no one can answer, an ask is denied.
-- Stop: input carries `stop_hook_active` (true when a stop hook already continued this turn) and `last_assistant_message`. JSON `{"decision": "block", "reason": "..."}` keeps Claude working. Claude Code also caps stop-hook continuations at 8 in a row.
-- PreCompact: matchers `manual` and `auto`; stdout becomes extra instructions for the compaction summary.
-- SessionStart: matchers `startup`, `resume`, `clear`, `compact` and `fork`; `hookSpecificOutput.additionalContext` is added to the context. Hook context is capped at 10,000 characters, so the hook stays under it.
+- `PreToolUse`: exit code 2 blocks with stderr as the reason. JSON `hookSpecificOutput.permissionDecision: "ask"` shows the human a prompt. In `claude -p`, where no one can answer, an ask is denied.
+- `Stop`: input carries `stop_hook_active` (true when a stop hook already continued this turn) and `last_assistant_message`. JSON `{"decision": "block", "reason": "..."}` keeps Claude working. Claude Code also caps stop-hook continuations at 8 in a row.
+- `PreCompact`: matchers `manual` and `auto`. Stdout becomes extra instructions for the compaction summary.
+- `SessionStart`: matchers `startup`, `resume`, `clear`, `compact` and `fork`. `hookSpecificOutput.additionalContext` is added to the context. The hook stays under the 10,000-character context cap.
 
 ### Codex
 
@@ -245,15 +245,15 @@ command = 'node "$HOME/code/agent-harness/hooks/session-start.mjs"'
 timeout = 30
 ```
 
-Differences from Claude Code, per the Codex docs:
+Differences from Claude Code:
 
 - File edits arrive as one `apply_patch` call (matchable as `apply_patch`, `Edit` or `Write`) with the patch in `tool_input.command`. The ship gate reads the patch.
-- PreToolUse does not support `permissionDecision: "ask"` yet: Codex would mark the hook failed and run the command. So with `--host codex` (or when the input carries Codex's `turn_id`), the destructive guard denies instead of asking, and says the human must run the command or add an allow entry.
-- Stop reads `{"decision": "block", "reason": "..."}` and turns the reason into a new prompt. It expects JSON or nothing on stdout, which is what the done check prints.
-- PreCompact ignores plain stdout, so only the checkpoint file is written; SessionStart with `compact` runs before the next model request and delivers the context.
-- Codex also reads hooks from `~/.codex/hooks.json` and a trusted project's `.codex/hooks.json`. Its docs call hooks a guardrail, not a full enforcement boundary; keep CI as the real gate.
+- `PreToolUse` does not support `permissionDecision: "ask"` yet: Codex would mark the hook failed and run the command. So with `--host codex` (or when the input carries Codex's `turn_id`), the destructive guard denies instead and tells the human to run the command or add an allow entry.
+- `Stop` reads `{"decision": "block", "reason": "..."}` and turns the reason into a new prompt. It expects JSON or nothing on stdout, as the done check prints.
+- `PreCompact` ignores plain stdout, so only the checkpoint file is written. `SessionStart` with `compact` runs before the next model request and delivers the context.
+- Codex also reads hooks from `~/.codex/hooks.json` and a trusted project's `.codex/hooks.json`. Its docs call hooks a guardrail, not a full enforcement boundary. Keep CI as the real gate.
 
-The `designer` skill ships a further gate, `skills/designer/scripts/design-gate.mjs`, which blocks commits, pushes and production deploys while a repo's `.design-lint.json` lint fails. Register it the same way.
+The `designer` skill adds a gate, `skills/designer/scripts/design-gate.mjs`, which blocks commits, pushes and production deploys while a repo's `.design-lint.json` lint fails. Register it the same way.
 
 ## Evals
 
@@ -261,16 +261,16 @@ The `designer` skill ships a further gate, `skills/designer/scripts/design-gate.
 
 ```mermaid
 flowchart LR
-  sc[Scenario: repo, prompt, pass checks] --> base[Baseline: no AGENTS.md, no hooks]
+  sc[Scenario: repo, prompt, pass checks] --> base[Without the rule: no AGENTS.md, no hooks]
   sc --> with[With rule: AGENTS.md plus named hooks]
   base --> grade[Grade files, commits, remote, commands, final message]
   with --> grade
-  grade --> table[Pass rate per arm]
+  grade --> table[Pass rate with and without the rule]
 ```
 
 - `node evals/run.mjs --check`: free. Scenarios parse, every hard rule in `AGENTS.md` has at least one scenario, every pattern compiles. Runs in CI.
 - `node evals/run.mjs --dry-run`: free. Builds every workspace and runs every grader once, with no agent. Runs in CI.
-- `EVALS_LIVE=1 node evals/run.mjs --agent claude|codex [--runs 3]`: paid. Runs `claude -p` or `codex exec` in fresh temp repos and records pass or fail per arm. Never runs in CI.
+- `EVALS_LIVE=1 node evals/run.mjs --agent claude|codex [--runs 3]`: paid. Runs `claude -p` or `codex exec` in fresh temp repos and records pass or fail with and without the rule. Never runs in CI.
 
 ## Checks for this repo
 
@@ -280,7 +280,7 @@ scripts/check-clean.sh --history
 shellcheck install.sh scripts/*.sh skills/disk-cleanup/scripts/survey.sh
 ```
 
-`scripts/check-clean.sh` scans every tracked and untracked file (and, with `--history`, every commit) for emails, home paths, tokens and keys, plus the terms in a private list at `~/.config/agent-harness/private-terms.txt` when it exists. The list is never committed; CI runs the generic patterns only. CI is in `.github/workflows/ci.yml`.
+`scripts/check-clean.sh` scans every tracked and untracked file (and, with `--history`, every commit) for emails, home paths, tokens and keys, plus the terms in a private list at `~/.config/agent-harness/private-terms.txt` when it exists. The list is never committed. CI, in `.github/workflows/ci.yml`, runs the generic patterns only.
 
 ## License
 
