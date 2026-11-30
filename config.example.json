@@ -84,5 +84,29 @@
     "projects": ["your-project"],
     "environment": "production",
     "token_env": "SENTRY_AUTH_TOKEN"
+  },
+
+  "e2e": {
+    "_comment": "Read by skills/e2e-browser. Each *_env key names an environment variable that holds a sandbox credential. Key values never go here: the sandbox guard refuses a settings file that holds one.",
+    "provider": "stripe",
+    "base_url": "http://localhost:3000",
+    "allowed_hosts": ["preview.your-app.example.com"],
+    "production_hosts": ["your-app.example.com"],
+    "artifacts_dir": "e2e-artifacts",
+    "stripe": {
+      "secret_key_env": "STRIPE_SECRET_KEY",
+      "publishable_key_env": "STRIPE_PUBLISHABLE_KEY"
+    },
+    "paypal": {
+      "base_url": "https://api-m.sandbox.paypal.com",
+      "client_id_env": "PAYPAL_CLIENT_ID",
+      "client_secret_env": "PAYPAL_CLIENT_SECRET",
+      "buyer_email_env": "PAYPAL_SANDBOX_BUYER_EMAIL",
+      "buyer_password_env": "PAYPAL_SANDBOX_BUYER_PASSWORD"
+    },
+    "app_records": {
+      "url": "http://localhost:3000/api/test/payments/{ref}",
+      "token_env": "E2E_APP_RECORDS_TOKEN"
+    }
   }
 }

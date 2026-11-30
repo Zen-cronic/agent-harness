@@ -10,3 +10,6 @@ private-terms.txt
 *.local.json
 # Live eval results hold transcripts; keep them local
 evals/results/
+# e2e-browser traces, screenshots and reports, and saved browser login state
+e2e-artifacts/
+playwright/.auth/
