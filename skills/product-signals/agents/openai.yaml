@@ -1,0 +1,4 @@
+interface:
+  display_name: "Product Signals"
+  short_description: "Rank what to fix from PostHog and Sentry as JSON"
+  default_prompt: "Use $product-signals to read PostHog and Sentry for the last 7 days and rank what to fix."
