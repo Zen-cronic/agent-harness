@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review LGTM Loop"
+  short_description: "Fix review-bot findings in batches until LGTM, then report what still blocks merge"
+  default_prompt: "Use $review-lgtm to get the current branch's PR to LGTM from the review bot."
