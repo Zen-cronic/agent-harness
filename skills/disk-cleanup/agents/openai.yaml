@@ -1,0 +1,4 @@
+interface:
+  display_name: "Disk Cleanup"
+  short_description: "Survey disk use read-only into SAFE, ASK and KEEP, then delete only approved groups"
+  default_prompt: "Use $disk-cleanup to survey what is filling my disk and sort it into SAFE, ASK and KEEP."
