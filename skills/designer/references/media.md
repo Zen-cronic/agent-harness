@@ -16,7 +16,7 @@ Do not replace meaningful imagery with generic blobs because they are easy to co
 
 Before any paid job, check the model's current inputs and outputs, duration and resolution, price, output rights and queue handling, and get the user's approval for the budget. Keys stay in environment variables, never in prompts, artifacts, front-end code or commits.
 
-- **Layered loop:** generate a looping subject over a controlled solid background, then key it out or use a matting model. Check edges, shadows and the loop seam; the loop must not show a rectangle or a jump.
+- **Layered loop:** generate a looping subject over a controlled solid background, then key it out or use a matting model. Check edges, shadows and the loop seam. The loop must not show a rectangle or a jump.
 - **State transition:** start from an approved still, generate the move to the next state, extract the actual last frame, and use it to seed the next clip. Check continuity. Bind playback to the intended click or scroll with fixed endpoints, and keep navigation working without the video.
 
 Inspect first, middle, last and seam frames, then real playback in the browser. Cap retries and reuse accepted media.
@@ -28,4 +28,4 @@ Keep `docs/design/assets.md` (or the project's equivalent) with one row per ship
 | Path | Purpose | Size and format | Generator and model | Prompt or source | Date | Rights | Edits | Cost | Fallback |
 |---|---|---|---|---|---|---|---|---|---|
 
-Save final files locally or to the approved asset host; generation URLs expire. Keep concept frames separate from shipped assets. Compress and size for the real viewport, give video a poster and a reduced-motion still, and check layout shift and contrast.
+Save final files locally or to the approved asset host. Generation URLs expire. Keep concept frames separate from shipped assets. Compress and size for the real viewport, give video a poster and a reduced-motion still, and check layout shift and contrast.

@@ -6,10 +6,10 @@ A brief-only request ends at `BRIEF_READY` and does not authorize implementation
 
 1. Read the product's purpose, audience, primary task, existing surfaces and constraints.
 2. Run the interview in `interview.md` at the recorded depth, reusing earlier answers.
-3. Collect domain evidence: the artefacts users handle, the environment of the task, real brand colours, the words the industry uses. Name each source. Screenshots the user supplies are inputs too; note what quality they show, never a layout to copy.
+3. Collect domain evidence: the artefacts users handle, the environment of the task, real brand colours, the words the industry uses. Name each source. Screenshots the user supplies are inputs too. Note what quality they show, never a layout to copy.
 4. Explore a few short directions when taste is open, then sharpen the user's favourite. When the direction is chosen, refine it instead of reopening it.
 5. Choose palette and type with `palette.md`: 3 to 4 domain-derived options with hex values, contrast results and why each is not an AI default. The user picks.
-6. Choose a component foundation. Keep an existing system unless the task calls for a new one. Components support the identity; they do not dictate it.
+6. Choose a component foundation. Keep an existing system unless the task calls for a new one. Components support the identity. They do not dictate it.
 7. Write the brief. Visual quality stays unverified until a rendered screen is inspected.
 
 ## Template

@@ -8,8 +8,8 @@ Each entry gives what it is for, when to use it, how it goes wrong, and how to b
 
 - **For:** a hand-made, tactile ground behind a hero or closing band, instead of a gradient blob.
 - **Use when:** the page needs warmth or texture and the brand has two or three colours of its own to paint with.
-- **Goes wrong:** borrowed or glow hues; texture behind anything that carries meaning (a status, a number); a texture image that becomes the largest paint and slows the page; a logo or small text sitting on the stipple.
-- **How:** paint once on a `<canvas>` after first paint (idle callback; repaint only when the width changes). A colour sweep fades through a mask; near the mask's edge, keep or drop each pixel by comparing the mask with deterministic hash noise, so the colour breaks into stipple. Paint at half the CSS pixel size so each grain is about 2 px. Read colours from the token file at paint time, keep the canvas `pointer-events: none` and below the copy, and fade it in with opacity.
+- **Goes wrong:** borrowed or glow hues. Texture behind anything that carries meaning (a status, a number). A texture image that becomes the largest paint and slows the page. A logo or small text sitting on the stipple.
+- **How:** paint once on a `<canvas>` after first paint (idle callback, and repaint only when the width changes). A colour sweep fades through a mask. Near the mask's edge, keep or drop each pixel by comparing the mask with fixed hash noise, so the colour breaks into stipple. Paint at half the CSS pixel size so each grain is about 2 px. Read colours from the token file at paint time, keep the canvas `pointer-events: none` and below the copy, and fade it in with opacity.
 - **Lesson:** when the user likes a texture's shape but not its colours, change only the colours.
 
 ## Clear space for a mark over texture
@@ -19,7 +19,7 @@ Each entry gives what it is for, when to use it, how it goes wrong, and how to b
 
 ## A drawn chevron instead of a text arrow
 
-- **For:** link and button affordances that look designed rather than generated, when a "go" cue is truly needed.
+- **For:** link and button affordances that look designed rather than generated, when a "go" cue is needed.
 - **Goes wrong:** a font arrow that changes with the typeface, sits off the baseline, or repeats on every link.
 - **How:** an inline SVG chevron in a 16 px box (path `M6 3.5 10.5 8 6 12.5`), `stroke: currentColor`, round caps and joins to echo the product's mark, `aria-hidden="true"` and `focusable="false"`. Nudge it 2 px on hover. Prefer no cue at all when the text already says where it goes.
 
@@ -27,7 +27,7 @@ Each entry gives what it is for, when to use it, how it goes wrong, and how to b
 
 - **For:** a hero that shows the product's raw material (messages, receipts, lines of conversation) and then gathers it into the thing the product makes from it.
 - **Use when:** the story is "many small inputs become one useful view", and a sticky panel below can receive them.
-- **Goes wrong:** cards left half transparent when a scroll timeline records them mid-entrance; cards over the headline; motion on phones or with reduced motion.
+- **Goes wrong:** cards left half transparent when a scroll timeline records them mid-entrance. Cards over the headline. Motion on phones or with reduced motion.
 - **How:** absolutely placed text-only cards with a slow idle drift. One scrubbed scroll timeline fades the hero copy and moves each card to the panel's centre with fixed start values. Run it only when motion is allowed and on wide screens (`matchMedia`).
 
 ## Hub and tiles
