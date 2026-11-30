@@ -7,6 +7,7 @@ compose-check
 designer
 disk-cleanup
 docs-pass
+e2e-browser
 load-pass
 log-scrub
 pr-brief

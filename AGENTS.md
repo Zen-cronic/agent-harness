@@ -46,6 +46,7 @@ Every project defines these in its settings file under `commands`. Run the ones 
 | Fresh-clone compose run | `scripts/compose-check.sh` | `compose-check` |
 | Load and concurrency | `k6 run` | `load-pass` |
 | Docs and facts | every claim in `FACTS.md` names a passing test | `docs-pass` |
+| End-to-end flow (optional) | `E2E_SANDBOX=1 npx playwright test`, then the `flow-checker` agent | `e2e-browser` |
 
 The hooks in `hooks/` back some of these rules in code. Registration is in the README.
 
@@ -68,6 +69,7 @@ Defined once in `agents/`, rendered for each tool by `node scripts/sync-agents.m
 - `reviewer`: fresh context. Gets these hard rules and the diff. Finds bugs and security issues.
 - `test-writer`: sees only the spec, never the implementation.
 - `acceptance-judge`: scores the work against the spec and its acceptance criteria. Never sees the chat.
+- `flow-checker`: walks a user flow in a browser against a provider's sandbox and compares the screen with the records. Read-only outside the sandbox.
 
 Use them for the steps that need a context with no attachment to the work. A review by the same context that wrote the code is a self-review, and must be labeled that way.
 
