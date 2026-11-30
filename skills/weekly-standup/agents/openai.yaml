@@ -1,0 +1,4 @@
+interface:
+  display_name: "Weekly Standup"
+  short_description: "A personal weekly brief from transcripts, git, PRs and meetings"
+  default_prompt: "Use $weekly-standup to write my standup for the last 7 days."
