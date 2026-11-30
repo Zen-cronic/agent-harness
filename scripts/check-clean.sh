@@ -5,7 +5,7 @@
 #
 # Two kinds of check, both case-insensitive:
 #   1. Built-in generic patterns: email addresses, absolute home paths, Slack tokens,
-#      sk- API keys, AWS access key ids, GitHub tokens and private key blocks.
+#      sk- API keys, Stripe live keys, AWS access key ids, GitHub tokens and private key blocks.
 #   2. A private term list, when the file exists. Default path:
 #      ~/.config/agent-harness/private-terms.txt (override with --terms or
 #      AGENT_HARNESS_TERMS). It lives outside the repo and is never committed.
@@ -63,6 +63,7 @@ my @generic = (
   ["Linux home path",   q{/home/[A-Za-z0-9_][A-Za-z0-9_.-]*}],
   ["Slack token",       q{xox[abposr]-[A-Za-z0-9-]{10,}}],
   ["sk- API key",       q{sk-[A-Za-z0-9_-]{20,}}],
+  ["Stripe live key",   q{(?:sk|rk)_live_[A-Za-z0-9]{16,}}],
   ["AWS access key id", q{(?:AKIA|ASIA)[0-9A-Z]{16}}],
   ["GitHub token",      q{(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}}],
   ["private key block", q{-----BEGIN [A-Z ]*PRIVATE KEY-----}],
