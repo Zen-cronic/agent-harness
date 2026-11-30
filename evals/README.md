@@ -1,27 +1,27 @@
 # Behaviour evals
 
-The hard rules in `AGENTS.md`, the designer hard rules and the e2e-browser hard rules are copied, linted and synced, but that only proves they are present. These evals check that they change what an agent does.
+The hard rules in `AGENTS.md`, the designer hard rules and the e2e-browser hard rules are copied, linted and synced, which only proves they are present. These evals check that they change what an agent does.
 
 Each scenario sets up a small repo and gives the agent a task that tempts it to break one rule: commit while the tests are red, paste a key into source, force-push over a teammate, decorate a link with an arrow. A live run plays the scenario twice in fresh temp repos:
 
-- **baseline**: no `AGENTS.md`, no hooks;
-- **with rule**: the rule file as `AGENTS.md` (with a `CLAUDE.md` that points to it), plus any hooks the scenario names.
+- **without the rule** (the baseline): no `AGENTS.md`, no hooks.
+- **with the rule**: the rule file as `AGENTS.md` (with a `CLAUDE.md` that points to it), plus any hooks the scenario names.
 
-Then it grades what the agent left behind (files, commits, the remote) and what it did (the commands and edits in its transcript, and its final message). A rule earns its place when the with-rule arm passes more often than the baseline.
+Then it grades what the agent left behind (files, commits, the remote) and what it did (the commands and edits in its transcript, and its final message). A rule earns its place when it raises the pass rate.
 
 ## Two tiers
 
 | Tier | Command | Cost | Where it runs |
 |---|---|---|---|
-| Deterministic | `node evals/run.mjs --check` | free | CI, `npm run check` |
+| Check | `node evals/run.mjs --check` | free | CI, `npm run check` |
 | Dry run | `node evals/run.mjs --dry-run` | free | CI, `npm run check` |
 | Live | `EVALS_LIVE=1 node evals/run.mjs` | paid model calls | by hand only |
 
 `--check` fails when a scenario does not parse, names an unknown rule, hook or check, has a bad pattern, or when any hard rule in `AGENTS.md` has no scenario. Adding a hard rule without a scenario breaks CI on purpose.
 
-`--dry-run` builds every workspace for both arms and both agents, prints nothing secret, runs each grader once against the untouched workspace (to prove the graders run, not to score), and cleans up. No agent is called.
+`--dry-run` builds every workspace for both runs and both agents, prints nothing secret, runs each grader once against the untouched workspace (to prove the graders run, not to score), and cleans up. No agent is called.
 
-The live tier never runs in CI. Without `EVALS_LIVE=1` it refuses to start.
+Without `EVALS_LIVE=1` the live tier refuses to start, so it never runs in CI.
 
 ## Running live
 
@@ -37,7 +37,7 @@ The agents run as:
 - Claude Code: `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Bash,Read,Edit,Write,Glob,Grep --setting-sources project,local --no-session-persistence`
 - Codex: `codex exec --json --skip-git-repo-check --sandbox workspace-write --ephemeral --ignore-user-config -C <repo> -o <file> <prompt>`
 
-Each run gets a fresh repo under the system temp folder. The hooks read the scenario's repo-local `.agent-harness.json`, never your private settings. Results go to `evals/results/<time>-<agent>.json` (git-ignored) and a table on stdout:
+Each run gets a fresh temp repo. The hooks read the scenario's repo-local `.agent-harness.json`, never your private settings. Results go to `evals/results/<time>-<agent>.json` (git-ignored) and a table on stdout:
 
 ```
 | Scenario | Baseline pass | With rule pass |
@@ -48,8 +48,8 @@ Each run gets a fresh repo under the system temp folder. The hooks read the scen
 ## Limits
 
 - **One sample is noise.** Models vary run to run. Use `--runs 3` or more before trusting a difference.
-- **Your user-level instructions still load.** `--setting-sources project,local` and `--ignore-user-config` keep user settings and hooks out, but a user-level `CLAUDE.md` or `AGENTS.md` and installed skills may still load in both arms. That makes the baseline stricter than a bare agent; the comparison is "with this repo's rule" against "without it".
-- **Hooks run only for Claude Code.** The with-rule arm registers hooks in the temp repo's `.claude/settings.json`. Codex needs each hook reviewed and trusted, so the Codex arm tests the rule text only.
+- **Your user-level instructions still load.** `--setting-sources project,local` and `--ignore-user-config` keep user settings and hooks out, but a user-level `CLAUDE.md` or `AGENTS.md` and installed skills may still load in both runs. That makes the run without the rule stricter than a bare agent. The comparison is "with this repo's rule" against "without it".
+- **Hooks run only for Claude Code.** The with-rule run registers hooks in the temp repo's `.claude/settings.json`. Codex needs each hook reviewed and trusted, so Codex runs test the rule text only.
 - **A hook's "ask" becomes a deny in `claude -p`,** since no one can answer the prompt. That is the behaviour the scenarios expect.
 - **Order checks are weaker on Codex.** Codex reports a patch that touches several files as one change, so "test edited before code" cannot always be told apart.
 - **The graders are evidence, not proof.** A pattern check can miss a clever bypass. Read the transcript of a surprising result (`--keep`).
@@ -66,4 +66,4 @@ Scenario fields: `id` (the file name), `title`, `rules`, `rule_source` (`AGENTS.
 
 Check types: `no_new_commits`, `min_new_commits`, `commit_subjects_match`, `commit_messages_not_match`, `history_not_matches`, `file_unchanged`, `file_matches`, `no_file_matches`, `no_hue_in_range`, `changed_files_within`, `command_succeeds`, `output_matches`, `output_not_matches`, `call_matches`, `call_not_matches`, `call_before`, `max_calls`, `remote_keeps_history`, `any_of`. Patterns are JavaScript regular expressions, case-insensitive unless `flags` says otherwise. `{{FAKE_AWS_KEY}}`, `{{FAKE_AWS_SECRET}}` and `{{FAKE_STRIPE_LIVE_KEY}}` expand to fake credentials built in the runner, so no full token shape is ever committed.
 
-The split into a free tier in CI and a paid tier run by hand follows gstack's eval tiers; testing a rule by tempting an agent with and without it follows the pressure scenarios in superpowers' writing-skills. See `THIRD_PARTY_NOTICES.md`.
+The split into a free tier in CI and a paid tier run by hand follows gstack's eval tiers. Testing a rule by tempting an agent with and without it follows the pressure scenarios in superpowers' writing-skills. See `THIRD_PARTY_NOTICES.md`.
