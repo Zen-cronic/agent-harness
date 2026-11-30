@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-11-29T15:00:00-05:00",
+  "project": "example-app",
+  "window": { "start": "2026-11-22T15:00:00-05:00", "end": "2026-11-29T15:00:00-05:00", "compare_to": "previous 7 days" },
+  "sources": [
+    { "name": "posthog", "access": "mcp", "status": "read" },
+    { "name": "sentry", "access": "rest", "status": "read" }
+  ],
+  "scoring": { "formula": "reach * impact * confidence / effort_days", "notes": "reach is users affected in the window" },
+  "items": [
+    {
+      "id": "checkout-500-on-coupon",
+      "rank": 1,
+      "title": "Stop checkout from failing when a coupon code has trailing spaces",
+      "source": "both",
+      "problem": "Users who paste a coupon get a server error at the payment step and abandon checkout.",
+      "evidence": [
+        { "kind": "funnel", "summary": "Cart to paid fell from 61.0% to 56.8% after release 2.14.0.", "link": "https://us.posthog.com/project/12345/insights/abc123", "query": "query-funnel: cart_viewed, checkout_started, order_paid; 7d vs previous 7d", "numbers": { "before_pct": 61.0, "after_pct": 56.8 }, "window": "7d" },
+        { "kind": "issue", "summary": "ValueError in apply_coupon, first seen in 2.14.0, 412 users.", "link": "https://sentry.io/organizations/example/issues/1/", "query": "is:unresolved firstSeen:-7d sort:user", "numbers": { "users": 412, "events": 980 }, "window": "7d" }
+      ],
+      "impact": { "users_affected": 412, "sessions_affected": 530, "metric": "checkout conversion", "metric_delta": "-4.2 points vs previous 7 days", "impact_score": 3 },
+      "confidence": { "score": 0.9, "reason": "Stack trace points at the coupon parser; the drop starts with the release." },
+      "effort": { "size": "S", "days": 1, "reason": "Trim input and add a test in one function." },
+      "priority": { "score": 1112.4, "formula": "reach * impact * confidence / effort_days", "inputs": { "reach": 412, "impact": 3, "confidence": 0.9, "effort_days": 1 } },
+      "acceptance_test": { "given_when_then": "Given a cart and a valid coupon code with trailing spaces, when the user pays, then the order succeeds with the discount applied.", "measure_after": "Sentry issue stops recurring; cart-to-paid conversion returns to about 61%." },
+      "next_skill": "feature-to-merge",
+      "spec": { "goal": "Coupon codes with surrounding whitespace apply correctly.", "requirements": ["Trim whitespace before lookup", "Return a 422 with a clear message for unknown codes"], "non_goals": ["Changing coupon rules"] }
+    },
+    {
+      "id": "slow-search-page",
+      "rank": 2,
+      "title": "Make the search page load under two seconds on mobile",
+      "source": "posthog",
+      "evidence": [
+        { "kind": "trend", "summary": "Search exits rose 18% week over week on mobile.", "query": "trends: search_exited by device_type, 7d vs previous", "numbers": { "delta_pct": 18 } }
+      ],
+      "impact": { "users_affected": 900, "impact_score": 1 },
+      "confidence": { "score": 0.5, "reason": "Correlation only; no timing data yet." },
+      "effort": { "size": "M", "days": 3 },
+      "priority": { "score": 150, "formula": "reach * impact * confidence / effort_days", "inputs": { "reach": 900, "impact": 1, "confidence": 0.5, "effort_days": 3 } },
+      "acceptance_test": { "given_when_then": "Given a mobile device on a 4G profile, when the user opens search, then results render within 2 seconds at the 75th percentile." },
+      "next_skill": "investigate"
+    }
+  ],
+  "summary_markdown": "Window Nov 22 to 29. 1: coupon whitespace breaks checkout (412 users). 2: mobile search exits up 18%."
+}

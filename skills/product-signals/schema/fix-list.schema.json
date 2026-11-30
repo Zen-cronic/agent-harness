@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Zen-cronic/agent-harness/skills/product-signals/schema/fix-list.schema.json",
+  "title": "Ranked fix list",
+  "description": "Things to fix, ranked, from product analytics (PostHog) and errors (Sentry). Each item is written to be used as the spec input of the feature-to-merge workflow.",
+  "type": "object",
+  "required": ["generated_at", "project", "window", "sources", "scoring", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "generated_at": { "type": "string", "format": "date-time" },
+    "project": { "type": "string", "description": "Repository name, as used for the settings file." },
+    "window": {
+      "type": "object",
+      "required": ["start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "start": { "type": "string", "format": "date-time" },
+        "end": { "type": "string", "format": "date-time" },
+        "compare_to": { "type": "string", "description": "The baseline window used for deltas, e.g. the previous 7 days." }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "access", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "enum": ["posthog", "sentry"] },
+          "access": { "enum": ["mcp", "cli", "rest", "none"] },
+          "status": { "enum": ["read", "partial", "unavailable"] },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "scoring": {
+      "type": "object",
+      "required": ["formula"],
+      "additionalProperties": false,
+      "properties": {
+        "formula": { "type": "string", "description": "The priority formula all items use, e.g. reach * impact * confidence / effort_days." },
+        "notes": { "type": "string" }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "summary_markdown": { "type": "string", "description": "A short human summary of the list." }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": ["id", "rank", "title", "source", "evidence", "impact", "confidence", "effort", "priority", "acceptance_test", "next_skill"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Stable slug, e.g. checkout-500-on-coupon." },
+        "rank": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "maxLength": 120, "description": "What to fix, as a plain imperative sentence." },
+        "source": { "enum": ["posthog", "sentry", "both"] },
+        "problem": { "type": "string", "description": "One or two sentences: who hits what, and what it costs them." },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["kind", "summary"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "enum": ["funnel", "retention", "trend", "feature_flag", "experiment", "error_rate", "issue", "release_health", "session_replay", "other"] },
+              "summary": { "type": "string", "description": "The finding in one sentence, with numbers." },
+              "link": { "type": "string", "description": "URL to the insight, issue or release in the tool." },
+              "query": { "type": "string", "description": "The exact HogQL, Sentry search, or API call that reproduces the numbers." },
+              "numbers": { "type": "object", "additionalProperties": { "type": ["number", "string", "null"] } },
+              "window": { "type": "string" }
+            }
+          }
+        },
+        "impact": {
+          "type": "object",
+          "required": ["users_affected"],
+          "additionalProperties": false,
+          "properties": {
+            "users_affected": { "type": ["integer", "null"] },
+            "sessions_affected": { "type": ["integer", "null"] },
+            "metric": { "type": "string", "description": "The metric that moves, e.g. checkout conversion." },
+            "metric_delta": { "type": "string", "description": "The change, with its baseline, e.g. -4.2 points vs previous 7 days." },
+            "impact_score": { "type": "number", "minimum": 0, "description": "Severity per affected user: 3 blocks the task, 2 major, 1 noticeable, 0.5 minor, 0.25 cosmetic." }
+          }
+        },
+        "confidence": {
+          "type": "object",
+          "required": ["score", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "score": { "type": "number", "minimum": 0, "maximum": 1 },
+            "reason": { "type": "string" }
+          }
+        },
+        "effort": {
+          "type": "object",
+          "required": ["size", "days"],
+          "additionalProperties": false,
+          "properties": {
+            "size": { "enum": ["S", "M", "L", "XL"] },
+            "days": { "type": "number", "exclusiveMinimum": 0 },
+            "reason": { "type": "string" }
+          }
+        },
+        "priority": {
+          "type": "object",
+          "required": ["score", "formula", "inputs"],
+          "additionalProperties": false,
+          "properties": {
+            "score": { "type": "number" },
+            "formula": { "type": "string" },
+            "inputs": { "type": "object", "additionalProperties": { "type": ["number", "null"] } }
+          }
+        },
+        "acceptance_test": {
+          "type": "object",
+          "required": ["given_when_then"],
+          "additionalProperties": false,
+          "properties": {
+            "given_when_then": { "type": "string" },
+            "measure_after": { "type": "string", "description": "What to re-check in PostHog or Sentry after release to confirm the fix." }
+          }
+        },
+        "next_skill": { "enum": ["feature-to-merge", "spec-to-tests", "investigate", "none"] },
+        "spec": {
+          "type": "object",
+          "description": "Optional. A ready spec for feature-to-merge.",
+          "additionalProperties": false,
+          "properties": {
+            "goal": { "type": "string" },
+            "requirements": { "type": "array", "items": { "type": "string" } },
+            "non_goals": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "risks": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
