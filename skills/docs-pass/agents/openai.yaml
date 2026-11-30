@@ -1,0 +1,4 @@
+interface:
+  display_name: "Docs Pass"
+  short_description: "README, ARCHITECTURE, DECISIONS and FACTS backed by tests"
+  default_prompt: "Use $docs-pass to bring this project's docs up to date."
