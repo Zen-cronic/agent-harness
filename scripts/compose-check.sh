@@ -69,7 +69,10 @@ echo "compose-check: at $(git rev-parse --short HEAD)"
 if [ -z "$file" ]; then
   for f in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do [ -f "$f" ] && file="$f" && break; done
 fi
-[ -n "$file" ] && [ -f "$file" ] || { echo "compose-check: no compose file in the clone (is it committed?)"; exit 1; }
+if [ -z "$file" ] || [ ! -f "$file" ]; then
+  echo "compose-check: no compose file in the clone (is it committed?)"
+  exit 1
+fi
 
 if [ -f .env.example ] && [ ! -f .env ]; then
   cp .env.example .env
