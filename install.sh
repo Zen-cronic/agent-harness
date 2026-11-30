@@ -18,7 +18,7 @@
 #
 # Existing real files or folders are moved to ~/.agents/skills-backup/<time>/ before
 # linking. Symlinks are replaced. Nothing is deleted outright. Hooks are not installed:
-# see the README for how to register hooks/ship-gate.mjs.
+# see the README for how to register the hooks in hooks/.
 
 set -euo pipefail
 
