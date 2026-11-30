@@ -1,0 +1,4 @@
+interface:
+  display_name: "E2E Browser"
+  short_description: "Sandbox end-to-end flow checks: a Playwright run, then a browser agent that reconciles the screen with the records"
+  default_prompt: "Use $e2e-browser to check the checkout flow end to end against the payment sandbox."
