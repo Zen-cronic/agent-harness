@@ -1,0 +1,4 @@
+interface:
+  display_name: "Attempts Log"
+  short_description: "Log each approach in ATTEMPTS.md and stop after 3 failed attempts"
+  default_prompt: "Use $attempts-log to record this attempt and check what was tried before."

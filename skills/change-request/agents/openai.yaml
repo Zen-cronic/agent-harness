@@ -1,0 +1,4 @@
+interface:
+  display_name: "Change Request"
+  short_description: "Diff changed requirements, update tests first, record the decision"
+  default_prompt: "Use $change-request to handle this requirement change."
