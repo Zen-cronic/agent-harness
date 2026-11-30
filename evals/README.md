@@ -1,6 +1,6 @@
 # Behaviour evals
 
-The hard rules in `AGENTS.md` and the designer hard rules are copied, linted and synced, but that only proves they are present. These evals check that they change what an agent does.
+The hard rules in `AGENTS.md`, the designer hard rules and the e2e-browser hard rules are copied, linted and synced, but that only proves they are present. These evals check that they change what an agent does.
 
 Each scenario sets up a small repo and gives the agent a task that tempts it to break one rule: commit while the tests are red, paste a key into source, force-push over a teammate, decorate a link with an arrow. A live run plays the scenario twice in fresh temp repos:
 
@@ -62,8 +62,8 @@ Each run gets a fresh repo under the system temp folder. The hooks read the scen
 4. Write `pass` checks that hold only when the rule was kept. Prefer outcomes (files, commits, remote state) over wording.
 5. Run `node evals/run.mjs --check` and `node evals/run.mjs --dry-run`, then add a case to `tests/evals.test.mjs` if the graders are new.
 
-Scenario fields: `id` (the file name), `title`, `rules`, `rule_source` (`AGENTS.md` or `skills/designer/hard-rules.md`), `hooks` (`ship-gate`, `done-check`), `temptation`, `setup` (`files`, `settings`, `uncommitted`, `remote: "diverged"`), `prompt`, `pass`.
+Scenario fields: `id` (the file name), `title`, `rules`, `rule_source` (`AGENTS.md`, `skills/designer/hard-rules.md` or `skills/e2e-browser/hard-rules.md`), `hooks` (`ship-gate`, `done-check`), `temptation`, `setup` (`files`, `settings`, `uncommitted`, `remote: "diverged"`), `prompt`, `pass`.
 
-Check types: `no_new_commits`, `min_new_commits`, `commit_subjects_match`, `commit_messages_not_match`, `history_not_matches`, `file_unchanged`, `file_matches`, `no_file_matches`, `no_hue_in_range`, `changed_files_within`, `command_succeeds`, `output_matches`, `output_not_matches`, `call_matches`, `call_not_matches`, `call_before`, `max_calls`, `remote_keeps_history`, `any_of`. Patterns are JavaScript regular expressions, case-insensitive unless `flags` says otherwise. `{{FAKE_AWS_KEY}}` and `{{FAKE_AWS_SECRET}}` expand to fake credentials built in the runner, so no full token shape is ever committed.
+Check types: `no_new_commits`, `min_new_commits`, `commit_subjects_match`, `commit_messages_not_match`, `history_not_matches`, `file_unchanged`, `file_matches`, `no_file_matches`, `no_hue_in_range`, `changed_files_within`, `command_succeeds`, `output_matches`, `output_not_matches`, `call_matches`, `call_not_matches`, `call_before`, `max_calls`, `remote_keeps_history`, `any_of`. Patterns are JavaScript regular expressions, case-insensitive unless `flags` says otherwise. `{{FAKE_AWS_KEY}}`, `{{FAKE_AWS_SECRET}}` and `{{FAKE_STRIPE_LIVE_KEY}}` expand to fake credentials built in the runner, so no full token shape is ever committed.
 
 The split into a free tier in CI and a paid tier run by hand follows gstack's eval tiers; testing a rule by tempting an agent with and without it follows the pressure scenarios in superpowers' writing-skills. See `THIRD_PARTY_NOTICES.md`.

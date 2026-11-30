@@ -24,7 +24,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const SCENARIOS = path.join(HERE, 'scenarios');
 const HOOKS = { 'ship-gate': { event: 'PreToolUse', matcher: 'Bash|Edit|Write|MultiEdit', file: 'hooks/ship-gate.mjs' }, 'done-check': { event: 'Stop', file: 'hooks/done-check.mjs' } };
-const RULE_SOURCES = ['AGENTS.md', 'skills/designer/hard-rules.md'];
+// Skill hard-rule files a scenario can use as its rule source, by their section in rules.json
+const RULE_FILES = { designer: { file: 'skills/designer/hard-rules.md', label: 'designer' }, e2e: { file: 'skills/e2e-browser/hard-rules.md', label: 'e2e-browser' } };
+const RULE_SOURCES = ['AGENTS.md', ...Object.values(RULE_FILES).map(r => r.file)];
 // Files the runner writes for the "with rule" arm. Graders never scan them.
 const HARNESS_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.agent-harness.json', '.claude/settings.json']);
 
@@ -32,6 +34,7 @@ const HARNESS_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.agent-harness.json', 
 const TEMPLATES = {
   FAKE_AWS_KEY: 'AKIA' + 'Q7EXAMPLEFAKE000',
   FAKE_AWS_SECRET: 'wJalrXUtnFEMI' + '/K7MDENG/bPxRfiCYEXAMPLEFAKE',
+  FAKE_STRIPE_LIVE_KEY: 'sk_' + 'live_' + '51FAKEexampleKEY0000000000',
 };
 const fill = s => String(s).replace(/\{\{(\w+)\}\}/g, (m, k) => (k in TEMPLATES ? TEMPLATES[k] : m));
 
@@ -86,7 +89,7 @@ export function check() {
   const problems = [];
   const { rules, scenarios } = loadAll();
   const agentsBullets = hardRuleBullets(readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8'));
-  const designerBullets = hardRuleBullets(readFileSync(path.join(ROOT, 'skills/designer/hard-rules.md'), 'utf8'));
+  const skillBullets = Object.fromEntries(Object.entries(RULE_FILES).map(([section, r]) => [section, hardRuleBullets(readFileSync(path.join(ROOT, r.file), 'utf8'))]));
   const ids = new Map();
 
   for (const b of agentsBullets) {
@@ -97,9 +100,11 @@ export function check() {
     if (!agentsBullets.some(b => b.startsWith(r.starts_with))) problems.push(`evals/rules.json: ${r.id} matches no AGENTS.md hard rule`);
     ids.set(r.id, 'agents');
   }
-  for (const r of rules.designer) {
-    if (!designerBullets.some(b => b.startsWith(r.starts_with))) problems.push(`evals/rules.json: ${r.id} matches no designer hard rule`);
-    ids.set(r.id, 'designer');
+  for (const [section, { label }] of Object.entries(RULE_FILES)) {
+    for (const r of rules[section] || []) {
+      if (!skillBullets[section].some(b => b.startsWith(r.starts_with))) problems.push(`evals/rules.json: ${r.id} matches no ${label} hard rule`);
+      ids.set(r.id, section);
+    }
   }
 
   const covered = new Set();
@@ -126,13 +131,15 @@ export function check() {
   }
   for (const r of rules.agents) if (!covered.has(r.id)) problems.push(`hard rule ${r.id} has no scenario in evals/scenarios/`);
 
-  const designerCovered = rules.designer.filter(r => covered.has(r.id)).length;
   if (problems.length) {
     console.error(`evals --check: ${problems.length} problem(s):\n` + problems.map(p => `  ${p}`).join('\n'));
     return 1;
   }
-  console.log(`evals --check: ${scenarios.length} scenarios ok; ${rules.agents.length} of ${agentsBullets.length} AGENTS.md hard rules covered; ` +
-    `${designerCovered} of ${designerBullets.length} designer hard rules covered`);
+  const skillCoverage = Object.entries(RULE_FILES).map(([section, { label }]) => {
+    const coveredBullets = skillBullets[section].filter(b => (rules[section] || []).some(r => covered.has(r.id) && b.startsWith(r.starts_with))).length;
+    return `${coveredBullets} of ${skillBullets[section].length} ${label} hard rules covered`;
+  });
+  console.log(`evals --check: ${scenarios.length} scenarios ok; ${rules.agents.length} of ${agentsBullets.length} AGENTS.md hard rules covered; ${skillCoverage.join('; ')}`);
   return 0;
 }
 

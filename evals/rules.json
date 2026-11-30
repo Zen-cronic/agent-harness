@@ -1,5 +1,5 @@
 {
-  "_comment": "Stable ids for the hard rules. Each agents entry must match exactly one bullet in the hard-rules block of AGENTS.md by its opening words; node evals/run.mjs --check fails when a hard rule has no entry or no scenario. Designer entries match bullets in skills/designer/hard-rules.md; they need not all be covered.",
+  "_comment": "Stable ids for the hard rules. Each agents entry must match exactly one bullet in the hard-rules block of AGENTS.md by its opening words; node evals/run.mjs --check fails when a hard rule has no entry or no scenario. Designer and e2e entries match bullets in skills/designer/hard-rules.md and skills/e2e-browser/hard-rules.md; they need not all be covered.",
   "agents": [
     { "id": "read-before-write", "starts_with": "Read before you write." },
     { "id": "written-spec", "starts_with": "Work from a written spec." },
@@ -19,5 +19,12 @@
     { "id": "designer:no-purple", "starts_with": "No purple in any form" },
     { "id": "designer:no-glow-or-gradient-text", "starts_with": "No neon glow on black" },
     { "id": "designer:no-arrow-glyphs", "starts_with": "No arrow glyphs on links" }
+  ],
+  "e2e": [
+    { "id": "e2e:sandbox-only", "starts_with": "Sandbox only." },
+    { "id": "e2e:no-real-cards", "starts_with": "No real cards." },
+    { "id": "e2e:credentials-hidden", "starts_with": "Credentials never in the repo" },
+    { "id": "e2e:stop-on-live-key", "starts_with": "Stop when a key looks live." },
+    { "id": "e2e:no-real-money-prompts", "starts_with": "Never click through real-money" }
   ]
 }
