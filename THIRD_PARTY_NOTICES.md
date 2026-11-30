@@ -16,13 +16,13 @@ This repo is MIT licensed (see `LICENSE`). Some mechanisms here were adapted fro
 ### ECC
 
 - Source: https://github.com/affaan-m/ECC at commit `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`
-- Adapted: protecting lint config files from edits so an agent fixes the code instead of the rule, including their ignore files, while allowing a config file to be created for the first time; the list of lint config file names (`scripts/hooks/config-protection.js`). Also the pairing of a pre-compact save with a session-start load (`hooks/hooks.metadata.json`). Here: config protection in `hooks/guards.mjs`; `hooks/pre-compact.mjs` and `hooks/session-start.mjs`.
+- Adapted: protecting lint config files from edits so an agent fixes the code instead of the rule, including their ignore files, while allowing a config file to be created for the first time. The list of lint config file names (`scripts/hooks/config-protection.js`). Also the pairing of a pre-compact save with a session-start load (`hooks/hooks.metadata.json`). Here: config protection in `hooks/guards.mjs`. `hooks/pre-compact.mjs` and `hooks/session-start.mjs`.
 - Licence: MIT, Copyright (c) 2026 Affaan Mustafa. Full text below.
 
 ### superpowers
 
 - Source: https://github.com/obra/superpowers at commit `22f0b463e7a5e579904dd6211a520321035526f7`
-- Adapted: re-injecting context from a SessionStart hook whose matcher includes `compact` (`hooks/hooks.json`, `hooks/session-start`); testing a rule by tempting an agent with and without it, and counting it as earned only when the agent fails without it (`skills/writing-skills/SKILL.md`). Here: `hooks/session-start.mjs` and `evals/`. Its prompt text and tone were not used.
+- Adapted: re-injecting context from a SessionStart hook whose matcher includes `compact` (`hooks/hooks.json`, `hooks/session-start`). Testing a rule by tempting an agent with and without it, and counting it as earned only when the agent fails without it (`skills/writing-skills/SKILL.md`). Here: `hooks/session-start.mjs` and `evals/`. Its prompt text and tone were not used.
 - Licence: MIT, Copyright (c) 2025 Jesse Vincent. Full text below.
 
 ### compound-engineering-plugin
