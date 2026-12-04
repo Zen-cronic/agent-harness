@@ -19,6 +19,7 @@ Read the runtime shape first. Familiarity with a host is not a reason to choose 
 - **`.dockerignore`** excludes `.git`, `node_modules`, `.venv`, `.env*`, build output and local data. Without it, secrets and gigabytes end up in the build context.
 - **Pin the base image** to a version tag (or digest), not `latest`.
 - **Multi-stage builds** keep compilers and dev tools out of the final image.
+- **A stock base image can fail an image scan as pulled.** Slim language images often carry fixable HIGH and CRITICAL findings in OS packages and in the bundled package manager. In the runtime stage, upgrade the OS packages (`apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*`, or `apk upgrade --no-cache`), and remove tools the app does not run (for a Node app started with `node`: npm, corepack and yarn). Then scan the built image (`security-pass`, trivy `image`) and keep the result. Write this into the project's own Dockerfile; it is guidance, not a file to copy.
 
 ## Runtime
 
