@@ -68,7 +68,7 @@ function shipGate(action, project, loaded) {
   if (commands.test) {
     const test = runShell(commands.test, project.top, Number(commands.test_timeout_seconds) || 600);
     recordCheck(project, 'tests', { ...test, command: commands.test });
-    if (!test.ok) problems.push(`Tests failed (\`${commands.test}\`):\n${tail(test.output)}`);
+    if (!test.ok) problems.push(`${test.timedOut ? 'The test command hung' : 'Tests failed'} (\`${commands.test}\`):\n${tail(test.output)}`);
   }
   if (!problems.length) return null;
   return `ship-gate blocked this ${action} in ${project.name}.\n\n${problems.join('\n\n')}\n\n` +
