@@ -21,9 +21,10 @@ Docs that a new person can follow, and claims a reader can check. `<skill>` is t
 1. **Inventory.** Read the README, any `docs/`, the package manifests, entry points, env var usage (`.env.example`), the compose file, CI workflows and the test layout. List what is stale, missing or wrong.
 2. **README** (template `assets/README.template.md`): one sentence on what it is and who it is for. Quick start (prerequisites with versions, install, configure env, run, test) that works from a fresh clone. Configuration table of env vars (name, required, default, meaning, never the value), common tasks, project layout, links to ARCHITECTURE, DECISIONS and FACTS, license.
 3. **ARCHITECTURE** (template `assets/ARCHITECTURE.template.md`): a context diagram (users, the system, external services), a container or module diagram (processes, stores, queues), and one sequence diagram for the main flow, all in Mermaid. Then one sentence per box: its job, where its code lives, what it stores. Note trust boundaries and where data leaves the system.
-4. **DECISIONS** (template `assets/DECISIONS.template.md`): one entry per significant choice (framework, database, auth approach, a trade-off), newest first. Entries from `change-request` already use this shape. Never rewrite an old entry. Supersede it.
-5. **FACTS** (template `assets/FACTS.template.md`): each claim, the test that proves it, and the date it was last verified. Run the named tests, update the dates, and run `check_facts.py`.
-6. **Verify.** Render the Mermaid diagrams (GitHub renders them, locally `npx -y @mermaid-js/mermaid-cli -i ARCHITECTURE.md -o /tmp/arch.svg` or an editor preview) and fix syntax errors. Click every relative link.
+4. **DECISIONS** (template `assets/DECISIONS.template.md`): one entry per significant choice (framework, database, auth approach, a trade-off), newest first. A requirement change gets the template's change entry, with the old and new wording side by side in a table. Never rewrite an old entry. Supersede it.
+5. **SECURITY**, when security is scored or the repo is handed to others (template `assets/SECURITY.template.md`): the tools run with their versions and results, the checks tools cannot do with the test behind each, and the findings with their status. Results come from `security-pass`.
+6. **FACTS** (template `assets/FACTS.template.md`): each claim, the test that proves it, and the date it was last verified. Run the named tests, update the dates, and run `check_facts.py`.
+7. **Verify.** Render the Mermaid diagrams (GitHub renders them, locally `npx -y @mermaid-js/mermaid-cli -i ARCHITECTURE.md -o /tmp/arch.svg` or an editor preview) and fix syntax errors. Click every relative link.
 
 ## Report
 
