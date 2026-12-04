@@ -21,16 +21,26 @@
 //
 // Without settings the ship gate allows every commit and push; the two guards still run with no allow list.
 // With settings:
+//   - commands.test_setup runs first when set (for example `docker compose up -d --wait --build`, so black-box
+//     tests against a compose stack do not fail with "connection refused" while the stack is down); a non-zero
+//     exit blocks, and the tests do not run.
 //   - commands.test runs in the repo root; a non-zero exit blocks.
+//   - commands.test_paths (a list such as ["tests/", "docs/TRACE.md"]): a commit whose files all sit under
+//     these paths (folders end in "/") skips the test run, so tests written before the code can be committed
+//     while they still fail. The secret scan still runs. A commit that may take in other files (`-a`, a
+//     pathspec, `git add -A` or `.` in the same command, or nothing staged) runs the tests as usual. Pushes
+//     always run the tests.
 //   - commands.secret_scan runs if set; a non-zero exit blocks. Without it, a built-in scan of the staged
 //     diff (commit) or the unpushed commits (push) looks for private keys and common token shapes.
 // Set AGENT_HARNESS_SHIP_GATE=off in the agent's environment to skip the hook (the human decides; agents
 // must not set it).
 
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  builtinSecretScan, expand, isMain, loadSettings, projectOf, readStdin, recordCheck, runShell, tail, unquote, withoutQuotes,
+  builtinSecretScan, expand, git, isMain, loadSettings, projectOf, readStdin, recordCheck, runShell, runTestCommand, tail, unquote,
+  withoutQuotes,
 } from './lib.mjs';
 import { configGuardEdit, configGuardShell, destructiveGuard } from './guards.mjs';
 
@@ -53,8 +63,77 @@ export function targetDir(command, cwd) {
   return dir ? path.resolve(cwd, expand(unquote(dir))) : cwd;
 }
 
+// Does a path (relative to the repo root) sit under one of the test paths? "tests/" is a folder, "docs/TRACE.md" a file.
+export function underTestPaths(rel, testPaths) {
+  const f = String(rel).replace(/^\.\//, '');
+  return testPaths.some(p => {
+    const t = String(p).replace(/^\.\//, '');
+    if (!t) return false;
+    if (t.endsWith('/')) return f.startsWith(t) || f === t.slice(0, -1);
+    return f === t || f.startsWith(t + '/');
+  });
+}
+
+const VALUE_FLAGS = new Set(['-m', '-F', '-C', '-c', '-t', '--message', '--file', '--template', '--reuse-message',
+  '--reedit-message', '--author', '--date', '--cleanup', '--fixup', '--squash', '--trailer']);
+
+// The files a commit command will record when only test files are involved, or null when it may take in more
+// (or cannot be read safely). Follows `git add <paths>` earlier in the same command; quoted text is ignored.
+export function commitFiles(command, project, cwd) {
+  // A message passed as a heredoc (`-m "$(cat <<'EOF' ... EOF)"` or `-F - <<'EOF'`) is text, not arguments
+  const noHeredoc = String(command).replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, '');
+  const c = withoutQuotes(noHeredoc);
+  let base = cwd;
+  try { base = realpathSync(cwd); } catch { /* keep cwd */ } // git reports real paths (/private/var on macOS)
+  const extra = [];
+  for (const seg of c.split(/&&|\|\||;|\n/)) {
+    const words = seg.trim().split(/\s+/).filter(Boolean);
+    const g = words.indexOf('git');
+    if (g < 0) continue;
+    let i = g + 1;
+    while (['-C', '-c'].includes(words[i])) i += 2;
+    while (words[i] === '--no-pager') i += 1;
+    const sub = words[i];
+    const args = words.slice(i + 1);
+    if (sub === 'add') {
+      for (const a of args) {
+        if (a === '--') continue;
+        if (a.startsWith('-')) return null; // -A, -u, --all, -p and friends: cannot tell what is staged
+        if (/[*?[\]]/.test(a) || a === '.' || a === '""' || a === "''") return null;
+        extra.push(path.relative(project.top, path.resolve(base, a)));
+      }
+    } else if (sub === 'commit') {
+      for (let k = 0; k < args.length; k++) {
+        const a = args[k];
+        if (a === '--') return null;
+        if (VALUE_FLAGS.has(a)) { k += 1; continue; }
+        if (a.startsWith('--')) {
+          if (['--all', '--include', '--only', '--interactive', '--patch'].includes(a.split('=')[0])) return null;
+          continue;
+        }
+        if (a.startsWith('-')) {
+          if (/[aiop]/.test(a.slice(1).replace(/[mFCct].*$/, ''))) return null;
+          if (/[mFCct]$/.test(a)) k += 1;
+          continue;
+        }
+        return null; // a pathspec
+      }
+    }
+  }
+  const staged = git(['diff', '--cached', '--name-only'], project.top).split('\n').filter(Boolean);
+  const files = [...new Set([...staged, ...extra])];
+  return files.length ? files : null;
+}
+
+function testOnlyCommit(raw, project, cwd, commands) {
+  const testPaths = Array.isArray(commands.test_paths) ? commands.test_paths : [];
+  if (!testPaths.length) return false;
+  const files = commitFiles(raw, project, cwd);
+  return Boolean(files) && files.every(f => underTestPaths(f, testPaths));
+}
+
 // The ship gate proper: tests and secret scan before a commit or push
-function shipGate(action, project, loaded) {
+function shipGate(action, project, loaded, raw, cwd) {
   const commands = loaded.settings.commands || {};
   const problems = [];
   if (commands.secret_scan) {
@@ -65,10 +144,15 @@ function shipGate(action, project, loaded) {
     const hits = builtinSecretScan(action, project.top);
     if (hits.length) problems.push(`Built-in secret scan found likely secrets (values not shown):\n${hits.map(h => `  ${h}`).join('\n')}`);
   }
-  if (commands.test) {
-    const test = runShell(commands.test, project.top, Number(commands.test_timeout_seconds) || 600);
-    recordCheck(project, 'tests', { ...test, command: commands.test });
-    if (!test.ok) problems.push(`${test.timedOut ? 'The test command hung' : 'Tests failed'} (\`${commands.test}\`):\n${tail(test.output)}`);
+  if (commands.test && !(action === 'commit' && testOnlyCommit(raw, project, cwd, commands))) {
+    const test = runTestCommand(commands, project.top);
+    if (test.stage === 'setup') {
+      recordCheck(project, 'test_setup', { ...test, command: commands.test_setup });
+      problems.push(`${test.timedOut ? 'The test setup command hung' : 'The test setup command failed'} (\`${commands.test_setup}\`), so the tests did not run:\n${tail(test.output)}`);
+    } else {
+      recordCheck(project, 'tests', { ...test, command: commands.test });
+      if (!test.ok) problems.push(`${test.timedOut ? 'The test command hung' : 'Tests failed'} (\`${commands.test}\`):\n${tail(test.output)}`);
+    }
   }
   if (!problems.length) return null;
   return `ship-gate blocked this ${action} in ${project.name}.\n\n${problems.join('\n\n')}\n\n` +
@@ -107,7 +191,7 @@ export function gate(input, opts = {}) {
 
   const action = actionOf(raw);
   if (action && project && loaded) {
-    const blocked = shipGate(action, project, loaded);
+    const blocked = shipGate(action, project, loaded, raw, dir);
     if (blocked) return { code: 2, message: blocked };
   }
 

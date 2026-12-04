@@ -100,6 +100,16 @@ export function runShell(command, cwd, timeoutSeconds) {
   return { ok: r.status === 0, output };
 }
 
+// commands.test_setup (for example `docker compose up -d --wait --build`), then commands.test. A failed or hung
+// setup is reported as such and the tests do not run. Returns { ok, timedOut, output, stage: 'setup' | 'tests' }.
+export function runTestCommand(commands, cwd) {
+  if (commands.test_setup) {
+    const setup = runShell(commands.test_setup, cwd, Number(commands.test_setup_timeout_seconds) || 300);
+    if (!setup.ok) return { ...setup, stage: 'setup' };
+  }
+  return { ...runShell(commands.test, cwd, Number(commands.test_timeout_seconds) || 600), stage: 'tests' };
+}
+
 // Secret hits in diff text: only added lines count. Returns "file: label" strings, never the value.
 export function scanDiff(diff) {
   const hits = [];

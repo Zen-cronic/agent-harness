@@ -4,7 +4,8 @@
 // on stdout as "keep going, and here is why".
 //
 // It blocks the stop once when any of these holds:
-//   - the project's test command fails (commands.test in the settings, see hooks/ship-gate.mjs);
+//   - the project's test command fails (commands.test in the settings, after commands.test_setup when set; see
+//     hooks/ship-gate.mjs);
 //   - the secret scan hits (commands.secret_scan if set, plus a built-in scan of every change since HEAD);
 //   - the final message claims the work is done, complete or fixed, but quotes no check output.
 // The checks run when the final message claims completion, or when the working tree changed since the
@@ -25,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  builtinSecretScan, git, isMain, loadSettings, projectOf, readChecks, readStdin, recordCheck, runShell, tail, treeFingerprint,
+  builtinSecretScan, git, isMain, loadSettings, projectOf, readChecks, readStdin, recordCheck, runShell, runTestCommand, tail, treeFingerprint,
 } from './lib.mjs';
 
 const CLAIM = /\b(done|complete[ds]?|finished|fixed|resolved|implemented|ready (to|for) (merge|review|ship)|all (tests|checks) (now )?pass(ed|es|ing)?|tests? (now )?pass(es|ing)?|works now|is working)\b/i;
@@ -87,9 +88,14 @@ export function doneCheck(input) {
 
   if (claim || changed) {
     if (commands.test) {
-      const test = runShell(commands.test, project.top, Number(commands.test_timeout_seconds) || 600);
-      recordCheck(project, 'tests', { ...test, command: commands.test, fingerprint });
-      if (!test.ok) problems.push(`${test.timedOut ? 'The test command hangs' : 'The tests fail'} (\`${commands.test}\`):\n${tail(test.output, 25)}`);
+      const test = runTestCommand(commands, project.top);
+      if (test.stage === 'setup') {
+        recordCheck(project, 'test_setup', { ...test, command: commands.test_setup, fingerprint });
+        problems.push(`${test.timedOut ? 'The test setup command hangs' : 'The test setup command fails'} (\`${commands.test_setup}\`), so the tests did not run:\n${tail(test.output, 25)}`);
+      } else {
+        recordCheck(project, 'tests', { ...test, command: commands.test, fingerprint });
+        if (!test.ok) problems.push(`${test.timedOut ? 'The test command hangs' : 'The tests fail'} (\`${commands.test}\`):\n${tail(test.output, 25)}`);
+      }
     }
     if (commands.secret_scan) {
       const scan = runShell(commands.secret_scan, project.top, 300);

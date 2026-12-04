@@ -52,6 +52,8 @@ test('vendor copies the event profile as real files that git will commit', () =>
     const local = JSON.parse(readFileSync(path.join(t.repo, '.agent-harness.json'), 'utf8'));
     assert.equal(local.commands.test_timeout_seconds, 180);
     assert.equal(local.commands.compose_env, 'none');
+    assert.deepEqual(local.commands.test_paths, ['tests/', 'docs/TRACE.md']);
+    assert.match(local.commands.test_setup, /docker compose up -d --wait/);
     assert.match(readFileSync(path.join(t.repo, 'harness/HARNESS_VERSION'), 'utf8'), /^agent-harness [0-9a-f]{40}/);
 
     const untracked = sh(t.repo, 'status', '--porcelain', '--untracked-files=all');
