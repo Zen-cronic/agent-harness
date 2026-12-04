@@ -5,7 +5,7 @@ description: Bring a project's docs up to date with the code: README (setup that
 
 # Docs pass
 
-Docs that a new person can follow, and claims a reader can check. `<skill>` is this skill's folder. Templates are in `<skill>/assets/`.
+Docs that a new person can follow, and claims a reader can check. `<skill>` is this skill's folder. Templates are in `<skill>/assets/`. They show the sections a good doc has. Write the project's own docs from them, about its real code, rather than copying a template and filling blanks.
 
 ## Rules that always hold
 

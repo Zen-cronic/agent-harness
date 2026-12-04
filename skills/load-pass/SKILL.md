@@ -21,7 +21,7 @@ For each endpoint under test write: the expected peak (requests per second or vi
 
 ## 2. Script
 
-Copy `assets/k6-template.js` (also at `scripts/k6-template.js` in this repo) and fill in the base URL, auth, request body and thresholds. It ships with three scenarios: a smoke run, a ramping load, and a "same key at once" burst that fires concurrent identical requests to test idempotency and unique constraints.
+Copy `assets/k6-template.js` (also at `scripts/k6-template.js` in this repo) and fill in the base URL, auth, request body and thresholds. It ships with three scenarios: a smoke run, a ramping load, and a "same key at once" burst that fires concurrent identical requests to test idempotency and unique constraints. When the project must be written from scratch (a rule that all project code is written for it), treat the template as a reference: read it, then write the project's own file. Do not copy it.
 
 ```bash
 k6 run -e BASE_URL=http://localhost:8080 -e API_TOKEN="$API_TOKEN" load/orders.k6.js

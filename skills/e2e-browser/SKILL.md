@@ -54,7 +54,7 @@ It prints variable names and rules, never values. When it refuses, stop and repo
 
 ## 1. Scripted layer: Playwright
 
-1. Copy `assets/playwright.config.ts` to the project root and `assets/checkout.sandbox.spec.ts` into `e2e/`. Copy `scripts/sandbox-guard.mjs` and `scripts/reconcile.mjs` into `e2e/` too, so the config can call the guard and the project does not depend on this repo at run time.
+1. Copy `assets/playwright.config.ts` to the project root and `assets/checkout.sandbox.spec.ts` into `e2e/`. Copy `scripts/sandbox-guard.mjs` and `scripts/reconcile.mjs` into `e2e/` too, so the config can call the guard and the project does not depend on this repo at run time. When the project must be written from scratch (a rule that all project code is written for it), treat the template as a reference: read it, then write the project's own file. Do not copy it.
 2. Replace the `data-testid` selectors with the app's own. `npx playwright codegen <base url>` finds them, including the provider's payment iframes.
 3. Pick cards from `references/sandbox-cards.md`. Every card there is a published sandbox test card, with its source.
 4. Run:
