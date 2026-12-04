@@ -84,3 +84,25 @@ test('export fails clearly when the project has no sessions', () => {
     t.cleanup();
   }
 });
+
+test('list says where it looked and how many sessions it found, also when there are none', () => {
+  const t = setup();
+  try {
+    const r = run(t.project, t.home, 'list');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^claude\taaaa1111\t/m);
+    const encoded = t.project.replace(/[^A-Za-z0-9]/g, '-');
+    assert.ok(r.stderr.includes(`claude: 2 sessions in ~/.claude/projects/${encoded}/`), r.stderr);
+    assert.match(r.stderr, /codex: 1 session in /);
+
+    const other = path.join(t.base, 'other-app');
+    mkdirSync(other);
+    const empty = run(other, t.home, 'list', '--tool', 'claude');
+    assert.equal(empty.status, 0, empty.stdout + empty.stderr);
+    assert.equal(empty.stdout, '');
+    assert.match(empty.stderr, /claude: 0 sessions in ~\/\.claude\/projects\/\S*other-app\//);
+    assert.match(empty.stderr, /Start it in this repo/);
+  } finally {
+    t.cleanup();
+  }
+});
