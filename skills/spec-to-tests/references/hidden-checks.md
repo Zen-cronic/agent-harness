@@ -56,6 +56,29 @@ Specs describe the happy path. Tests written by others usually also check the it
 - Two writers at once: unique constraints hold, counters do not lose updates, no partial writes.
 - A failure halfway: the operation rolls back, and no side effect (email sent, charge made) happens for a failed request.
 
+## State machines
+
+- Every disallowed transition is refused, not only the ones the spec names (for example, a cancelled item cannot be confirmed, refunded twice or reopened).
+- The same transition twice: the second is a no-op with the same result, or a clear 409, never a second side effect.
+- The order of checks: when a request is both in the wrong state and invalid in another way (not found, not allowed, bad input), which error wins. Pick one order, keep it across endpoints and test it.
+
+## Rate limits
+
+- Which key is counted: per user, per IP, per account, or per user and route. Lookups on emails and usernames are case-folded, so the same address in upper and lower case shares one counter.
+- Whether a success resets the count (failed logins usually reset on success; request budgets usually do not).
+- Unknown identities are counted too: failed logins for an email that does not exist still hit the limit, so the limit cannot be used to learn which accounts exist.
+- A 429 carries `Retry-After` as a whole number of seconds, and the limit lifts when it says.
+
+## Per-user limits under concurrency
+
+- A limit per user ("at most 4 per person") holds when the same user sends many requests at once, not only one after another. Check it in the same transaction or lock as the write.
+- The limit counts what is stored, not what was requested: a refused or rolled-back request does not use up the allowance.
+
+## Changes to stored data mid-build
+
+- A column or rule added partway through: what existing rows become (a default, a backfill, or an explicit "unknown"), and a test that reads an old row after the change.
+- Old clients and old data still work, or the change says why not.
+
 ## Observability and contracts
 
 - Response fields and names match the spec exactly (casing, units, date format).
