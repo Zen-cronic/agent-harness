@@ -29,7 +29,9 @@ When one person builds alone against the clock and the result is cloned and scor
 Before the clock starts:
 
 - Create the empty event repo, then copy the harness in: `install.sh vendor <repo> event`. It writes real files (skills, agents, hooks, `AGENTS.md`, a `.claude/settings.json` with project-relative hook paths, and an `.agent-harness.json` with a 180-second test timeout and `compose_env: "none"`). Read the diff, commit it as `chore(harness): add the agent harness`, and push if the rules allow it. If the stack will not be Node, the human edits the test command in `.agent-harness.json` (the agent cannot).
-- Start the coding agent with the event repo as its working folder. Claude Code files a session's transcript under the folder it started in, so a session started elsewhere cannot be exported with the repo's logs.
+- Start the coding agent with the event repo as its working folder. Claude Code files a session's transcript under the folder it started in, and a sub-agent's transcript under the session that spawned it, so a session started elsewhere cannot be exported with the repo's logs. With sub-agents, this is the lead session.
+- Keep the session clean: default output style (the vendored settings set it), and see `log-scrub`, "A session whose logs will be handed in". Put private words in the private term list before the export.
+- For node:test, write the test script with a quoted glob, `node --test --test-force-exit --test-timeout=60000 "tests/**/*.test.mjs"`, and run it once on this machine: a bare `tests/` folder fails on Node 22 and later.
 - Check that Docker runs and that the scanner and load images are pulled (`zricethezav/gitleaks`, `aquasec/trivy`, `grafana/k6`), so no install eats build time.
 
 ### Time boxes
@@ -46,11 +48,34 @@ Times are from the start of the build window (T) to its end (E), for a window of
 | E-2h30 | **Feature freeze.** After this only fixes for failing tests or gates. | |
 | E-2h30 to E-1h45 | `security-pass` with the scanners in Docker (gitleaks, trivy on the files and the image), fix what is fixable, write `SECURITY.md`. `load-pass` with k6 in Docker, including the concurrent-write scenario and the read-back invariants. | `SECURITY.md` and load results committed |
 | E-1h45 to E-1h | `docs-pass`: finish what was written during the build. README quick start (one command), ARCHITECTURE with the diagrams and the concurrency design, DECISIONS including how the change was handled, FACTS with `check_facts.py` passing. | Docs pushed |
-| E-1h to E-40m | `log-scrub`: export every session, read the output, run the secret scan over `logs/`, commit it. This is the last content commit. | Logs committed |
+| E-1h to E-40m | `log-scrub`: export every session with its sub-agents as Markdown (`.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs`), read the output, run the secret scan over `logs/`, commit it. This is the last content commit. | Logs committed |
 | E-40m to E-20m | Final compose gate on a fresh clone of the pushed repo: `compose-check.sh --no-env --repo <pushed url>`, health 2xx, own tests against it. Then hand in the link. | Handed in |
 | E-20m to E | Buffer. If anything changed after the final gate, run the gate again. | |
 
 Rules for the day: never commit red (the ship gate enforces it); push after every green commit; three failed attempts at one problem means stop and take the simplest version that passes; if Docker breaks, keep the app running natively for your own tests, but never claim the compose gate passed without running it.
+
+## Three agents: test writer, builder, reviewer
+
+One lead session (you, or the session you drive) runs three sub-agents. The test writer and the builder start from the spec alone and run in parallel; the reviewer runs after each phase. In a practice run, two short reviews found both serious bugs that several hundred tests missed, and the test writer cost no wall-clock time because it ran alongside the builder.
+
+**Owned paths.** Each agent writes only its own paths, and stages only those:
+
+| Agent | Writes | Never touches |
+|---|---|---|
+| Lead session | `SPEC.md` and the change text, `package.json`'s test script, `TIMELINE.md`, the open-question answers in `DECISIONS.md` | app code |
+| Test writer | `tests/`, `docs/TRACE.md` | `src/`, Docker files, `package.json` |
+| Builder | `src/`, `Dockerfile`, the compose file, `.env.example`, the other docs, `load/`, `reports/`, `FACTS.md` | `tests/` (it reports a test it thinks is wrong) |
+| Reviewer | nothing (it reports) | everything |
+
+**Rules.**
+
+- `git add <own paths>`, never `git add -A` or `git add .`: two agents share one working tree. If `git` reports `.git/index.lock`, wait a few seconds and retry; never delete the lock while another agent may be committing.
+- The test writer commits its tests before the builder reads them, and the builder reads only committed tests (`git log -- tests/` shows them), so the history shows tests first. The ship gate lets a commit of `tests/` and `docs/TRACE.md` alone through without running the tests (`commands.test_paths`).
+- One owner for the running stack: the builder. The test writer may run its black-box tests against the live app, but only once the builder says the stack is up; otherwise it only checks that its files load. Give the builder its own compose project name for rebuilds if both need a stack.
+- Do not parallelise the review and fix loop, the change triage (the lead session reads the change first and decides the open questions, about ten minutes, then both agents start again as at kickoff), or anything in a shared file.
+- Review after every green phase, and after every fix to authentication, money or serialization code: a fix can open a new hole. Confirm each finding by hand (a curl or a test) before briefing a fix; the test writer adds a regression test, the builder fixes it.
+- **A fix brief carries the finding and the constraint, never a design.** "Anyone can lock out any user by email; the owner must still log in from another address" lets the builder choose; "limit per email, never per IP" was a design, and it was the bug.
+- Budget the lead session: about ten relays over the day (start agents, read reports, confirm findings, brief fixes, release the change), 30 to 60 minutes in all.
 
 ## 1. First 30 minutes: read, ask, map
 
@@ -75,13 +100,13 @@ Follow `change-request`, "A change that lands mid-build": commit what passes, re
 
 ## 5. Final gates (start at least an hour before the end)
 
-Run each, fix what it finds, and commit between them:
+Run each, fix what it finds, and commit between them. With three agents, the owner is in brackets; a gate with no committed output did not happen.
 
-1. `security-pass`: secret scan over the history, dependency audit, static analysis, authz on every route, input validation, rate limits.
-2. `load-pass`: a short k6 run written for the project's routes, plus concurrent identical requests to prove idempotency and unique constraints hold.
-3. `compose-check`: fresh clone, `up --wait`, health 2xx, tear down. `--no-env` when graders get no `.env`.
-4. `docs-pass`: README quick start that a stranger can follow, ARCHITECTURE with one diagram, DECISIONS including the change, FACTS where each claim names a passing test.
-5. `log-scrub`, when the session logs are part of the hand-in: `scripts/export-logs.sh export --tool all --session all --out logs`, read the output, then run the secret scan over `logs/`. Last, because every later commit adds to the session.
+1. `security-pass` (builder; reviewer for the read-through): secret scan over the history, dependency audit, static analysis, a scan of every image in the compose file (the database image included), authz on every route, input validation, rate limits, and `references/ledger.md` when the app keeps money. Output: `SECURITY.md`.
+2. `load-pass` (builder): a short k6 run written for the project's routes, plus concurrent identical requests to prove idempotency and unique constraints hold, with read-back invariants. Output: `load/*.k6.js` and `reports/load.txt`.
+3. `compose-check` (lead session): fresh clone, `up --wait`, health 2xx, tear down. `--no-env` when graders get no `.env`.
+4. `docs-pass` (builder): README quick start that a stranger can follow, ARCHITECTURE with one diagram, DECISIONS including the change, FACTS where each claim names a passing test, checked with `check_facts.py`. Output: the docs and `FACTS.md`.
+5. `log-scrub` (lead session), when the session logs are part of the hand-in: `.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs` (or `scripts/export-logs.sh` in the harness repo), read the output, then run the secret scan over `logs/`. Last, because every later commit adds to the session.
 6. A last `git status` and a fresh-clone run of the README's own commands, on the pushed repo.
 
 ## 6. Hand-in
