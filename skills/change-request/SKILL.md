@@ -52,7 +52,7 @@ Newest first. One entry per change request.
 
 - **Change:** <what changed, in one or two sentences>
 - **Why:** <the reason and who asked, as a role ("the product owner"), with a link to the request>
-- **Requirements:** R2 changed, R5 added, R4 removed (old and new wording in the linked diff)
+- **Requirements:** R2 changed, R5 added, R4 removed, as a table with the old and new wording side by side, the tests and the code (the change entry in the `docs-pass` skill's `assets/DECISIONS.template.md`)
 - **Impact:** <tests, code, data, interfaces, docs touched>
 - **Alternatives considered:** <one line each, and why not>
 - **Status:** accepted | proposed | superseded by <date and title>

@@ -41,7 +41,14 @@ docs/       architecture, decisions, trace tables
 
 ## How it works
 
-See [ARCHITECTURE.md](ARCHITECTURE.md). Why it is built this way: [DECISIONS.md](DECISIONS.md). What it is proven to do, with the tests that prove it: [FACTS.md](FACTS.md).
+See [ARCHITECTURE.md](ARCHITECTURE.md). Why it is built this way, including any requirement that changed during the build: [DECISIONS.md](DECISIONS.md). What it is proven to do, with the tests that prove it: [FACTS.md](FACTS.md).
+
+Keep only the links to files that exist:
+
+- [docs/TRACE.md](docs/TRACE.md): each requirement, its test and the code that meets it
+- [SECURITY.md](SECURITY.md): what was scanned and checked, and what was found
+- [ATTEMPTS.md](ATTEMPTS.md): problems that took more than one attempt, and what worked
+- [logs/](logs/): the agent session transcripts, scrubbed of secrets and personal data
 
 ## License
 
