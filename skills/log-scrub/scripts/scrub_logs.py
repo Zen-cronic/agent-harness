@@ -271,10 +271,20 @@ def main():
     args = parser.parse_args()
 
     if args.command == "list":
+        project = Path(args.project).resolve()
+        where = {
+            "claude": f"~/.claude/projects/{encoded(project)}/",
+            "codex": f"~/.codex/sessions and ~/.codex/archived_sessions, sessions whose cwd is in {project}",
+        }
         for tool, finder in (("claude", claude_sessions), ("codex", codex_sessions)):
             if args.tool in (tool, "all"):
-                for f in finder(args.project):
+                found = finder(args.project)
+                for f in found:
                     print(f"{tool}\t{f.stem}\t{f.stat().st_size // 1024} KB")
+                print(f"{tool}: {len(found)} session{'' if len(found) == 1 else 's'} in {where[tool]}", file=sys.stderr)
+                if not found and tool == "claude":
+                    print("  Claude Code files each session under the folder it was started in."
+                          " Start it in this repo so its sessions land here.", file=sys.stderr)
         return
 
     scrubber = Scrubber(args.project, args.terms, args.keep_email)

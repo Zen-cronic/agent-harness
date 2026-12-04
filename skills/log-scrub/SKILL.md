@@ -18,7 +18,7 @@ Session logs carry more than they seem: tool output with tokens, `.env` values e
 
 ## Where transcripts live
 
-- Claude Code: `~/.claude/projects/<project path with non-alphanumerics as ->/<session id>.jsonl`, plus a `<session id>/` sidecar folder (sub-agent transcripts, large tool results). Scrub sidecar files too if you share them.
+- Claude Code: `~/.claude/projects/<project path with non-alphanumerics as ->/<session id>.jsonl`, plus a `<session id>/` sidecar folder (sub-agent transcripts in `subagents/`, large tool results in `tool-results/`). The export covers the main session files only. To hand in sub-agent transcripts too, run `scrub` on the `subagents/*.jsonl` files. The folder is named after the folder the session was **started** in, not the repo it worked on: start Claude Code with the repo as its working folder whenever its logs will be handed in, or the session lands in another project's folder, mixed with other work. `list` prints the folder it looked in and the count, so an empty result shows where it looked.
 - Codex: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` and `~/.codex/archived_sessions/`. The first line's `payload.cwd` names the project.
 
 ## Steps
