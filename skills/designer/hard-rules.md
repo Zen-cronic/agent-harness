@@ -8,6 +8,7 @@ These rules bind every designer session, every design worker and every design cr
 - No warm cream, sand or beige page with a rust, brick, terracotta or oxblood accent, whatever the font.
 - No Tailwind slate plus indigo, no stock component-library neutral with one blue accent, no near-black page whose only colour is one bright button.
 - No neon glow on black, no rainbow or mesh gradient blobs, no gradient text.
+- No low-contrast grey body text. Body text passes WCAG AA on its background. No grid-pattern background with blurred colour orbs.
 - Every colour change starts as a 2 to 4 option comparison sheet, never a direct implementation. Name colours in the user's own words.
 - A theme picker's swatch shows the page colour and the accent, not only the accent.
 
@@ -23,14 +24,22 @@ These rules bind every designer session, every design worker and every design cr
 - No zero-padded numbering (01, 02, 03, Step 01, 01 / 04). Use 1, 2, 3 or no number.
 - No filler lines: demo, sample, fictional, illustrative, limits, access, read-only, provenance or dates lines, and no name-and-city taglines. Every caption, chip and label must help the reader act or understand.
 - Plain standard terms for labels, states, sections and navigation. No coined metaphors and no domain-jargon labels without an example.
-- No stock AI sample names (Dana Whitfield, Sarah Chen, Alex Rivera, Priya Patel, Jordan Lee, John or Jane Doe, Acme).
+- No stock AI sample names for people, companies, buildings or places, in personas, fixtures, seed data, tests, scripts and on screen. A first name alone counts (Dana, Priya, Maya, Sarah, Alex, Jordan, Marcus, Elena), as do the full stock names (Dana Whitfield, Sarah Chen, Alex Rivera, Priya Patel, Jordan Lee, John or Jane Doe). Companies and places count too: Acme, Contoso, Northwind, Globex, Initech, Apex, Summit, Pinnacle, Horizon, Evergreen, anything Harbor, and Maple, Oak or Cedar plus Street or Lane. Test a name: would a model pick it first, or pick it to look diverse? Then pick again. Use plain, specific names a real person or small business would have, and rename everywhere in one change (fixtures, tests, recordings, docs).
 - Copy makes sense to a cold reader: name the actor, the action and the result. Lead a tagline with an action.
+
+- No made-up numbers: no count-up counters, unsourced percentage chips or progress bars that track nothing. No invented testimonials or logo strips of companies that do not use the product.
+- No stock marketing phrases ("It's not just X, it's Y", "seamless", "at scale", "rapidly evolving landscape").
 
 ### Components
 - A standalone action is a button, never underlined text.
 - No tilted or rotated badges, stamps or labels.
 - No grid of identical icon-title-two-line cards, no sparkle or wand icons for AI, no emoji icons, no pill badges on everything, no four sharp corner marks on a frame.
 - No raw API output, endpoint paths or JSON in the default view.
+- No pulsing live-status dot or status line with no real state behind it.
+- No eyebrow pill above the hero ("Introducing v2") and no hype badges ("Most popular", "AI-powered"). A badge states a fact the reader can check.
+- No gradient or shimmering buttons, rotating border beams, hover lift on every card, cards nested in cards, or a cursor spotlight.
+- No coloured left stripe whose hue changes card to card. A status edge with one meaning per hue is fine.
+- No bento grid that only breaks plain text into boxes, and no fake terminal window or "ask AI anything" bar the product does not need.
 - A filled or outlined pill that starts a left-aligned row sits about a fifth of its radius past the text edge, so it reads as aligned. Only a text-only button aligns by its label.
 - A product footer looks like a real product's, with link columns and a copyright line.
 
@@ -47,5 +56,7 @@ These rules bind every designer session, every design worker and every design cr
 - Run `node ~/.agents/skills/designer/scripts/design-lint.mjs <repo root>` before returning screenshots, before every critic call, and before any commit or deploy. Fix every hit or add it to `.design-lint.json` with the reason.
 - A critic checks every rule above against the screenshots and never proposes a banned pattern as a fix.
 - Apply a change to every page and surface, and when a feature, section or name is removed, remove every mention of it.
-- Show variants on the real pages for the user to pick. The pick is binding.
+- Show variants on the real pages for the user to pick. Compare look options on the product's real key screen, side by side at one scale with the same content. The pick is binding.
+- Taste calls belong to the user. At each decision point (references, palette and type, the hero look, whether an output looks on-brand, what to show first), stop that line of work and bring 2 or 3 options as images with full paths, one line each on the trade-off, your recommendation, and what stays blocked until the pick. Keep doing independent work while you wait. Never mark an output "approved" or "on-brand" yourself.
+- Every designer report ends with a "Pending decisions" list: each open decision, its options, your recommendation and what it blocks, or "None pending".
 - Never write the name of a site used as inspiration into the product repo: code, comments, commits, README or docs.
