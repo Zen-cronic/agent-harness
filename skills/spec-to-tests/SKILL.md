@@ -21,7 +21,7 @@ Tests come before code. The tests are the executable form of the spec, and the t
 
 | Runner | Flags in the test script | Notes |
 |---|---|---|
-| node:test (Node 22+) | `node --test --test-force-exit --test-timeout=60000` | `--test-force-exit` ends the process once the tests finish, even with open handles. `--test-timeout` fails a single test that runs too long. |
+| node:test (Node 22+) | `node --test --test-force-exit --test-timeout=60000 "tests/**/*.test.mjs"` | Quote the glob so node expands it, not the shell. A bare folder (`node --test tests/`) is loaded as a module on Node 22 and later and fails. `--test-force-exit` ends the process once the tests finish, even with open handles. `--test-timeout` fails a single test that runs too long. |
 | pytest | `pytest --timeout=60` | Needs `pytest-timeout` as a dev dependency. Add `-p no:cacheprovider` only if the cache folder is a problem. |
 | jest | `jest --forceExit --testTimeout=60000` | Add `--detectOpenHandles` while finding the leak; it is slow, so not in the default script. |
 | vitest | `vitest run --testTimeout=60000 --hookTimeout=60000 --teardownTimeout=10000` | `vitest run`, never watch mode, in any script a hook or CI calls. |
@@ -31,7 +31,12 @@ Then close what each test opens in an `after`/`afterEach` (or a fixture's teardo
 
 ## Committing tests before the code
 
-The ship gate blocks a commit while the test command fails. To commit acceptance tests before the code that passes them, mark each new failing test as expected to fail, and remove the marker in the commit that makes it pass: node:test `test('R3 ...', { todo: 'R3 not built yet' }, fn)`, pytest `@pytest.mark.xfail(strict=True, reason="R3 not built yet")`, jest `test.failing`, vitest `test.fails`. The marker names the requirement, and the trace table shows the row as `failing`. Never mark a test that used to pass.
+The ship gate blocks a commit while the test command fails. Two ways through, both honest:
+
+- **A commit of test files only.** When the settings list `commands.test_paths` (the event profile sets `["tests/", "docs/TRACE.md"]`), a commit whose files all sit under those paths skips the test run; the secret scan still runs. Stage only your own paths (`git add tests/ docs/TRACE.md`, never `git add -A`), so the commit holds tests and the trace table and nothing else. This is what lets a test writer commit before the builder starts, so the history shows tests first.
+- **Expected failures.** Mark each new failing test as expected to fail, and remove the marker in the commit that makes it pass: node:test `test('R3 ...', { todo: 'R3 not built yet' }, fn)`, pytest `@pytest.mark.xfail(strict=True, reason="R3 not built yet")`, jest `test.failing`, vitest `test.fails`. The marker names the requirement, and the trace table shows the row as `failing`. Never mark a test that used to pass. Use this when one session writes both tests and code, so later commits stay green.
+
+**Black-box tests against a running stack** fail with "connection refused" whenever the stack is down, which blocks every commit. Set `commands.test_setup` (the event profile sets `docker compose up -d --wait --build`, skipped until a compose file exists): the hooks run it before the test command, and report a failed setup as such, not as failing tests.
 
 ## Before the first test: what will be checked
 
