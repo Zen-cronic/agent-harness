@@ -276,9 +276,9 @@ cmd_vendor() {
     printf 'agent-harness %s%s\nprofile %s\ncopied %s\n' "$commit" "$dirty" "$profile" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$root/harness/HARNESS_VERSION"
     say "  wrote   $(tilde "$root/harness/HARNESS_VERSION")"
     local links ignored
-    links="$(cd "$root" && find .claude harness .agents .codex -type l 2>/dev/null | head -5 || true)"
+    links="$( (cd "$root" && find .claude harness .agents .codex -type l 2>/dev/null) | head -5)" || true
     [ -z "$links" ] || say "warning: symlinks were copied, which a clone may not resolve: $links" >&2
-    ignored="$(cd "$root" && for p in "${plan[@]}"; do printf '%s\n' "${p#*|}"; done | git check-ignore --stdin 2>/dev/null || true)"
+    ignored="$(for p in "${plan[@]}"; do printf '%s\n' "${p#*|}"; done | git -C "$root" check-ignore --stdin 2>/dev/null)" || true
     [ -z "$ignored" ] || { say "warning: git ignores these, so they would not be committed:" >&2; say "$ignored" | sed 's/^/  /' >&2; }
   fi
   say "Done. Review, then commit: git -C $(tilde "$root") add -A && git -C $(tilde "$root") commit -m \"chore(harness): add the agent harness\""
