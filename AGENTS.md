@@ -82,7 +82,9 @@ A background agent reads its brief once. A follow-up message reaches it only bet
 - `workflows/feature-to-merge.md`: spec, tests, build loop, checks, independent review, commits, PR, human merge.
 - `workflows/analytics-to-decision.md`: product analytics and errors become a ranked fix list, and the top item becomes a spec.
 - `workflows/team-update.md`: commits, PR write-up, team message, team brief or standup.
-- `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs.
+- `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs. Its time boxes cover a solo timed event.
+
+**Event mode.** In a solo timed event graded from the repo, work happens on `main`: no branch, no PR, no human merge, and the reviewer and acceptance steps are optional. Every commit is green (the ship gate enforces it) and is pushed once green. Force-pushes and history rewrites stay forbidden.
 
 ## Agents
 
