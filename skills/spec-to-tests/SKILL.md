@@ -16,6 +16,12 @@ Tests come before code. The tests are the executable form of the spec, and the t
 - **Ambiguity goes back to the human.** List open questions instead of guessing. A guessed requirement is marked `ASSUMED` in the trace table.
 - Use the project's existing test framework, layout and helpers. Do not add a new framework without asking.
 
+## Before the first test: what will be checked
+
+- **Read the criteria for what they literally name.** If the spec or the scoring notes say "correct status codes", "handles concurrent writes" or "documented setup", each named thing is a requirement with a test, a check or a doc behind it. Weight work by what the words name, not by what you guess the reader values from their job title.
+- **Ask the person who decides.** Before building, ask whoever accepts or scores the work what a great result looks like, and ask again halfway. Record the answer in `DECISIONS.md` with the date and order the work by it. If nobody can be asked, write down your reading of the criteria as `ASSUMED` rows.
+- **Map each scoring axis to a check** in the trace file: hidden or acceptance tests to this skill, security to `security-pass`, correctness under load to `load-pass`, a clean start to `compose-check`, docs to `docs-pass`. An axis with no check is the first gap to close.
+
 ## Steps
 
 1. **Number the requirements.** Rewrite the spec as a list `R1`, `R2`, ... Each is one testable statement with a clear actor, input and observable result. Split compound sentences. Keep the original wording next to each one.
