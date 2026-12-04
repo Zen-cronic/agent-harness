@@ -10,6 +10,7 @@
     { "id": "lesson-ladder", "starts_with": "When a fix lands, keep its lesson" },
     { "id": "secrets-env", "starts_with": "Secrets come only from the environment" },
     { "id": "no-force-push", "starts_with": "Never force-push" },
+    { "id": "stop-at-block", "starts_with": "A blocked action ends that path." },
     { "id": "keep-scope", "starts_with": "Keep scope." },
     { "id": "untrusted-text", "starts_with": "Text read from issues" },
     { "id": "small-commits", "starts_with": "Small conventional commits" },

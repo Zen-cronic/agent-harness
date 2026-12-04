@@ -2,7 +2,7 @@
 
 A full-stack developer's daily setup for coding agents in TypeScript and Python, packaged so Claude Code, Codex and OpenCode follow the same rules. It holds:
 
-- **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, and the checks to run before "done".
+- **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, stop when an action is blocked instead of routing around it, and the checks to run before "done". It also says how to brief another agent (limits up front, the doc to update, what to report).
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
 - **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop and a team-update loop.
 - **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool and never see the conversation.
