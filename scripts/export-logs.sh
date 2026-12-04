@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Export Claude Code or Codex session transcripts for the current project, scrubbed.
 #
-#   scripts/export-logs.sh list [--tool claude|codex|all]
-#   scripts/export-logs.sh export [--tool claude|codex|all] [--session ID|latest|all] [--format md|jsonl] --out DIR
-#   scripts/export-logs.sh export --tool all --session all --out logs   (every session into logs/)
-#   scripts/export-logs.sh audit DIR_OR_FILE...
+#   export-logs.sh list [--tool claude|codex|all]
+#   export-logs.sh export [--tool claude|codex|all] [--session ID|latest|all] [--include-subagents] --out DIR
+#   export-logs.sh export --tool all --session all --include-subagents --out logs   (everything into logs/)
+#   export-logs.sh audit DIR_OR_FILE...
 #
-# A thin wrapper around skills/log-scrub/scripts/scrub_logs.py: audit, rewrite, re-sweep.
-# Exits 1 if the re-sweep still finds secrets, emails, home paths or private terms.
+# A thin wrapper around the log-scrub skill's scrub_logs.py: Markdown only, audit, rewrite, re-sweep.
+# Exits 1 if the re-sweep still finds secrets, emails, home paths, private terms or instruction files.
 
 set -euo pipefail
 
