@@ -13,3 +13,4 @@ The rules, skills and checks the coding agent worked under in this repo, copied 
 | `harness/scripts/` | `compose-check.sh` (start from a fresh clone, as a grader does) and `check-clean.sh` (scan for secrets and personal data) |
 | `harness/workflows/` | The step-by-step workflow followed in this repo |
 | `harness/HARNESS_VERSION` | The agent-harness commit these files were copied from |
+| `logs/` | The coding sessions, the lead session and each sub-agent, exported as Markdown by the `log-scrub` skill: what was asked, each command run and the first lines of its output, with secrets and personal data replaced |
