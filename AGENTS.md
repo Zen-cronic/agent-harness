@@ -80,6 +80,7 @@ A background agent reads its brief once. A follow-up message reaches it only bet
 - `workflows/feature-to-merge.md`: spec, tests, build loop, checks, independent review, commits, PR, human merge.
 - `workflows/analytics-to-decision.md`: product analytics and errors become a ranked fix list, and the top item becomes a spec.
 - `workflows/team-update.md`: commits, PR write-up, team message, team brief or standup.
+- `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs.
 
 ## Agents
 
