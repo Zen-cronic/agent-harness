@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { actionOf, targetDir } from '../hooks/ship-gate.mjs';
+import { actionOf, targetDir, underTestPaths } from '../hooks/ship-gate.mjs';
 
 const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hooks', 'ship-gate.mjs');
 
@@ -157,4 +157,104 @@ test('a malformed settings file does not block work', () => {
     assert.equal(r.status, 0);
     assert.match(r.stderr, /ship-gate: skipped/);
   } finally { f.cleanup(); }
+});
+
+// Tests written before the code (test_paths) and a stack the tests need (test_setup)
+const testFirst = { commands: { test: fail, test_paths: ['tests/', 'docs/TRACE.md'] } };
+
+function stage(f, files) {
+  for (const [rel, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(f.repo, rel)), { recursive: true });
+    writeFileSync(path.join(f.repo, rel), content);
+  }
+}
+
+test('underTestPaths matches folders by prefix and files exactly', () => {
+  const paths = ['tests/', 'docs/TRACE.md'];
+  assert.ok(underTestPaths('tests/api/users.test.mjs', paths));
+  assert.ok(underTestPaths('tests', paths));
+  assert.ok(underTestPaths('docs/TRACE.md', paths));
+  assert.ok(!underTestPaths('docs/TRACE.md.bak', paths));
+  assert.ok(!underTestPaths('src/tests/a.js', paths));
+  assert.ok(!underTestPaths('testsuite/a.js', paths));
+});
+
+test('commits failing tests when every staged file is under test_paths, without running the tests', () => {
+  const f = fixture(testFirst);
+  try {
+    stage(f, { 'tests/r1.test.mjs': 'test("R1", () => {});\n', 'docs/TRACE.md': '| R1 |\n' });
+    sh(f.repo, 'add', 'tests', 'docs');
+    const r = runHook({ tool_input: { command: 'git commit -m "test: add R1 acceptance tests"' }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 0, r.stderr);
+  } finally { f.cleanup(); }
+});
+
+test('follows git add in the same command, including a heredoc message', () => {
+  const f = fixture(testFirst);
+  try {
+    stage(f, { 'tests/r1.test.mjs': 'x\n' });
+    const cmd = "git add tests/r1.test.mjs && git commit -m \"$(cat <<'EOF'\ntest: add R1 tests\n\nIt's the first commit of the suite\nEOF\n)\"";
+    const r = runHook({ tool_input: { command: cmd }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 0, r.stderr);
+  } finally { f.cleanup(); }
+});
+
+test('still runs the tests when a commit takes in anything outside test_paths', () => {
+  const cases = [
+    ['git add tests/r1.test.mjs src/app.js && git commit -m x', {}],
+    ['git add -A && git commit -m x', {}],
+    ['git add . && git commit -m x', {}],
+    ['git commit -am x', { staged: true }],
+    ['git commit -m x src/app.js', { staged: true }],
+    ['git commit -m x', { staged: false }],
+  ];
+  for (const [cmd, opt] of cases) {
+    const f = fixture(testFirst);
+    try {
+      stage(f, { 'tests/r1.test.mjs': 'x\n', 'src/app.js': 'y\n' });
+      if (opt.staged) sh(f.repo, 'add', 'tests');
+      const r = runHook({ tool_input: { command: cmd }, cwd: f.repo }, f.config);
+      assert.equal(r.status, 2, `${cmd}: ${r.stderr}`);
+      assert.match(r.stderr, /Tests failed/);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('a test-only commit still gets the secret scan', () => {
+  const f = fixture(testFirst);
+  try {
+    stage(f, { 'tests/r1.test.mjs': `const k = "${'AKIA' + 'ABCDEFGHIJKLMNOP'}";\n` });
+    sh(f.repo, 'add', 'tests');
+    const r = runHook({ tool_input: { command: 'git commit -m x' }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /AWS access key id/);
+    assert.doesNotMatch(r.stderr, /Tests failed/);
+  } finally { f.cleanup(); }
+});
+
+test('a push runs the tests even when only test files changed', () => {
+  const f = fixture(testFirst);
+  try {
+    const r = runHook({ tool_input: { command: 'git push origin main' }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /Tests failed/);
+  } finally { f.cleanup(); }
+});
+
+test('runs test_setup before the tests, and blocks with a clear reason when setup fails', () => {
+  const marker = 'setup-ran.txt';
+  const setup = `node -e "require('node:fs').writeFileSync('${marker}', 'up')"`;
+  const needsSetup = `node -e "process.exit(require('node:fs').existsSync('${marker}') ? 0 : 1)"`;
+  const f = fixture({ commands: { test_setup: setup, test: needsSetup } });
+  try {
+    const r = runHook({ tool_input: { command: 'git commit -m x' }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 0, r.stderr);
+  } finally { f.cleanup(); }
+  const g = fixture({ commands: { test_setup: 'node -e "console.error(\'compose up failed\'); process.exit(1)"', test: pass } });
+  try {
+    const r = runHook({ tool_input: { command: 'git commit -m x' }, cwd: g.repo }, g.config);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /test setup command failed .*so the tests did not run/);
+    assert.match(r.stderr, /compose up failed/);
+  } finally { g.cleanup(); }
 });

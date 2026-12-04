@@ -107,3 +107,10 @@ test('claimsDone and hasCheckEvidence', () => {
   assert.ok(!hasCheckEvidence('I ran the tests and they pass.'));
   assert.ok(!hasCheckEvidence('```js\nconst a = 1;\n```'));
 });
+
+test('runs test_setup before the tests and reports a failed setup as such', () => withRepo({ commands: { test_setup: 'node -e "process.exit(3)"', test: pass } }, f => {
+  writeFileSync(path.join(f.repo, 'a.js'), 'x\n');
+  const r = stop(f);
+  assert.ok(blocked(r), r.stdout + r.stderr);
+  assert.match(JSON.parse(r.stdout).reason, /test setup command fails .*so the tests did not run/);
+}));
