@@ -1,6 +1,6 @@
 ---
 name: security-pass
-description: Run a security pass on a TypeScript or Python project before merge or release: secret scanning (gitleaks), static analysis (semgrep), dependency audit (npm audit, pip-audit), container image scan (trivy), plus checks that authorization, rate limits and input validation are tested and that secrets come only from the environment, and a payments checklist when a change touches checkout, charges, refunds, saved cards or payment webhooks. Use at the checks step of feature-to-merge, before a release or deploy, after adding a dependency or endpoint, or when the user asks for a security review.
+description: Run a security pass on a TypeScript or Python project before merge or release: secret scanning (gitleaks), static analysis (semgrep), dependency audit (npm audit, pip-audit), container image scan (trivy), plus checks that authorization, rate limits and input validation are tested and that secrets come only from the environment, a payments checklist when a change touches checkout, charges, refunds, saved cards or payment webhooks, and a ledger checklist for apps that keep balances, transfers or holds themselves. Use at the checks step of feature-to-merge, before a release or deploy, after adding a dependency or endpoint, or when the user asks for a security review.
 ---
 
 # Security pass
@@ -41,6 +41,7 @@ Read the code for each item and point at the test that covers it. No test means 
 - **Transport and headers.** Cookies are `HttpOnly`, `Secure`, `SameSite`. CORS is not `*` with credentials. Security headers are set where the framework does not set them.
 - **Errors and logs.** Errors return no stack traces or SQL to clients. Logs carry no tokens, passwords or personal data.
 - **Dependencies.** Lockfile committed. No packages installed from unpinned git URLs. New dependencies in this change are named and justified.
+- **Ledgers.** When the app keeps money itself (balances, transfers, holds, refunds, currency conversion, a ledger of entries), load `references/ledger.md` and walk every item: integer money, big-integer serialization, locking order, double entry, idempotency, ownership, rounding, state machines, and login throttling that cannot lock a user out. Each item names its test or probe.
 - **Payments.** When the change touches payments (checkout, charges, captures, refunds, saved payment methods, payouts, subscription billing, or a payment provider's webhooks or keys), load `references/payments.md` and walk every item: server-side amounts, idempotency keys, verified webhooks, clean rollback, server-issued sessions, and no secrets or card data in logs. Each item names its test. The end-to-end tests run through the `e2e-browser` skill, against the provider's sandbox only.
 
 ## 3. Report
