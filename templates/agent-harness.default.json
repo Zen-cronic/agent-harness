@@ -1,0 +1,10 @@
+{
+  "_comment": "Check commands for the hooks and scripts in harness/. Commands only, never tokens. The agent cannot edit this file (the ship gate guards it). Fill in the project's real commands.",
+  "commands": {
+    "test": "npm test",
+    "test_timeout_seconds": 600,
+    "compose_file": "compose.yaml",
+    "health_url": "http://localhost:8080/health"
+  },
+  "done_check": true
+}

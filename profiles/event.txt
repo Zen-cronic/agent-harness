@@ -1,0 +1,17 @@
+# Skills copied into a repo by ./install.sh vendor <repo> event, for a timed build to a written
+# spec that is scored from the repo (hidden tests, security, load, docs). One name per line.
+# "workflow:<name>" and "agent:<name>" lines pick the workflows and agents to copy (all when none).
+spec-to-tests
+change-request
+attempts-log
+security-pass
+load-pass
+compose-check
+docs-pass
+log-scrub
+commit-split
+workflow:timed-spec-build
+workflow:feature-to-merge
+agent:reviewer
+agent:test-writer
+agent:acceptance-judge
