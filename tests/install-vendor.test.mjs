@@ -132,3 +132,20 @@ test('the vendored ship gate guards its own files in the project', () => {
   }
 });
 
+
+test('vendor records the commit given by --commit or AGENT_HARNESS_COMMIT', () => {
+  const t = fixture();
+  try {
+    const sha = 'a'.repeat(40);
+    const r = vendor(t, t.repo, '--commit', sha);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(readFileSync(path.join(t.repo, 'harness/HARNESS_VERSION'), 'utf8'), new RegExp(`^agent-harness ${sha}`));
+    const home = path.join(t.base, 'home');
+    const env = { PATH: process.env.PATH, HOME: home, AGENT_HARNESS_COMMIT: 'b'.repeat(40) };
+    const e = spawnSync('bash', [script, 'vendor', t.repo, '--force'], { encoding: 'utf8', env });
+    assert.equal(e.status, 0, e.stdout + e.stderr);
+    assert.match(readFileSync(path.join(t.repo, 'harness/HARNESS_VERSION'), 'utf8'), /^agent-harness b{40}/);
+  } finally {
+    t.cleanup();
+  }
+});
