@@ -1,0 +1,11 @@
+{
+  "_comment": "Check commands for the hooks and scripts in harness/. Commands only, never tokens. The agent cannot edit this file (the ship gate guards it): the human changes the test command here if the stack is not Node.",
+  "commands": {
+    "test": "npm test",
+    "test_timeout_seconds": 180,
+    "compose_file": "compose.yaml",
+    "compose_env": "none",
+    "health_url": "http://localhost:8080/health"
+  },
+  "done_check": true
+}

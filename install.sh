@@ -11,14 +11,25 @@
 #       <repo-path>/.agents/skills and <repo-path>/.claude/skills, and the agents into
 #       <repo-path>/.claude/agents and <repo-path>/.codex/agents. Hides every link from
 #       git with .git/info/exclude. Skips a skill already installed globally from here.
+#   ./install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run]
+#       Copy (not link) the harness into <repo-path> so it is committed with the code and a
+#       clone shows it: the skills in profiles/<profile>.txt (default: event) into
+#       .claude/skills, the profile's agents into .claude/agents, AGENTS.md and CLAUDE.md, the
+#       hooks, compose-check.sh, check-clean.sh and the profile's workflows into harness/, a
+#       .claude/settings.json that registers the hooks by $CLAUDE_PROJECT_DIR paths, a
+#       repo-local .agent-harness.json, and harness/HARNESS_VERSION. --codex also copies
+#       the skills into .agents/skills and the agents into .codex/agents. Writes nothing
+#       when any target already exists, unless --force. Never writes outside <repo-path>
+#       and never copies app files (Dockerfiles, compose files, app code).
 #   ./install.sh unproject <repo-path> [--dry-run]
 #       Remove this repo's links from <repo-path> (links only; nothing else is touched).
 #   ./install.sh status
 #       Show where each skill and agent is linked.
 #
-# Existing real files or folders are moved to ~/.agents/skills-backup/<time>/ before
-# linking. Symlinks are replaced. Nothing is deleted outright. Hooks are not installed:
-# see the README for how to register the hooks in hooks/.
+# global and project: existing real files or folders are moved to
+# ~/.agents/skills-backup/<time>/ before linking. Symlinks are replaced. Nothing is
+# deleted outright. Hooks are not installed: see the README for how to register the
+# hooks in hooks/. vendor registers them in the repo's .claude/settings.json.
 
 set -euo pipefail
 
@@ -27,6 +38,8 @@ SKILLS="$REPO/skills"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$HOME/.agents/skills-backup/$STAMP"
 DRY=0
+FORCE=0
+CODEX=0
 
 say() { printf '%s\n' "$*"; }
 run() { if [ "$DRY" = 1 ]; then say "  would: $*"; else "$@"; fi; }
@@ -41,6 +54,7 @@ names_in() {
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
     [ -z "$line" ] && continue
+    case "$line" in workflow:*|agent:*) continue ;; esac
     if [ "$line" = "*" ]; then
       for d in "$SKILLS"/*/; do basename "$d"; done
     else
@@ -169,6 +183,107 @@ cmd_unproject() {
   say "The lines in .git/info/exclude stay; they are harmless."
 }
 
+# Print the "<tag>:<name>" entries of a profile (tag workflow or agent); every one in <dir> when it names none.
+tagged_in() {
+  local file="$1" tag="$2" dir="$3" ext="$4" line found=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
+    case "$line" in
+      "$tag":*)
+        line="${line#"$tag":}"
+        [ -f "$dir/$line$ext" ] || { say "error: profile names $tag \"$line\", but ${dir#"$REPO"/}/$line$ext does not exist." >&2; exit 1; }
+        say "$line"; found=1 ;;
+    esac
+  done < "$file"
+  if [ "$found" = 0 ]; then local f; for f in "$dir"/*"$ext"; do [ -f "$f" ] && basename "$f" "$ext"; done; fi
+  return 0
+}
+
+# Copy one file or folder with links resolved, then drop the Codex sidecars and caches.
+copy_in() {
+  local src="$1" dest="$2"
+  if [ "$DRY" = 1 ]; then say "  would copy $(tilde "$dest")"; return; fi
+  mkdir -p "$(dirname "$dest")"
+  rm -rf "$dest"
+  cp -RL "$src" "$dest"
+  if [ -d "$dest" ]; then
+    find "$dest" \( -name __pycache__ -o -name '*.pyc' -o -name .DS_Store \) -prune -exec rm -rf {} +
+    find "$dest" -path '*/agents/openai.yaml' -exec rm -f {} +
+    find "$dest" -type d -empty -name agents -exec rmdir {} + 2>/dev/null || true
+  fi
+  say "  copied  $(tilde "$dest")"
+}
+
+cmd_vendor() {
+  local root="${1:?usage: install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run]}" profile="${2:-event}"
+  [ -d "$root" ] || { say "error: $root is not a folder." >&2; exit 1; }
+  root="$(cd "$root" && pwd -P)"
+  git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || { say "error: $(tilde "$root") is not a git repository. Run git init there first." >&2; exit 1; }
+  local home; home="$(cd "$HOME" && pwd -P)"
+  case "$root/" in
+    "$home/"|"$home/.claude/"*|"$home/.agents/"*|"$home/.codex/"*|"$home/.config/"*)
+      say "error: $(tilde "$root") is the home folder or a tool's global folder. vendor writes only into a project repo." >&2; exit 1 ;;
+    "$REPO/"*) say "error: $(tilde "$root") is inside the harness itself." >&2; exit 1 ;;
+  esac
+  local plist="$REPO/profiles/$profile.txt"
+  local skills workflows agents
+  skills="$(names_in "$plist")"
+  workflows="$(tagged_in "$plist" workflow "$REPO/workflows" .md)"
+  agents="$(tagged_in "$plist" agent "$REPO/agents" .md)"
+  local settings_src="$REPO/templates/agent-harness.$profile.json"
+  [ -f "$settings_src" ] || settings_src="$REPO/templates/agent-harness.default.json"
+
+  # Every (source|target) pair, decided before anything is written
+  local plan=() n f
+  for n in $skills; do
+    plan+=("$SKILLS/$n|.claude/skills/$n")
+    [ "$CODEX" = 1 ] && plan+=("$SKILLS/$n|.agents/skills/$n")
+  done
+  for n in $agents; do
+    plan+=("$REPO/.claude/agents/$n.md|.claude/agents/$n.md")
+    [ "$CODEX" = 1 ] && plan+=("$REPO/.codex/agents/$n.toml|.codex/agents/$n.toml")
+  done
+  plan+=("$REPO/AGENTS.md|AGENTS.md" "$REPO/CLAUDE.md|CLAUDE.md")
+  for f in "$REPO"/hooks/*.mjs; do plan+=("$f|harness/hooks/$(basename "$f")"); done
+  plan+=("$REPO/scripts/compose-check.sh|harness/scripts/compose-check.sh" "$REPO/scripts/check-clean.sh|harness/scripts/check-clean.sh")
+  for n in $workflows; do plan+=("$REPO/workflows/$n.md|harness/workflows/$n.md"); done
+  plan+=("$REPO/templates/harness-README.md|harness/README.md")
+  plan+=("$REPO/templates/claude-settings.project.json|.claude/settings.json" "$settings_src|.agent-harness.json")
+
+  local p src rel clash=()
+  for p in "${plan[@]}" "|harness/HARNESS_VERSION"; do
+    rel="${p#*|}"
+    if [ -e "$root/$rel" ] || [ -L "$root/$rel" ]; then clash+=("$rel"); fi
+  done
+  if [ "${#clash[@]}" -gt 0 ] && [ "$FORCE" = 0 ]; then
+    say "error: these already exist in $(tilde "$root"), so nothing was written:" >&2
+    for rel in "${clash[@]}"; do say "  $rel" >&2; done
+    say "Run again with --force to replace them (links from \"install.sh project\" are replaced too)." >&2
+    exit 1
+  fi
+
+  say "Vendoring profile \"$profile\" into $(tilde "$root")$([ "$DRY" = 1 ] && printf ' (dry run)')"
+  for p in "${plan[@]}"; do
+    src="${p%%|*}"; rel="${p#*|}"
+    copy_in "$src" "$root/$rel"
+  done
+  local commit dirty=""
+  commit="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)"
+  [ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] && dirty=" (with uncommitted changes)"
+  if [ "$DRY" = 1 ]; then
+    say "  would write $(tilde "$root/harness/HARNESS_VERSION")"
+  else
+    printf 'agent-harness %s%s\nprofile %s\ncopied %s\n' "$commit" "$dirty" "$profile" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$root/harness/HARNESS_VERSION"
+    say "  wrote   $(tilde "$root/harness/HARNESS_VERSION")"
+    local links ignored
+    links="$(cd "$root" && find .claude harness .agents .codex -type l 2>/dev/null | head -5 || true)"
+    [ -z "$links" ] || say "warning: symlinks were copied, which a clone may not resolve: $links" >&2
+    ignored="$(cd "$root" && for p in "${plan[@]}"; do printf '%s\n' "${p#*|}"; done | git check-ignore --stdin 2>/dev/null || true)"
+    [ -z "$ignored" ] || { say "warning: git ignores these, so they would not be committed:" >&2; say "$ignored" | sed 's/^/  /' >&2; }
+  fi
+  say "Done. Review, then commit: git -C $(tilde "$root") add -A && git -C $(tilde "$root") commit -m \"chore(harness): add the agent harness\""
+}
+
 cmd_status() {
   local d n where t src name tool
   for d in "$SKILLS"/*/; do
@@ -186,13 +301,21 @@ cmd_status() {
 }
 
 args=()
-for a in "$@"; do if [ "$a" = "--dry-run" ]; then DRY=1; else args+=("$a"); fi; done
+for a in "$@"; do
+  case "$a" in
+    --dry-run) DRY=1 ;;
+    --force) FORCE=1 ;;
+    --codex) CODEX=1 ;;
+    *) args+=("$a") ;;
+  esac
+done
 set -- "${args[@]+"${args[@]}"}"
 
 case "${1:-}" in
   global)    cmd_global ;;
   project)   shift; cmd_project "$@" ;;
   unproject) shift; cmd_unproject "$@" ;;
+  vendor)    shift; cmd_vendor "$@" ;;
   status)    cmd_status ;;
-  *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
