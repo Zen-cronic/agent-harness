@@ -13,8 +13,8 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 ## Install
 
 ```sh
-git clone https://github.com/Zen-cronic/agent-harness.git ~/code/agent-harness
-cd ~/code/agent-harness
+git clone https://github.com/Zen-cronic/agent-harness.git
+cd agent-harness
 ./install.sh global --dry-run     # see what it would link
 ./install.sh global               # link skills and agents for every tool
 ./install.sh status
@@ -30,11 +30,22 @@ Links point into this clone, so `git pull` updates every tool. Hooks are registe
 
 For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the agents into `.claude/agents` and `.codex/agents`, and hides the links with `.git/info/exclude`. `./install.sh unproject <repo-path>` removes them.
 
-Copy `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it the same rules.
+To commit the harness with a project, so a clone of that repo contains it (a graded build, a hand-in, a repo others will audit), copy it in instead of linking:
+
+```sh
+./install.sh vendor <repo-path> [profile] --dry-run   # see what it would copy
+./install.sh vendor <repo-path> [profile]              # profile defaults to "event"
+```
+
+It copies real files, never links: the profile's skills into `.claude/skills` (and `.agents/skills` with `--codex`), its agents into `.claude/agents`, `AGENTS.md` and `CLAUDE.md`, the hooks, `compose-check.sh`, `check-clean.sh` and the profile's workflows into `harness/`, a `.claude/settings.json` that registers the hooks by `$CLAUDE_PROJECT_DIR` paths, a repo-local `.agent-harness.json` with the check commands, and `harness/HARNESS_VERSION` with the commit they came from. It writes nothing if any of those already exist (`--force` replaces them), never writes outside the repo, and never copies app files: Dockerfiles, compose files and app code are written for each project. The `event` profile (`profiles/event.txt`) picks the skills for a timed build scored from the repo, sets a 180-second test timeout and starts `compose-check` without a `.env`.
+
+Or copy only `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it the same rules.
 
 ## Settings
 
 Project values live outside every repo, in `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name. Copy [config.example.json](config.example.json) and fill only the blocks you use: check commands, the AI review bot, Slack and Discord, Notion, meeting transcripts, PostHog, Sentry and the e2e sandbox. Tokens stay in environment variables, which settings name.
+
+When the file is missing, the hooks and `compose-check.sh` read a repo-local `.agent-harness.json` with the same shape. Prefer it for a public or graded repo, so a reader can see the test command the hooks enforce. It holds commands only, never tokens, ids or channel names.
 
 ## Skills
 
@@ -187,24 +198,24 @@ In `~/.config/agent-harness/<project>.json`, else a repo-local `.agent-harness.j
 
 ### Claude Code
 
-Docs: https://code.claude.com/docs/en/hooks. The commands assume the clone is at `~/code/agent-harness`. In `~/.claude/settings.json` or a project's `.claude/settings.json`:
+Docs: https://code.claude.com/docs/en/hooks. Replace `<harness>` with the absolute path of your clone (run `pwd -P` in it). A path that does not exist makes every hook fail open without a word, so check it once with `ls "<harness>/hooks/ship-gate.mjs"`. In a repo set up with `install.sh vendor`, the hooks are already registered in its `.claude/settings.json` as `"$CLAUDE_PROJECT_DIR/harness/hooks/..."` (from [templates/claude-settings.project.json](templates/claude-settings.project.json)), which works wherever the repo is cloned. Otherwise, in `~/.claude/settings.json` or a project's `.claude/settings.json`:
 
 ```json
 {
   "hooks": {
     "PreToolUse": [
       { "matcher": "Bash|Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"$HOME/code/agent-harness/hooks/ship-gate.mjs\"", "timeout": 900 }] }
+        "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/ship-gate.mjs\"", "timeout": 900 }] }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "node \"$HOME/code/agent-harness/hooks/done-check.mjs\"", "timeout": 900 }] }
+      { "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/done-check.mjs\"", "timeout": 900 }] }
     ],
     "PreCompact": [
-      { "hooks": [{ "type": "command", "command": "node \"$HOME/code/agent-harness/hooks/pre-compact.mjs\"", "timeout": 30 }] }
+      { "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/pre-compact.mjs\"", "timeout": 30 }] }
     ],
     "SessionStart": [
       { "matcher": "compact|resume",
-        "hooks": [{ "type": "command", "command": "node \"$HOME/code/agent-harness/hooks/session-start.mjs\"", "timeout": 30 }] }
+        "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/session-start.mjs\"", "timeout": 30 }] }
     ]
   }
 }
@@ -219,33 +230,33 @@ What the docs say:
 
 ### Codex
 
-Docs: https://learn.chatgpt.com/docs/hooks. Codex has the same four events with the same input fields. Add to `~/.codex/config.toml` (or a trusted project's `.codex/config.toml`), then review and trust each hook in `/hooks`:
+Docs: https://learn.chatgpt.com/docs/hooks. Codex has the same four events with the same input fields. With `<harness>` replaced as above, add to `~/.codex/config.toml` (or a trusted project's `.codex/config.toml`), then review and trust each hook in `/hooks`:
 
 ```toml
 [[hooks.PreToolUse]]
 matcher = "^(Bash|apply_patch)$"
 [[hooks.PreToolUse.hooks]]
 type = "command"
-command = 'node "$HOME/code/agent-harness/hooks/ship-gate.mjs" --host codex'
+command = 'node "<harness>/hooks/ship-gate.mjs" --host codex'
 timeout = 900
 
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
 type = "command"
-command = 'node "$HOME/code/agent-harness/hooks/done-check.mjs"'
+command = 'node "<harness>/hooks/done-check.mjs"'
 timeout = 900
 
 [[hooks.PreCompact]]
 [[hooks.PreCompact.hooks]]
 type = "command"
-command = 'node "$HOME/code/agent-harness/hooks/pre-compact.mjs"'
+command = 'node "<harness>/hooks/pre-compact.mjs"'
 timeout = 30
 
 [[hooks.SessionStart]]
 matcher = "^(compact|resume)$"
 [[hooks.SessionStart.hooks]]
 type = "command"
-command = 'node "$HOME/code/agent-harness/hooks/session-start.mjs"'
+command = 'node "<harness>/hooks/session-start.mjs"'
 timeout = 30
 ```
 
