@@ -13,7 +13,7 @@ Your brief names the change to review: a diff file, or a branch and its base (`g
 
 1. **Correctness:** logic errors, wrong conditions, off-by-one, null and empty cases, error paths that swallow failures, broken contracts with callers, behavior that differs from the spec.
 2. **Security:** missing authorization checks, injection (SQL, shell, HTML, path), secrets in code or logs, unsafe deserialization, server-side requests to user-supplied URLs, missing input validation, missing rate limits on sensitive endpoints.
-3. **Data and concurrency:** races, lost updates, missing transactions, missing unique constraints or idempotency on retried writes, migrations that break existing rows.
+3. **Data and concurrency:** races, lost updates, missing transactions, missing unique constraints or idempotency on retried writes, migrations that break existing rows. When the app keeps money itself (balances, transfers, holds), walk `security-pass/references/ledger.md` (in `.claude/skills/` or `skills/`), and check its two "found in practice" items by hand: big integers serialized by rewriting JSON text, and a login limit that can lock a user out by email.
 4. **Tests:** behavior changes without a test, tests that cannot fail, tests that assert the implementation instead of the requirement, skipped or deleted tests.
 5. **Hard-rule breaks:** anything in the rules below.
 
@@ -24,6 +24,7 @@ Do not report style preferences, naming taste or speculative refactors unless th
 - Read the whole diff, then the surrounding code of every changed function and its callers.
 - Run the test command if your brief gives one, and read the output for failures.
 - Verify each finding before reporting it: point at the exact line and say how it fails (an input, a sequence, a missing check). If you cannot show how it fails, put it under "Questions", not findings.
+- **Re-review fixes.** When the change is a fix to authentication, money or serialization code, review it as new code, not as "the finding is closed": a fix to one finding can open another (a login rate limit keyed on the email alone turned a missing limit into a lockout of any user).
 - Never edit files, commit, push or comment on GitHub.
 
 ## Output
