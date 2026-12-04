@@ -21,6 +21,8 @@ Read the runtime shape first. Familiarity with a host is not a reason to choose 
 - **Multi-stage builds** keep compilers and dev tools out of the final image.
 - **A stock base image can fail an image scan as pulled.** Slim language images often carry fixable HIGH and CRITICAL findings in OS packages and in the bundled package manager. In the runtime stage, upgrade the OS packages (`apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*`, or `apk upgrade --no-cache`), and remove tools the app does not run (for a Node app started with `node`: npm, corepack and yarn). Then scan the built image (`security-pass`, trivy `image`) and keep the result. Write this into the project's own Dockerfile; it is guidance, not a file to copy.
 
+- **The database image fails a scan too.** Graders may scan every image in the compose file, not only the one you build. On 2026-12-04 the stock `postgres:16` image had 34 fixable HIGH and CRITICAL findings (openssl, zstd, and the Go standard library inside `gosu`). Scan each image you name before the build starts (`security-pass`, `references/tools.md`). The options: a small Dockerfile `FROM postgres:16` that upgrades the OS packages (fixes the Debian packages, not `gosu`), another tag or variant that scans cleaner, or a known gap recorded in `SECURITY.md` with the scan output. Re-scan on the day: the numbers change as images are rebuilt.
+
 ## Runtime
 
 - **Listen on `0.0.0.0`** inside the container. `127.0.0.1` is unreachable from other containers and the host.
