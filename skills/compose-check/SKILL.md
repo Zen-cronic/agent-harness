@@ -24,6 +24,10 @@ A fresh clone catches what a warm checkout hides: files that were never committe
 
 Docs: Compose `up --wait` waits for services to be running and healthy (https://docs.docker.com/reference/cli/docker/compose/up/). Healthchecks are defined per service (https://docs.docker.com/reference/compose-file/services/#healthcheck).
 
+## Writing the files
+
+When the project has no compose file or Dockerfile yet, read `references/compose-reference.md` and write the project's own files from its checklist. Do not copy its snippets: they are shapes with placeholders, and many settings require all app code, Docker files included, to be written for the project. This skill ships a script that checks a project, never one that writes files into it.
+
 ## Review the setup
 
 Read the compose file and Dockerfiles against the list below (detail in `references/docker-gotchas.md`) and report each issue with `path:line`:
