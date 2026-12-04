@@ -88,7 +88,15 @@ export function runShell(command, cwd, timeoutSeconds) {
     env: { ...process.env, CI: process.env.CI || '1' },
   });
   const output = `${r.stdout || ''}${r.stderr || ''}`;
-  if (r.error?.code === 'ETIMEDOUT') return { ok: false, output: `${output}\n(timed out after ${timeoutSeconds}s)` };
+  if (r.error?.code === 'ETIMEDOUT') {
+    return {
+      ok: false, timedOut: true,
+      output: `${output}\nThe command hung: it had not exited after ${timeoutSeconds}s and was stopped. This is not a plain test failure. ` +
+        'A test that fails before closing a server, socket, database pool or timer keeps the runner alive. Make the test command ' +
+        'always exit (node:test --test-force-exit --test-timeout, pytest --timeout, vitest --teardownTimeout; see the ' +
+        'spec-to-tests skill), and check for a process still holding the test port.',
+    };
+  }
   return { ok: r.status === 0, output };
 }
 

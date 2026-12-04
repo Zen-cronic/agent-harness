@@ -15,6 +15,23 @@ Tests come before code. The tests are the executable form of the spec, and the t
 - **Do not weaken a test to make it pass.** Changing an assertion needs a spec change (skill `change-request`).
 - **Ambiguity goes back to the human.** List open questions instead of guessing. A guessed requirement is marked `ASSUMED` in the trace table.
 - Use the project's existing test framework, layout and helpers. Do not add a new framework without asking.
+- **The test command must always exit,** pass or fail, within a set time. A test that fails before it closes a server, socket, database pool or timer can keep the runner alive forever, and every hook that runs the tests (ship gate, done check) then waits until its timeout. Set the flags below in the project's test script the first time you write it.
+
+## The test command must always exit
+
+| Runner | Flags in the test script | Notes |
+|---|---|---|
+| node:test (Node 22+) | `node --test --test-force-exit --test-timeout=60000` | `--test-force-exit` ends the process once the tests finish, even with open handles. `--test-timeout` fails a single test that runs too long. |
+| pytest | `pytest --timeout=60` | Needs `pytest-timeout` as a dev dependency. Add `-p no:cacheprovider` only if the cache folder is a problem. |
+| jest | `jest --forceExit --testTimeout=60000` | Add `--detectOpenHandles` while finding the leak; it is slow, so not in the default script. |
+| vitest | `vitest run --testTimeout=60000 --hookTimeout=60000 --teardownTimeout=10000` | `vitest run`, never watch mode, in any script a hook or CI calls. |
+| go test | `go test -timeout 120s ./...` | |
+
+Then close what each test opens in an `after`/`afterEach` (or a fixture's teardown) so the force-exit is a safety net, not the mechanism. Give the hooks a matching limit: `commands.test_timeout_seconds` in the settings (180 for a timed build) is the most a commit or a turn end waits. A run the hooks stop is reported as "the test command hung", which means a leak, not a failing assertion.
+
+## Committing tests before the code
+
+The ship gate blocks a commit while the test command fails. To commit acceptance tests before the code that passes them, mark each new failing test as expected to fail, and remove the marker in the commit that makes it pass: node:test `test('R3 ...', { todo: 'R3 not built yet' }, fn)`, pytest `@pytest.mark.xfail(strict=True, reason="R3 not built yet")`, jest `test.failing`, vitest `test.fails`. The marker names the requirement, and the trace table shows the row as `failing`. Never mark a test that used to pass.
 
 ## Before the first test: what will be checked
 

@@ -89,7 +89,7 @@ export function doneCheck(input) {
     if (commands.test) {
       const test = runShell(commands.test, project.top, Number(commands.test_timeout_seconds) || 600);
       recordCheck(project, 'tests', { ...test, command: commands.test, fingerprint });
-      if (!test.ok) problems.push(`The tests fail (\`${commands.test}\`):\n${tail(test.output, 25)}`);
+      if (!test.ok) problems.push(`${test.timedOut ? 'The test command hangs' : 'The tests fail'} (\`${commands.test}\`):\n${tail(test.output, 25)}`);
     }
     if (commands.secret_scan) {
       const scan = runShell(commands.secret_scan, project.top, 300);

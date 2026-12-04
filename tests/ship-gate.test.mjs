@@ -86,6 +86,20 @@ test('blocks a commit while the test command fails, and shows the failure', () =
   } finally { f.cleanup(); }
 });
 
+test('reports a test command that never exits as hung, not as a plain failure', () => {
+  const hang = 'node -e "require(\'node:http\').createServer().listen(0)"';
+  const f = fixture({ commands: { test: hang, test_timeout_seconds: 1 } });
+  try {
+    const r = runHook({ tool_name: 'Bash', cwd: f.repo, tool_input: { command: 'git commit -m "feat: x"' } }, f.config);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /The test command hung/);
+    assert.match(r.stderr, /had not exited after 1s/);
+    assert.match(r.stderr, /--test-force-exit/);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test('blocks a push while the test command fails', () => {
   const f = fixture({ commands: { test: fail } });
   try {
