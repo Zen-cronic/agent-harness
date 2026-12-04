@@ -32,6 +32,17 @@ A requirement change re-enters the feature loop at `spec-to-tests`. Never patch 
 6. **Change the code** through the normal build loop in `workflows/feature-to-merge.md`, including its retry cap.
 7. **Update the trace table**, `FACTS.md` and docs in the same PR. Note in the PR description which earlier review or acceptance results are now stale.
 
+## A change that lands mid-build
+
+When a new or changed requirement arrives partway through a timed piece of work:
+
+1. **Commit what passes now.** A green checkpoint is the fallback if the change goes badly.
+2. **Re-read the whole spec,** not just the new paragraph. A change often shifts a default, a status code or a field name elsewhere.
+3. **Triage in about ten minutes:** run the diff and impact steps below and sort the rows into must do now, can follow and out of scope. Ask the person who decides about anything unclear before coding it.
+4. **Keep old behaviour that may still be checked.** When it is unclear whether the earlier requirement is still tested, keep both paths behind a config value or a version, and say so in the decision entry.
+5. **Tests first for the change,** then code, then the full suite. Re-run the checks that the change could break: security, load and the fresh-clone start.
+6. **Update the docs in the same change:** README, the trace table, `FACTS.md` and the `DECISIONS.md` entry.
+
 ## DECISIONS.md entry
 
 Newest first. One entry per change request.
