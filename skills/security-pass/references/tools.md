@@ -10,6 +10,24 @@ Checked 2026-11-29. Prefer a project's pinned versions or CI images when they ex
 | pip-audit | `pipx install pip-audit`, or as a Poetry dev dependency | `pip-audit` (active environment), `pip-audit -r requirements.txt`, `pip-audit .` (pyproject) | https://github.com/pypa/pip-audit |
 | trivy | `brew install trivy` | `trivy image <image>`, `trivy fs --scanners vuln,secret,misconfig <dir>` | https://github.com/aquasecurity/trivy |
 
+## Without installing: the official Docker images
+
+When a scanner is not on the machine (or installing it would cost time), run its image. Pull them ahead of a timed build: `docker pull zricethezav/gitleaks:latest aquasec/trivy:latest`. Run from the repo root.
+
+```sh
+# Secrets in the history, and in the files as they are now
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git --redact --no-banner /repo
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest dir --redact --no-banner /repo
+
+# Vulnerable dependencies, secrets and misconfiguration in the files
+docker run --rm -v "$PWD:/repo" aquasec/trivy:latest fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL /repo
+
+# The image you ship (build it first); the socket lets trivy read the local image
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed <image>
+```
+
+Record the image tag or digest you ran next to each result, since `latest` moves.
+
 ## Python environments
 
 Install Python tools with `pipx`, or into the project's environment as a dev dependency (for Poetry: `poetry add --group dev pip-audit`). Do not `pip install` into the system Python.

@@ -28,7 +28,7 @@ k6 run -e BASE_URL=http://localhost:8080 -e API_TOKEN="$API_TOKEN" load/orders.k
 k6 run --scenario burst ...    # one scenario only, when the script supports it
 ```
 
-Install: `brew install k6` (docs: https://grafana.com/docs/k6/latest/set-up/install-k6/). Run: https://grafana.com/docs/k6/latest/get-started/running-k6/.
+Install: `brew install k6` (docs: https://grafana.com/docs/k6/latest/set-up/install-k6/). Or run the official image with no install, the script on stdin: `docker run --rm -i --network host grafana/k6 run -e BASE_URL=http://localhost:8080 - < load/orders.k6.js`. `--network host` reaches a port published on the host on Linux and in recent Docker Desktop and OrbStack; where it does not, use `BASE_URL=http://host.docker.internal:8080`. Run: https://grafana.com/docs/k6/latest/get-started/running-k6/.
 
 ## 3. Check correctness after the run
 
