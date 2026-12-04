@@ -10,17 +10,18 @@ A fresh clone catches what a warm checkout hides: files that were never committe
 ## Rules that always hold
 
 - **Use a fresh clone, never the working tree.** Only committed files count. Uncommitted work is not tested.
-- **Placeholders only.** The script copies `.env.example` to `.env`. Never copy a real `.env` into the clone, and never commit real values to `.env.example`.
+- **Start it the way the reader will.** When someone else runs the repo with `docker compose up` and nothing else (a grader, a reviewer, a timed event), the clone gets no `.env`: use `--no-env`, or set `commands.compose_env` to `"none"`. That mode creates no `.env`, gives Docker a clean environment so a variable exported in your shell cannot hide a missing one, and fails when `docker compose config` warns that a variable is not set. Give every variable a default in the compose file (`${NAME:-value}`).
+- **Placeholders only.** Without `--no-env` the script copies `.env.example` to `.env`. Never copy a real `.env` into the clone, and never commit real values to `.env.example`.
 - **Always tear down,** including volumes, unless the user asks to keep the stack (`--keep`). Use a unique compose project name so nothing collides with the user's running stack.
 - **A failing check is reported with logs,** not retried silently. Retries count toward the retry cap in `AGENTS.md`.
 
 ## Run
 
 ```bash
-<skill>/scripts/compose-check.sh [--file compose.yaml] [--health http://localhost:8080/health] [--timeout 300]
+<skill>/scripts/compose-check.sh [--file compose.yaml] [--health http://localhost:8080/health] [--timeout 300] [--no-env]
 ```
 
-`<skill>/scripts/compose-check.sh` links to the repo's `scripts/compose-check.sh`. Defaults for the compose file and health URL come from `commands.compose_file` and `commands.health_url` in `~/.config/agent-harness/<project>.json`. It clones the current commit into a temp dir, runs `docker compose config`, then `docker compose up -d --build --wait`, curls the health URL until it answers 2xx, prints service states, and tears down with `down -v`. On failure it prints `ps -a` and the last 60 log lines of each service.
+`<skill>/scripts/compose-check.sh` links to the repo's `scripts/compose-check.sh`. Defaults for the compose file, health URL and env mode come from `commands.compose_file`, `commands.health_url` and `commands.compose_env` in `~/.config/agent-harness/<project>.json`, else in the clone's committed `.agent-harness.json`. It clones the current commit into a temp dir, runs `docker compose config`, then `docker compose up -d --build --wait`, curls the health URL until it answers 2xx, prints service states, and tears down with `down -v`. On failure it prints `ps -a` and the last 60 log lines of each service.
 
 Docs: Compose `up --wait` waits for services to be running and healthy (https://docs.docker.com/reference/cli/docker/compose/up/). Healthchecks are defined per service (https://docs.docker.com/reference/compose-file/services/#healthcheck).
 
