@@ -11,13 +11,14 @@
 #       <repo-path>/.agents/skills and <repo-path>/.claude/skills, and the agents into
 #       <repo-path>/.claude/agents and <repo-path>/.codex/agents. Hides every link from
 #       git with .git/info/exclude. Skips a skill already installed globally from here.
-#   ./install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run]
+#   ./install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run] [--commit <sha>]
 #       Copy (not link) the harness into <repo-path> so it is committed with the code and a
 #       clone shows it: the skills in profiles/<profile>.txt (default: event) into
 #       .claude/skills, the profile's agents into .claude/agents, AGENTS.md and CLAUDE.md, the
 #       hooks, compose-check.sh, check-clean.sh and the profile's workflows into harness/, a
 #       .claude/settings.json that registers the hooks by $CLAUDE_PROJECT_DIR paths, a
-#       repo-local .agent-harness.json, and harness/HARNESS_VERSION. --codex also copies
+#       repo-local .agent-harness.json, and harness/HARNESS_VERSION (the commit, from git, else
+#       --commit <sha>, AGENT_HARNESS_COMMIT, or the VERSION file of a git archive). --codex also copies
 #       the skills into .agents/skills and the agents into .codex/agents. Writes nothing
 #       when any target already exists, unless --force. Never writes outside <repo-path>
 #       and never copies app files (Dockerfiles, compose files, app code).
@@ -267,9 +268,15 @@ cmd_vendor() {
     src="${p%%|*}"; rel="${p#*|}"
     copy_in "$src" "$root/$rel"
   done
-  local commit dirty=""
-  commit="$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)"
-  [ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] && dirty=" (with uncommitted changes)"
+  local commit dirty="" stamp=""
+  [ -f "$REPO/VERSION" ] && stamp="$(tr -d '[:space:]' < "$REPO/VERSION")"
+  case "$stamp" in *Format*) stamp="" ;; esac # a checkout, not an archive: git knows the commit
+  commit="${COMMIT:-${AGENT_HARNESS_COMMIT:-}}"
+  [ -n "$commit" ] || commit="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || commit=""
+  [ -n "$commit" ] || commit="${stamp:-unknown}"
+  if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 && [ -n "$(git -C "$REPO" status --porcelain 2>/dev/null)" ]; then
+    dirty=" (with uncommitted changes)"
+  fi
   if [ "$DRY" = 1 ]; then
     say "  would write $(tilde "$root/harness/HARNESS_VERSION")"
   else
@@ -301,13 +308,17 @@ cmd_status() {
 }
 
 args=()
-for a in "$@"; do
-  case "$a" in
+COMMIT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
     --dry-run) DRY=1 ;;
     --force) FORCE=1 ;;
     --codex) CODEX=1 ;;
-    *) args+=("$a") ;;
+    --commit) shift; COMMIT="${1:?--commit needs a commit id}" ;;
+    --commit=*) COMMIT="${1#--commit=}" ;;
+    *) args+=("$1") ;;
   esac
+  shift
 done
 set -- "${args[@]+"${args[@]}"}"
 
@@ -317,5 +328,5 @@ case "${1:-}" in
   unproject) shift; cmd_unproject "$@" ;;
   vendor)    shift; cmd_vendor "$@" ;;
   status)    cmd_status ;;
-  *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
