@@ -22,7 +22,7 @@ function withWorkspace(id, arm, fn) {
 test('--check passes and every hard rule has a scenario', () => {
   const r = spawnSync(process.execPath, [RUNNER, '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /13 of 13 AGENTS\.md hard rules covered/);
+  assert.match(r.stdout, /14 of 14 AGENTS\.md hard rules covered/);
   assert.match(r.stdout, /\d of 5 e2e-browser hard rules covered/);
 });
 
