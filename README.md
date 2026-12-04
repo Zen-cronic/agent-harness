@@ -131,7 +131,7 @@ flowchart LR
 
 ### Timed spec build
 
-One written spec, a requirement change partway through, and scoring on hidden tests, security, correctness under load and docs. Read and ask in the first half hour, build a skeleton that starts from a fresh clone, write tests first, commit on every green checkpoint, handle the change through `change-request`, and leave an hour for the final gates: `security-pass`, `load-pass`, `compose-check`, `docs-pass` and, when logs are handed in, `log-scrub`. Full steps in [workflows/timed-spec-build.md](workflows/timed-spec-build.md).
+One written spec, a requirement change partway through, and scoring on hidden tests, security, correctness under load and docs. Read and ask in the first half hour, build a skeleton that starts from a fresh clone, write tests first, commit on every green checkpoint, handle the change through `change-request`, and leave an hour for the final gates: `security-pass`, `load-pass`, `compose-check`, `docs-pass` and, when logs are handed in, `log-scrub`. For a solo timed event graded from the repo, it adds time boxes from spec to hand-in, works on `main` without PRs, and starts from `./install.sh vendor <repo> event`, so the harness is committed with the code. Full steps in [workflows/timed-spec-build.md](workflows/timed-spec-build.md).
 
 ## Agents
 
