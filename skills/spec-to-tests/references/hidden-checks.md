@@ -68,6 +68,7 @@ Specs describe the happy path. Tests written by others usually also check the it
 - Whether a success resets the count (failed logins usually reset on success; request budgets usually do not).
 - Unknown identities are counted too: failed logins for an email that does not exist still hit the limit, so the limit cannot be used to learn which accounts exist.
 - A 429 carries `Retry-After` as a whole number of seconds, and the limit lifts when it says.
+- **A limit must not become a lockout.** A failed-login limit keyed on the identity alone (the email) lets anyone lock any user out, an admin included, by sending a few bad passwords. Key it on the identity plus the client address, and test that after the limit is hit from one address, the correct password from another address still logs in. Cap the limiter's memory (bound the identity's length, evict old keys) so unknown identities cannot grow it without limit.
 
 ## Per-user limits under concurrency
 
