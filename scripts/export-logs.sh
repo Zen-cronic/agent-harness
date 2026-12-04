@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Export a Claude Code or Codex session transcript for the current project, scrubbed.
+# Export Claude Code or Codex session transcripts for the current project, scrubbed.
 #
 #   scripts/export-logs.sh list [--tool claude|codex|all]
-#   scripts/export-logs.sh export [--tool claude|codex] [--session ID|latest] [--format md|jsonl] --out DIR
+#   scripts/export-logs.sh export [--tool claude|codex|all] [--session ID|latest|all] [--format md|jsonl] --out DIR
+#   scripts/export-logs.sh export --tool all --session all --out logs   (every session into logs/)
 #   scripts/export-logs.sh audit DIR_OR_FILE...
 #
 # A thin wrapper around skills/log-scrub/scripts/scrub_logs.py: audit, rewrite, re-sweep.
@@ -19,7 +20,7 @@ done
 
 case "${1:-}" in
   list|export|audit|scrub) ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
 project="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"

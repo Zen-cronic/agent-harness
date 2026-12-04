@@ -27,6 +27,7 @@ Session logs carry more than they seem: tool output with tokens, `.env` values e
    `<skill>/scripts/export-logs.sh list` (or `python3 -I <skill>/scripts/scrub_logs.py list --project .`).
 2. **Export and scrub** one session, as readable Markdown (default) or raw JSONL:
    `<skill>/scripts/export-logs.sh export --tool claude --session latest --out <scratch>/shared-logs`
+   Every session of the project from both tools, for example to commit the logs with the code: `<skill>/scripts/export-logs.sh export --tool all --session all --out logs`. Then run the repo's own secret scan (`gitleaks dir logs` or `scripts/check-clean.sh`) on the folder as a second, independent check.
    For other files (a terminal log, a tool output): `python3 -I <skill>/scripts/scrub_logs.py scrub FILE... --out DIR`.
 3. **Check the report.** It prints counts before (audit), counts replaced (rewrite) and the re-sweep. Exit 1 means hits remain: add a pattern or a private term, and run again. Expect one to three passes.
 4. **Read the output** by eye for what patterns cannot catch. Add new private terms to `~/.config/agent-harness/private-terms.txt` (never to the repo).

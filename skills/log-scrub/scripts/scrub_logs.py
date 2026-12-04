@@ -2,7 +2,7 @@
 """Export Claude Code and Codex session transcripts and scrub them before sharing.
 
     python3 -I scrub_logs.py list   [--project DIR] [--tool claude|codex|all]
-    python3 -I scrub_logs.py export [--project DIR] [--tool claude|codex] [--session ID|latest]
+    python3 -I scrub_logs.py export [--project DIR] [--tool claude|codex|all] [--session ID|latest|all]
                                     --out DIR [--format jsonl|md] [--terms FILE] [--keep-email ADDR]...
     python3 -I scrub_logs.py scrub  FILE... --out DIR [--terms FILE] [--keep-email ADDR]...
     python3 -I scrub_logs.py audit  FILE_OR_DIR... [--terms FILE]
@@ -261,7 +261,7 @@ def main():
         cmd.add_argument("--terms", default=os.environ.get("AGENT_HARNESS_TERMS") or str(DEFAULT_TERMS))
         cmd.add_argument("--keep-email", action="append", default=[])
     sub.choices["list"].add_argument("--tool", default="all", choices=["claude", "codex", "all"])
-    sub.choices["export"].add_argument("--tool", default="claude", choices=["claude", "codex"])
+    sub.choices["export"].add_argument("--tool", default="claude", choices=["claude", "codex", "all"])
     sub.choices["export"].add_argument("--session", default="latest")
     sub.choices["export"].add_argument("--out", required=True)
     sub.choices["export"].add_argument("--format", default="md", choices=["md", "jsonl"])
@@ -286,13 +286,19 @@ def main():
         sys.exit(0 if resweep(scrubber, files) else 1)
 
     if args.command == "export":
-        sessions = (claude_sessions if args.tool == "claude" else codex_sessions)(args.project)
-        if not sessions:
-            sys.exit(f"No {args.tool} sessions found for {args.project}.")
-        chosen = [sessions[-1]] if args.session == "latest" else [s for s in sessions if s.stem.startswith(args.session) or args.session in s.stem]
-        if not chosen:
-            sys.exit(f"No {args.tool} session matches {args.session}. Run `list` to see ids.")
-        sources = [(args.tool, chosen[0])]
+        tools = ("claude", "codex") if args.tool == "all" else (args.tool,)
+        sources = []
+        for tool in tools:
+            sessions = (claude_sessions if tool == "claude" else codex_sessions)(args.project)
+            if args.session == "all":
+                chosen = sessions
+            elif args.session == "latest":
+                chosen = sessions[-1:]
+            else:
+                chosen = [s for s in sessions if s.stem.startswith(args.session) or args.session in s.stem][:1]
+            sources += [(tool, s) for s in chosen]
+        if not sources:
+            sys.exit(f"No sessions found for {args.project} (tool {args.tool}, session {args.session}). Run `list` to see ids.")
         fmt = args.format
     else:
         sources = [("file", Path(f)) for f in args.files]
