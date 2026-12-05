@@ -10,6 +10,7 @@
     "sync": "node scripts/sync-agents.mjs",
     "evals:check": "node evals/run.mjs --check && node evals/run.mjs --dry-run",
     "evals:live": "EVALS_LIVE=1 node evals/run.mjs",
+    "ci": "scripts/ci-local.sh",
     "check": "node scripts/sync-agents.mjs --check && node scripts/check-skills.mjs && node --test tests/*.test.mjs && node evals/run.mjs --check && node evals/run.mjs --dry-run && scripts/check-clean.sh"
   }
 }

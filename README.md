@@ -326,9 +326,11 @@ flowchart LR
 
 ```sh
 npm run check            # sync-agents --check, skill frontmatter, hook and eval tests, evals --check and --dry-run, check-clean
+npm run ci               # every step of .github/workflows/ci.yml, with ShellCheck at the runner's version
 scripts/check-clean.sh --history
-shellcheck install.sh scripts/*.sh skills/disk-cleanup/scripts/survey.sh
 ```
+
+Run `npm run ci` before every push: a newer local ShellCheck reports fewer findings than the CI runner's, so a local `shellcheck` alone can pass while CI fails. `tests/ci-local.test.mjs` keeps `scripts/ci-local.sh` in step with the workflow. After every push, check the CI run for that commit (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status`), and fix a red run before starting anything else.
 
 `scripts/check-clean.sh` scans every tracked and untracked file (and, with `--history`, every commit) for emails, home paths, tokens and keys, plus the terms in a private list at `~/.config/agent-harness/private-terms.txt` when it exists. The list is never committed. CI, in `.github/workflows/ci.yml`, runs the generic patterns only.
 
