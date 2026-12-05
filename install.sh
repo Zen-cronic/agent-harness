@@ -251,6 +251,10 @@ cmd_vendor() {
   for n in $workflows; do
     plan+=("$REPO/workflows/$n.md|harness/workflows/$n.md")
     if [ "$n" = spec-conformance-loop ]; then
+      if ! grep -qxF spec-to-tests <<< "$skills"; then
+        say "error: workflow spec-conformance-loop requires spec-to-tests. Add the skill to profile \"$profile\"." >&2
+        exit 1
+      fi
       plan+=("$REPO/templates/conformance-agent-brief.md|harness/templates/conformance-agent-brief.md")
     fi
   done
