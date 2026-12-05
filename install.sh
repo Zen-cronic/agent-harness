@@ -15,7 +15,7 @@
 #       Copy (not link) the harness into <repo-path> so it is committed with the code and a
 #       clone shows it: the skills in profiles/<profile>.txt (default: event) into
 #       .claude/skills, the profile's agents into .claude/agents, AGENTS.md and CLAUDE.md, the
-#       hooks, compose-check.sh, check-clean.sh, review.sh and the profile's workflows into harness/, a
+#       hooks, compose-check.sh, check-clean.sh, review.sh, land.sh and the profile's workflows into harness/, a
 #       .claude/settings.json that registers the hooks by $CLAUDE_PROJECT_DIR paths, a
 #       repo-local .agent-harness.json, and harness/HARNESS_VERSION (the commit, from git, else
 #       --commit <sha>, AGENT_HARNESS_COMMIT, or the VERSION file of a git archive). --codex also copies
@@ -247,7 +247,7 @@ cmd_vendor() {
   plan+=("$REPO/AGENTS.md|AGENTS.md" "$REPO/CLAUDE.md|CLAUDE.md")
   for f in "$REPO"/hooks/*.mjs; do plan+=("$f|harness/hooks/$(basename "$f")"); done
   plan+=("$REPO/scripts/compose-check.sh|harness/scripts/compose-check.sh" "$REPO/scripts/check-clean.sh|harness/scripts/check-clean.sh")
-  plan+=("$REPO/scripts/review.sh|harness/scripts/review.sh")
+  plan+=("$REPO/scripts/review.sh|harness/scripts/review.sh" "$REPO/scripts/land.sh|harness/scripts/land.sh")
   for n in $workflows; do plan+=("$REPO/workflows/$n.md|harness/workflows/$n.md"); done
   plan+=("$REPO/templates/harness-README.md|harness/README.md")
   plan+=("$REPO/templates/claude-settings.project.json|.claude/settings.json" "$settings_src|.agent-harness.json")
