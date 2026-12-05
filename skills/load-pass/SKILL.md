@@ -61,6 +61,14 @@ A change to the spec gets the same treatment as the spec, scoped to what it chan
 1. The base scenarios once, on the changed code, to show the change did not move them.
 2. The change's own scenarios: routes it touches against the same route before the change, and the races it introduces, R rounds each.
 
+## Measuring, not inferring
+
+- **Say what was measured and what was inferred.** A time under a lock worked out from throughput is an inference; label it so, and never repeat it as a measurement.
+- **Break a slow request into its waits** before naming a cause: getting a connection, each lock, each statement, the commit (including its disk flush). Measure each with the database's own timing or tracing.
+- **Record CPU and disk of the system under test during the run.** "The machine was busy" is a cause only with those numbers next to it.
+- **Compare old and new code back to back on the same machine,** in the same hour, with the same seed. A number from another run or another hour is not a baseline.
+- **Run the hot-key shape as well as the spread shape.** A spec that names a concurrency level does not say whether the clients hit one row (one item, one account) or many. Run both, and report both.
+
 ## 5. Report
 
 A table per endpoint: target vs observed (RPS, p95, p99, error rate), thresholds pass or fail, invariants pass or fail with the query, and the environment. Then the top issues with `path:line` and a proposed fix. Fixes for races get a regression test (a concurrent test in the project's framework) through `spec-to-tests`.
