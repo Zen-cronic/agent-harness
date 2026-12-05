@@ -54,6 +54,13 @@ Query the database (or the API's read endpoints) and assert each invariant. Writ
 
 During the run, watch: database connection pool usage and wait time, slow query log, lock waits and deadlocks, memory and event-loop lag (Node) or worker saturation (Python), and error logs. A p95 jump with a full pool means the pool size or a long transaction, not the code path.
 
+## After a change request
+
+A change to the spec gets the same treatment as the spec, scoped to what it changes (`change-request`). While the change is being built, add its section to `docs/TEST-PLAN.md` (template: "Change request") and write its scenario scripts and the seed extension, so they are ready when it lands. When it lands, and again at the freeze, run by the same runners (a different model or tool from the one that wrote the change):
+
+1. The base scenarios once, on the changed code, to show the change did not move them.
+2. The change's own scenarios: routes it touches against the same route before the change, and the races it introduces, R rounds each.
+
 ## 5. Report
 
 A table per endpoint: target vs observed (RPS, p95, p99, error rate), thresholds pass or fail, invariants pass or fail with the query, and the environment. Then the top issues with `path:line` and a proposed fix. Fixes for races get a regression test (a concurrent test in the project's framework) through `spec-to-tests`.
