@@ -87,6 +87,7 @@ When the spec splits into modules and several builders work at once, each builde
 - **The lead never enters a planning mode that blocks edits while builders run.** In tools where it pauses the whole session, it pauses every sub-agent too, landings included. Write the plan as a file and ask for approval on it.
 - **A change that cuts across modules** gets one shared seam built and landed first; see `change-request`, "A change that cuts across modules".
 - **Model pairing.** A test writer never shares a model with the builder of the same module, so the two readings of the spec are independent.
+- **Write the test plan early.** Before the first module lands, write `docs/TEST-PLAN.md` from `load-pass`'s `assets/TEST-PLAN.template.md`, and run its load and security rows as modules land, on their own stack, not only at the end.
 
 ## 1. First 30 minutes: read, ask, map
 

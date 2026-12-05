@@ -33,6 +33,8 @@ Run what applies. Commands and install lines are in `references/tools.md`.
 
 Call these well-known tools rather than writing scanners of your own. Run scanner images by a pinned digest, never as `latest`. Replay every finding twice from a clean start before reporting it. A tool that sends code or responses to a paid or hosted service needs the owner's yes for each run. Details in `references/tools.md`.
 
+When the project has a test plan (`docs/TEST-PLAN.md`, from the `load-pass` skill's `assets/TEST-PLAN.template.md`), run its security rows and report against their ids.
+
 ## 2. Checks tools cannot do
 
 Read the code for each item and point at the test that covers it. No test means a finding.
