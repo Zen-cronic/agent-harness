@@ -16,7 +16,7 @@ Each part is run by a different model or tool from the one that wrote the code u
 | Code review | Every significant landing | `review.sh` or the `reviewer` agent | The landed range |
 | Load and stress | After each module that writes data lands | skill `load-pass`, on its own stack and port | Every scenario below whose routes exist |
 | Attack run | After the core modules land, and after all of them | skill `security-pass` | Every security scenario for the routes that exist |
-| Independent black-box run | Midway and at the freeze | A second model family, given only the spec and the base URL | Its own contract and concurrency scripts |
+| Independent black-box run | Midway and at the freeze | A second model family, given only the spec and the base URL | Its own contract and concurrency scripts. Any case it declines is listed here with the named assertion in another run that covers it, and that run's result |
 | Acceptance | At the freeze | agent `acceptance-judge` | The spec against the running service |
 | Final | At the freeze | All of the above in full, then `compose-check` | The hand-in criteria below |
 
