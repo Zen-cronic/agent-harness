@@ -8,6 +8,8 @@
 #   scripts/land.sh --hold <command...>
 #                                      from the main checkout on main: run the command under the
 #                                      landing lock (for app code committed straight to main)
+#   scripts/land.sh --urgent [mode]    any form above, at the front of the queue: for a change
+#                                      other builders are blocked on (a shared seam, a gate fix)
 #
 # In a vendored project the script is harness/scripts/land.sh. It is for builds where several
 # builders work in their own worktrees and share one main branch (workflows/timed-spec-build.md,
@@ -19,8 +21,10 @@
 # holder's process id and label; a lock whose process is gone is removed by the next waiter.
 # A lock with no process id is treated as held. The lock is released on every exit, signals
 # included. A waiter waits LAND_LOCK_WAIT_SECONDS (default 2700) and says who holds the lock
-# about once a minute. A landing can sit in the queue for many minutes: run it in the
-# background and read its output.
+# about once a minute. An --urgent waiter leaves a mark in gate/urgent/, and ordinary waiters
+# do not take a free lock while a live urgent mark is there; the landing in progress is never
+# interrupted. A landing can sit in the queue for many minutes: run it in the background and
+# read its output.
 #
 # A landing: take the lock, rebase on main, run the setup command, run each test file on its
 # own (a red file is retried once), refuse if a file that was green on main with the same
@@ -40,6 +44,7 @@
 #   jobs        test files run at once                 (default: 4; LAND_JOBS overrides)
 #   main        the shared branch                      (default: main)
 #   review      start review.sh after a landing        (default: true; it needs the codex CLI)
+#   port_var    the .env variable new-worktree.sh sets (default: PORT)
 # State lives in <git common dir>/agent-harness/gate/: green.txt (content hash and path of each
 # file green on main), landings.tsv (the log) and runs/<branch>/ (each file's output).
 # Exit codes: 0 landed, checked or recorded; 1 refused or failed; 2 usage or setup problem.
@@ -91,19 +96,20 @@ on_signal() {
   say "stopped by a signal"
   exit "$1"
 }
-trap 'release_lock; rm -f "$LAND_COPY"' EXIT
+trap 'release_lock; rm -f "$LAND_COPY" "${gate:-/nonexistent}/urgent/$$"' EXIT
 trap 'on_signal 130' INT
 trap 'on_signal 143' TERM
 trap 'on_signal 129' HUP
 
-mode=land; force=0
+mode=land; force=0; urgent=0
+[ "${1:-}" = --urgent ] && { urgent=1; shift; }
 case "${1:-}" in
   "") ;;
   --check) mode=check ;;
   --baseline) mode=baseline ;;
   --force) force=1 ;;
   --hold) mode=hold; shift; [ $# -gt 0 ] || usage_die "--hold needs a command to run" ;;
-  -h|--help) sed -n '2,46p' "$LAND_SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,50p' "$LAND_SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) usage_die "unknown argument $1" ;;
 esac
 
@@ -162,10 +168,27 @@ break_stale() {
 }
 
 # acquire_lock <label>: wait for the lock, then record our process id and label
+# urgent_waiting: true when a live process other than this one waits with --urgent
+urgent_waiting() {
+  local m p
+  for m in "$gate/urgent"/*; do
+    [ -e "$m" ] || continue
+    p="$(basename "$m")"
+    [ "$p" = "$$" ] && continue
+    if kill -0 "$p" 2>/dev/null; then return 0; fi
+    rm -f "$m"
+  done
+  return 1
+}
+
 acquire_lock() {
   local deadline=$((SECONDS + wait_limit)) next=$SECONDS pid
-  mkdir -p "$gate"
-  until mkdir "$lock" 2>/dev/null; do
+  mkdir -p "$gate/urgent"
+  if [ "$urgent" = 1 ]; then
+    printf '%s\n' "$1" > "$gate/urgent/$$"
+    say "waiting at the front of the queue (--urgent)"
+  fi
+  until { [ "$urgent" = 1 ] || ! urgent_waiting; } && mkdir "$lock" 2>/dev/null; do
     pid="$(cat "$lock/pid" 2>/dev/null || true)"
     if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && break_stale "$pid"; then continue; fi
     [ "$SECONDS" -lt "$deadline" ] || die "waited ${wait_limit}s for the landing lock, held by $(lock_holder); if nothing is landing, remove $lock"
@@ -176,6 +199,7 @@ acquire_lock() {
     sleep 1 & wait $!
   done
   have_lock=1
+  rm -f "$gate/urgent/$$"
   printf '%s\n' "$1" > "$lock/label"
   printf '%s\n' "$$" > "$lock/pid.tmp"
   mv "$lock/pid.tmp" "$lock/pid"

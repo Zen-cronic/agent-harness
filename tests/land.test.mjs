@@ -201,3 +201,30 @@ test('the main checkout and a dirty worktree are refused', () => {
     t.cleanup();
   }
 });
+
+test('an --urgent landing goes ahead of ordinary waiters, and never interrupts the holder', async () => {
+  const t = setup();
+  try {
+    // A live holder that the test ends when both waiters are queued
+    const holder = spawn('sleep', ['60']);
+    mkdirSync(path.join(t.gate, 'lock'), { recursive: true });
+    writeFileSync(path.join(t.gate, 'lock', 'pid'), `${holder.pid}\n`);
+    writeFileSync(path.join(t.gate, 'lock', 'label'), 'build/slow\n');
+    const order = path.join(t.base, 'order.txt');
+    const waiter = (args, word) => {
+      const c = spawn('bash', [script, ...args, '--hold', 'bash', '-c', `echo ${word} >> "${order}"`], { cwd: t.repo, env: env(t) });
+      return new Promise(r => c.on('exit', code => r(code)));
+    };
+    const ordinary = waiter([], 'ordinary');
+    await new Promise(r => setTimeout(r, 1500));
+    const urgent = waiter(['--urgent'], 'urgent');
+    for (let i = 0; i < 50 && !existsSync(path.join(t.gate, 'urgent')); i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal(existsSync(order), false, 'nobody ran while the holder was alive');
+    holder.kill('SIGKILL');
+    assert.deepEqual(await Promise.all([ordinary, urgent]), [0, 0]);
+    assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['urgent', 'ordinary']);
+  } finally {
+    t.cleanup();
+  }
+});
