@@ -68,6 +68,13 @@ Write it from the spec and the scoring notes, not from the code: it says what mu
 6. The fix lands with a regression test that fails without it, through the same gates, so it gets its own review. When no test can fail first (it would need a stopped process, a special resolver or a timing the test cannot force), the builder says so plainly and says how the fix was shown instead: a manual sequence, a log line, a reading of the code. A fix to authentication, money or serialization code is reviewed as new code, not as "the finding is closed".
 7. Add one row to the review log: time, commit range, reviewer and model, findings, confirmed, the ruling for each, fixed in. The log is a table in the doc the project names for it, `REVIEWS.md` at the repo root by default. `review.sh` also appends a machine row to `<git common dir>/agent-harness/reviews/log.tsv`, which is not committed.
 
+**Evidence that lives only in a session does not exist.**
+
+- Every finding marked P0 or P1 gets a recorded verdict in the review log within the same hour: fixed (commit and test), ruled (decision row), refuted (file and line), duplicate (of which), or open. A ruling made in chat and not written down is open.
+- An empty or failed review file means the range is unreviewed. Start the review again.
+- Every verification run (acceptance, conformance, second tool, security, load) commits its scripts and a short report to the repository before it counts. Scripts in a scratch folder are not evidence.
+- The review log is brought up to date by a triage agent on a timer while the build runs, not at the end.
+
 **When to stop reviewing a module in rounds.** Review, fix and review again while reviews keep producing findings the verifier can reproduce. When a round's findings stop being reproducible, or are only questions and low-severity items, stop the rounds for that module and move the review effort to modules with fresh landings.
 
 ## Limits
