@@ -34,7 +34,7 @@ test('vendor copies the event profile as real files that git will commit', () =>
     assert.equal(r.status, 0, r.stdout + r.stderr);
     for (const rel of ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json', '.agent-harness.json', 'harness/HARNESS_VERSION',
       'harness/README.md', 'harness/hooks/ship-gate.mjs', 'harness/scripts/compose-check.sh', 'harness/scripts/check-clean.sh',
-      'harness/workflows/timed-spec-build.md', '.claude/skills/spec-to-tests/SKILL.md', '.claude/skills/compose-check/scripts/compose-check.sh',
+      'harness/scripts/review.sh', 'harness/workflows/timed-spec-build.md', 'harness/workflows/review-after-change.md', '.claude/skills/spec-to-tests/SKILL.md', '.claude/skills/compose-check/scripts/compose-check.sh',
       '.claude/skills/log-scrub/scripts/export-logs.sh', '.claude/agents/reviewer.md']) {
       assert.ok(existsSync(path.join(t.repo, rel)), `${rel} is missing`);
     }
