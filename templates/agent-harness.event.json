@@ -10,5 +10,10 @@
     "compose_env": "none",
     "health_url": "http://localhost:8080/health"
   },
+  "land": {
+    "_comment": "Read by harness/scripts/land.sh and new-worktree.sh, used only when several builders land through one queue. Defaults: list every tests/*.test.* file, run each with node --test, run commands.test_setup before the tests. app_paths: a move on main that touches none of these paths does not force a retest; adjust it to the project's layout. A fuller example is in the harness repository's config.example.json.",
+    "app_paths": "^(src/|migrations/|Dockerfile$|compose\\.ya?ml$|docker-compose\\.ya?ml$|package(-lock)?\\.json$)",
+    "port_var": "PORT"
+  },
   "done_check": true
 }

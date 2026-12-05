@@ -26,6 +26,19 @@
 
   "done_check": true,
 
+  "land": {
+    "_comment": "Read by scripts/land.sh and scripts/new-worktree.sh when several builders share main. Each command runs with bash in the checkout under test; run_test gets one test file as $1. app_paths is an extended regex: a move on main that touches none of these paths does not force a queued landing to retest.",
+    "list_tests": "find tests -type f -name '*.test.mjs'",
+    "run_test": "set -a; . ./.env; set +a; BASE_URL=http://localhost:$PORT node --test --test-force-exit --test-timeout=60000 \"$1\"",
+    "setup": "docker compose up -d --wait --build",
+    "after_land": "docker compose up -d --wait --build",
+    "app_paths": "^(src/|migrations/|Dockerfile$|compose\\.ya?ml$|package(-lock)?\\.json$)",
+    "port_var": "PORT",
+    "jobs": 4,
+    "main": "main",
+    "review": true
+  },
+
   "github": {
     "pr_template": ".github/pull_request_template.md",
     "review_bot": {
