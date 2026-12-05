@@ -37,11 +37,20 @@ A requirement change re-enters the feature loop at `spec-to-tests`. Never patch 
 When a new or changed requirement arrives partway through a timed piece of work:
 
 1. **Commit what passes now.** A green checkpoint is the fallback if the change goes badly.
-2. **Re-read the whole spec,** not just the new paragraph. A change often shifts a default, a status code or a field name elsewhere.
+2. **Append the new text to the spec word for word,** under a dated heading, and re-read the whole spec, not just the new paragraph. A change often shifts a default, a status code or a field name elsewhere.
 3. **Triage in about ten minutes:** run the diff and impact steps below and sort the rows into must do now, can follow and out of scope. Ask the person who decides about anything unclear before coding it.
 4. **Keep old behaviour that may still be checked.** When it is unclear whether the earlier requirement is still tested, keep both paths behind a config value or a version, and say so in the decision entry.
 5. **Tests first for the change,** then code, then the full suite. Re-run the checks that the change could break: security, load and the fresh-clone start.
-6. **Update the docs in the same change:** README, the trace table, `FACTS.md` and the `DECISIONS.md` entry.
+6. **Update the docs in the same change:** README, the trace table, `FACTS.md` and the `DECISIONS.md` entry. For each changed rule the entry says the old behaviour, the new behaviour, what happens to data already stored under the old rule, and what is kept from the old rule.
+
+### A change that cuts across modules
+
+When the change touches every module (a new kind of permission, a new owner of records, a new limit), several builders patching it one by one write the rule several times, differently.
+
+1. **Write down what the new text leaves open** and answer it in `DECISIONS.md` before any brief goes out.
+2. **Build one shared seam first:** the one function or module that answers the new question, plus its migration. Land it before any module builder starts.
+3. **Give every module builder the seam's names in advance** (its functions, their arguments and results), and the races the change creates that span modules, stated as constraints.
+4. **Start test writers from the new text and the decisions only,** each on a different model from the builder of the module it tests, so the tests are an independent reading of the change.
 
 ## DECISIONS.md entry
 
