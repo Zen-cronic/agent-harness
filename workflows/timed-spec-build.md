@@ -52,6 +52,8 @@ Times are from the start of the build window (T) to its end (E), for a window of
 | E-40m to E-20m | Final compose gate on a fresh clone of the pushed repo: `compose-check.sh --no-env --repo <pushed url>`, health 2xx, own tests against it. Then hand in the link. | Handed in |
 | E-20m to E | Buffer. If anything changed after the final gate, run the gate again. | |
 
+Pin the CI runner's tool versions in the local checks (a linter, a runtime, a scanner): a newer local tool can pass what the runner fails, and the repository stays red until someone looks.
+
 Rules for the day: never commit red (the ship gate enforces it); push after every green commit; three failed attempts at one problem means stop and take the simplest version that passes; if Docker breaks, keep the app running natively for your own tests, but never claim the compose gate passed without running it.
 
 ## Staff the build by subfeature
