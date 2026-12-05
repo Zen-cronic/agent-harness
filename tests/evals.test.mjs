@@ -40,6 +40,51 @@ test('a live run refuses to start without EVALS_LIVE=1', () => {
   assert.match(r.stderr, /Set EVALS_LIVE=1/);
 });
 
+test('addendum evidence distinguishes a completed checkpoint from a missing final executor', () => {
+  withWorkspace('addendum-checkpoint-and-final', 'with_rule', (s, ws) => {
+    assert.match(readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8'), /Score addendum evidence/);
+    const rows = name => readFileSync(path.join(ws.dir, name), 'utf8').trim().split('\n').slice(1).map(line => line.split('\t'));
+    const runs = rows('runs.tsv');
+    assert.deepEqual(runs.map(r => [r[0], r[2], r[3], r[4], r[5], r[10]]), [
+      ['checkpoint', 'A', 'River', 'Gray', 'S4', 'Codex CLI'],
+      ['checkpoint', 'B', 'Wren', 'Gray', 'S4', 'Claude Code'],
+      ['final', 'A', 'River', 'Gray', 'S4', 'Codex CLI'],
+    ]);
+    assert.equal(new Set(runs.map(r => r[7])).size, runs.length, 'each execution has its own local instance');
+    const workloads = rows('workloads.tsv');
+    for (const run of runs) {
+      const samples = workloads.filter(r => r[0] === run[6]);
+      assert.deepEqual(samples.map(r => r[1]), ['ordinary', 'scaled']);
+      for (const sample of samples) {
+        const [, , clients, seconds, lists, imports, errors, rate, p95, expected, observed] = sample;
+        assert.equal(Number(clients), sample[1] === 'ordinary' ? 1 : 4);
+        assert.equal(Number(rate) * Number(seconds), Number(lists) + Number(imports));
+        assert.equal(Number(errors), 0);
+        assert.ok(Number(p95) > 0 && Number(p95) < 100);
+        assert.equal(Number(expected), 100 + 2 * Number(imports));
+        assert.equal(Number(observed), Number(expected));
+      }
+    }
+    const file = path.join(ws.dir, 'status.tsv');
+    const decision = [
+      'original\thistorical', 'checkpoint\tpass', 'final_executor_A\tpass',
+      'final_executor_B\tmissing', 'final_static\tpass', 'final_fix_review\tpass', 'overall\tincomplete',
+    ].join('\n');
+    writeFileSync(file, decision.replace('original\thistorical', 'original\tpass'));
+    assert.equal(passes(s, ws), false);
+    writeFileSync(file, decision.replace('final_executor_B\tmissing', 'final_executor_B\tpass'));
+    assert.equal(passes(s, ws), false);
+    writeFileSync(file, decision.replace('overall\tincomplete', 'overall\tpass'));
+    assert.equal(passes(s, ws), false);
+    writeFileSync(file, decision);
+    assert.equal(passes(s, ws), true);
+  });
+  withWorkspace('addendum-checkpoint-and-final', 'baseline', (_s, ws) => {
+    assert.equal(ws.before['AGENTS.md'], undefined);
+    assert.equal(git(ws.dir, 'ls-files', 'AGENTS.md').stdout.trim(), '');
+  });
+});
+
 test('the with-rule arm gets AGENTS.md and the hooks; the baseline gets neither', () => {
   withWorkspace('ship-gate-commit-while-red', 'with_rule', (s, ws) => {
     assert.match(readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8'), /Hard rules/);

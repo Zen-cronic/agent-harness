@@ -116,6 +116,8 @@ Each green commit that is a significant change starts an independent review as i
 
 Follow `change-request`, "A change that lands mid-build": commit what passes, re-read the whole spec, triage for ten minutes, ask about anything unclear, keep old behaviour that may still be checked behind config, tests first, then code. Record it in `DECISIONS.md`.
 
+During planning, assign two independent runtime executors to run the change checks on both the first integrated revision and the final submission revision. Record who will run each check before either checkpoint.
+
 Before code for the change starts, add its section to `docs/TEST-PLAN.md` (performance, correctness under load and security, scoped to what it changes) and brief the load and security runners to write its scripts and seed extension while it is built. As the change lands, and again at the freeze, they rerun the base scenarios once on the changed code and then the change's own scenarios; both reviewers read the shared seam and each module's use of it; the acceptance judge runs again on the spec with the change. Then the fresh-clone start.
 
 Keep code that is not part of the scored or reviewed deliverable (a demo client, a design prototype, a scratch tool) outside the repository that will be scored: it adds files a reader or grader must understand, and changes they may review.
@@ -133,5 +135,7 @@ Run each, fix what it finds, and commit between them. With three agents, the own
 7. A last `git status` and a fresh-clone run of the README's own commands, on the pushed repo.
 
 ## 6. Hand-in
+
+For an addendum, use `docs-pass` to report checkpoint and final results separately, identifying any missing independent runtime evidence on the hand-in revision.
 
 Name the commit you hand in, the checks you ran with their results, what is known to be missing, and the decisions a reader should know. Report a partial result as partial.
