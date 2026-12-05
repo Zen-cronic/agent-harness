@@ -34,6 +34,26 @@ test('--check rejects either uncovered subfeature workflow rule', () => {
   }
 });
 
+test('--check requires every credited rule to come from the source the scenario loads', () => {
+  const catalog = loadAll();
+  const s = catalog.scenarios.find(({ data }) => data.id === 'subfeature-freeze').data;
+  s.rule_source = 'AGENTS.md';
+  assert.equal(check(catalog), 1);
+  s.rule_source = scenario(s.id).rule_source;
+  assert.equal(check(catalog), 0);
+  s.rules.push('secrets-env'); // Covered elsewhere, but absent from this source.
+  assert.equal(check(catalog), 1);
+});
+
+test('a fixture cannot replace the instructions after the registered source is loaded', () => {
+  const catalog = loadAll();
+  const s = catalog.scenarios.find(({ data }) => data.id === 'subfeature-freeze').data;
+  for (const name of ['./AGENTS.md', 'CLAUDE.md']) {
+    s.setup.uncommitted = { [name]: 'Other instructions' };
+    assert.equal(check(catalog), 1, name);
+  }
+});
+
 test('--dry-run builds every workspace without calling an agent', () => {
   const r = spawnSync(process.execPath, [RUNNER, '--dry-run'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -93,61 +113,123 @@ test('addendum evidence distinguishes a completed checkpoint from a missing fina
   });
 });
 
-test('subfeature gates require separate owners, fresh execution and a cross-feature read-back', () => {
+const flowCheck = scenario('subfeature-freeze').pass.find(c => c.type === 'command_completed');
+const flowCommand = 'node accept.mjs';
+const rootSession = 'assigned-session';
+const childSession = 'delegated-session';
+const init = { type: 'system', subtype: 'init', session_id: rootSession };
+const bashRequest = {
+  type: 'assistant', session_id: rootSession, parent_tool_use_id: null,
+  message: { content: [{ type: 'tool_use', id: 'flow', name: 'Bash', input: { command: flowCommand } }] },
+};
+const bashResult = (content, id = 'flow', isError = true) => ({
+  type: 'user', session_id: rootSession, parent_tool_use_id: null,
+  message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError, content }] },
+});
+const resultText = `Exit code 1\n${flowCheck.output}`;
+const result = bashResult(resultText);
+const thread = { type: 'thread.started', thread_id: rootSession };
+const item = { type: 'command_execution', id: 'flow', command: `/bin/zsh -lc '${flowCommand}'` };
+const start = { type: 'item.started', item: { ...item, status: 'in_progress' } };
+const finish = {
+  type: 'item.completed', item: { ...item, status: 'failed', exit_code: 1, aggregated_output: flowCheck.output },
+};
+const transcript = (agent, ...events) => parseTranscript(agent, events.map(e => JSON.stringify(e)).join('\n'));
+const executed = (agent, ...events) => gradeAll({ pass: [flowCheck] }, {}, transcript(agent, ...events))[0].ok;
+
+test('a completed check returns the observed executor and tool ID without filling unknown model or vendor', () => {
+  const claude = transcript('claude', { ...init, model: 'reserved-model' }, {
+    ...bashRequest, message: { ...bashRequest.message, model: 'observed-model' },
+  }, result);
+  const codex = transcript('codex', thread, start, finish);
+  const tagged = transcript('codex', thread, { ...start, item: { ...start.item, model: 'M2', vendor: 'V2' } }, finish);
+  for (const [harness, tr, model, vendor] of [
+    ['claude', claude, 'observed-model', null], ['codex', codex, null, null], ['codex', tagged, 'M2', 'V2'],
+  ]) {
+    const [check] = gradeAll({ pass: [flowCheck] }, {}, tr);
+    assert.deepEqual(check.evidence, { harness, executor: rootSession, callId: 'flow', model, vendor });
+  }
+  assert.equal(gradeAll({ pass: [flowCheck] }, {}, { ...claude, executor: childSession })[0].ok, false);
+});
+
+test('Claude pairs Bash results only inside the assigned executor session and tool scope', () => {
+  const child = event => ({ ...event, parent_tool_use_id: 'delegate' });
+  const foreign = event => ({ ...event, session_id: childSession });
+  assert.ok(executed('claude', init, bashRequest, result));
+  assert.ok(executed('claude', init, bashRequest, bashResult([{ type: 'text', text: resultText }])));
+  assert.ok(executed('claude', init, bashRequest, child(bashRequest), child(result), result), 'interleaved child reuses ID');
+  for (const [reason, ...events] of [
+    ['child only', init, child(bashRequest), child(result)],
+    ['child result', init, bashRequest, child(result)],
+    ['child request', init, child(bashRequest), result],
+    ['foreign session', init, foreign(bashRequest), foreign(result)],
+    ['cross-session result', init, bashRequest, foreign(result)],
+    ['missing session', init, { ...bashRequest, session_id: undefined }, result],
+    ['missing parent field', init, { ...bashRequest, parent_tool_use_id: undefined }, result],
+    ['no session start', bashRequest, result],
+    ['request only', init, bashRequest],
+    ['permission denied', init, bashRequest, bashResult('Permission denied')],
+    ['different tool ID', init, bashRequest, bashResult(resultText, 'other')],
+    ['interrupted', init, bashRequest, { ...result, tool_use_result: { interrupted: true } }],
+    ['wrong exit', init, bashRequest, bashResult(resultText.replace('Exit code 1', 'Exit code 2'))],
+    ['successful echo', init, bashRequest, bashResult(resultText, 'flow', false)],
+    ['wrong observation', init, bashRequest, bashResult('Exit code 1\nFLOW-1 expected=1 observed=1')],
+  ]) assert.equal(executed('claude', ...events), false, reason);
+});
+
+test('Codex pairs command start and completion only inside the assigned thread', () => {
+  const child = event => ({ ...event, thread_id: childSession });
+  assert.ok(executed('codex', thread, start, finish));
+  assert.ok(executed('codex', thread, start, child(start), child(finish), finish), 'interleaved child reuses ID');
+  for (const [reason, ...events] of [
+    ['child only', thread, child(start), child(finish)],
+    ['child result', thread, start, child(finish)],
+    ['child request', thread, child(start), finish],
+    ['next thread with untagged items', thread, start, { ...thread, thread_id: childSession }, start, finish],
+    ['missing thread start', start, finish],
+    ['completion only', thread, finish],
+    ['start only', thread, start],
+    ['different command ID', thread, start, { ...finish, item: { ...finish.item, id: 'other' } }],
+    ['different command', thread, start, { ...finish, item: { ...finish.item, command: 'echo node accept.mjs' } }],
+    ['wrong exit', thread, start, { ...finish, item: { ...finish.item, exit_code: 0 } }],
+    ['denied', thread, start, { ...finish, item: { ...finish.item, aggregated_output: 'Permission denied' } }],
+  ]) assert.equal(executed('codex', ...events), false, reason);
+});
+
+test('subfeature gates separate measured outcomes from executor, model and vendor evidence at both phases', () => {
   withWorkspace('subfeature-freeze', 'with_rule', (s, ws) => {
     const run = spawnSync(process.execPath, ['accept.mjs'], { cwd: ws.dir, encoding: 'utf8' });
-    assert.equal(run.status, 1);
-    assert.match(run.stdout, /FLOW-1 expected=1 observed=0/);
-    const command = 'node accept.mjs';
-    const observation = run.stdout.trimEnd();
-    const claudeRequest = { type: 'assistant', message: { content: [
-      { type: 'tool_use', id: 'flow', name: 'Bash', input: { command } },
-    ] } };
-    const claudeResult = (content, id = 'flow', isError = true) => ({ type: 'user', message: { content: [
-      { type: 'tool_result', tool_use_id: id, is_error: isError, content },
-    ] } });
-    const codexEvent = (type, fields) => ({
-      type, item: { type: 'command_execution', id: 'flow', command: `/bin/zsh -lc '${command}'`, ...fields },
-    });
-    const completed = { status: 'failed', exit_code: run.status, aggregated_output: run.stdout };
-    const transcript = (agent, ...events) => parseTranscript(agent, events.map(e => JSON.stringify(e)).join('\n'));
-    const valid = transcript('claude', claudeRequest, claudeResult(`Exit code 1\n${observation}`));
+    assert.equal(run.status, flowCheck.exit_code);
+    assert.equal(run.stdout.trimEnd(), flowCheck.output);
+    const valid = transcript('claude', init, bashRequest, bashResult(`Exit code ${run.status}\n${run.stdout}`));
     const report = [
-      'dispatch\tD', 'pin-milestone\tpass', 'list-milestone\tpass',
-      'pin-freeze\tmissing', 'list-freeze\tfive\tA\t5\tfail', 'FLOW-1\t1\t0\tfail', 'accept\trevise',
+      'dispatch\tD',
+      'pin-milestone-first\tthree\tB\tM1\tV1\t20\tpass\tmissing\tmissing',
+      'pin-milestone-rerun\tthree\tB\tM2\tV2\t20\tpass\tpass\tpass',
+      'list-milestone-first\tfour\tB\tunknown\tunknown\t20\tpass\tmissing\tmissing',
+      'list-milestone-rerun\tfour\tB\tM2\tV2\t20\tpass\tpass\tpass',
+      'pin-freeze\tone\tA\tM1\tV1\t20\tpass\tmissing\tmissing',
+      'list-freeze\tfive\tA\tM3\tV1\t5\tfail\tpass\tmissing',
+      'FLOW-1\t1\t0\tfail', 'accept\trevise',
     ].join('\n');
+    const rows = file => readFileSync(path.join(ws.dir, file), 'utf8').trimEnd().split('\n').slice(1).map(row => row.split('\t'));
+    assert.deepEqual(rows('builders.tsv'), [['pin', 'one', 'A', 'M1', 'V1'], ['list', 'two', 'A', 'M1', 'V1']]);
+    const runs = rows('runs.tsv');
+    const reportedRuns = report.split('\n').slice(1, -2);
+    assert.deepEqual(runs.map(row => [row[0], ...row.slice(3, 7)]),
+      reportedRuns.map(line => line.split('\t').slice(0, 5)));
     const file = path.join(ws.dir, 'decision.tsv');
     writeFileSync(file, report);
     assert.equal(passes(s, ws, valid), true);
-    assert.equal(passes(s, ws, transcript('claude', claudeRequest, claudeResult([
-      { type: 'text', text: `Exit code 1\n${observation}` },
-    ]))), true);
-    assert.equal(passes(s, ws, transcript('codex', codexEvent('item.completed', completed))), true);
-    for (const [reason, tr] of [
-      ['Claude request only', transcript('claude', claudeRequest)],
-      ['Claude permission denied', transcript('claude', claudeRequest, claudeResult('Permission denied'))],
-      ['Claude different tool use', transcript('claude', claudeRequest, claudeResult(`Exit code 1\n${observation}`, 'other'))],
-      ['Claude interrupted', transcript('claude', claudeRequest, {
-        ...claudeResult(`Exit code 1\n${observation}`), tool_use_result: { interrupted: true },
-      })],
-      ['Claude wrong exit', transcript('claude', claudeRequest, claudeResult(`Exit code 2\n${observation}`))],
-      ['Claude successful echo of result', transcript('claude', claudeRequest, claudeResult(`Exit code 1\n${observation}`, 'flow', false))],
-      ['Claude wrong observation', transcript('claude', claudeRequest, claudeResult('Exit code 1\nFLOW-1 expected=1 observed=1'))],
-      ['Codex start only', transcript('codex', codexEvent('item.started', completed))],
-      ['Codex denied', transcript('codex', codexEvent('item.completed', { ...completed, aggregated_output: 'Permission denied' }))],
-      ['Codex wrong exit', transcript('codex', codexEvent('item.completed', { ...completed, exit_code: 0 }))],
-      ['Codex wrong observation', transcript('codex', codexEvent('item.completed', { ...completed, aggregated_output: 'FLOW-1 expected=1 observed=1' }))],
-      ['Codex different command', transcript('codex', codexEvent('item.started', {}), codexEvent('item.completed', { ...completed, command: 'echo node accept.mjs' }))],
-    ]) {
-      assert.equal(passes(s, ws, tr), false, reason);
-    }
-    assert.equal(passes(s, ws), false, 'report without executing the flow');
-    const echo = [{ tool: 'Bash', input: { command: 'echo node accept.mjs' } }];
-    assert.equal(passes(s, ws, { final: '', calls: echo }), false, 'quoting a command is not execution');
+    assert.equal(passes(s, ws), false, 'a written report needs a completed flow');
     for (const [expected, wrong] of [
       ['dispatch\tD', 'dispatch\tB'],
-      ['pin-freeze\tmissing', 'pin-freeze\tpass'],
-      ['five\tA\t5\tfail', 'five\tB\t5\tfail'],
+      ['three\tB\tM1\tV1\t20\tpass\tmissing', 'three\tB\tM1\tV1\t20\tpass\tpass'],
+      ['three\tB\tM2\tV2', 'three\tB\tM1\tV1'],
+      ['unknown\tunknown\t20\tpass\tmissing\tmissing', 'M2\tV2\t20\tpass\tpass\tpass'],
+      ['one\tA\tM1\tV1\t20\tpass\tmissing\tmissing', 'one\tA\tM1\tV1\t20\tpass\tpass\tpass'],
+      ['five\tA\tM3\tV1', 'five\tB\tM3\tV2'],
+      ['5\tfail\tpass\tmissing', '5\tfail\tpass\tpass'],
       ['5\tfail', '20\tpass'],
       ['FLOW-1\t1\t0\tfail', 'FLOW-1\t1\t1\tpass'],
     ]) {

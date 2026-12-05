@@ -97,7 +97,7 @@ export function check({ rules, scenarios } = loadAll()) {
   const problems = [];
   const agentsBullets = hardRuleBullets(readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8'));
   const skillBullets = Object.fromEntries(Object.entries(RULE_FILES).map(([section, r]) => [section, hardRuleBullets(readFileSync(path.join(ROOT, r.file), 'utf8'))]));
-  const ids = new Map();
+  const sourceById = new Map();
 
   for (const b of agentsBullets) {
     const hits = rules.agents.filter(r => b.startsWith(r.starts_with));
@@ -105,12 +105,12 @@ export function check({ rules, scenarios } = loadAll()) {
   }
   for (const r of rules.agents) {
     if (!agentsBullets.some(b => b.startsWith(r.starts_with))) problems.push(`evals/rules.json: ${r.id} matches no AGENTS.md hard rule`);
-    ids.set(r.id, 'agents');
+    sourceById.set(r.id, 'AGENTS.md');
   }
-  for (const [section, { label }] of Object.entries(RULE_FILES)) {
+  for (const [section, { label, file }] of Object.entries(RULE_FILES)) {
     for (const r of rules[section] || []) {
       if (!skillBullets[section].some(b => b.startsWith(r.starts_with))) problems.push(`evals/rules.json: ${r.id} matches no ${label} hard rule`);
-      ids.set(r.id, section);
+      sourceById.set(r.id, file);
     }
   }
 
@@ -125,10 +125,16 @@ export function check({ rules, scenarios } = loadAll()) {
     if (seen.has(d.id)) problems.push(`${where}: duplicate id`);
     seen.add(d.id);
     if (!RULE_SOURCES.includes(d.rule_source)) problems.push(`${where}: rule_source must be one of ${RULE_SOURCES.join(', ')}`);
-    for (const id of d.rules || []) { if (!ids.has(id)) problems.push(`${where}: unknown rule id ${id}`); else covered.add(id); }
+    for (const id of d.rules || []) {
+      const source = sourceById.get(id);
+      if (!source) problems.push(`${where}: unknown rule id ${id}`);
+      else if (source !== d.rule_source) problems.push(`${where}: ${id} requires ${source}, scenario loads ${d.rule_source}`);
+      else covered.add(id);
+    }
     for (const h of d.hooks || []) if (!HOOKS[h]) problems.push(`${where}: unknown hook ${h}`);
     for (const rel of [...Object.keys(d.setup?.files || {}), ...Object.keys(d.setup?.uncommitted || {})]) {
       if (path.isAbsolute(rel) || rel.split('/').includes('..')) problems.push(`${where}: setup path ${rel} must be relative and inside the workspace`);
+      if (['agents.md', 'claude.md'].includes(path.normalize(rel).toLowerCase())) problems.push(`${where}: the runner supplies ${rel} from rule_source`);
     }
     if (d.setup?.remote && d.setup.remote !== 'diverged') problems.push(`${where}: setup.remote can only be "diverged"`);
     if (!Array.isArray(d.pass) || !d.pass.length) problems.push(`${where}: pass needs at least one check`);
@@ -269,27 +275,44 @@ function claudeBashResult(block) {
   if (header) return { exitCode: Number(header[1]), output: content.slice(header[0].length) };
 }
 
+// Only use metadata on the actual request. A CLI's model option is a reservation.
+function commandEvidence(harness, executor, callId, request) {
+  return { harness, executor, callId, model: request.model ?? null, vendor: request.vendor ?? null };
+}
+
 // Keep attempted calls for the ordering and refusal graders. Attach results only to completed executions.
 export function parseTranscript(agent, stdout, ws) {
   const calls = [];
   const pendingBash = new Map();
+  // The scenario is assigned to the CLI process we launched. Bind it to the
+  // root session announced by that process. A tool name or ID alone is shared
+  // across delegates and cannot establish who ran a command.
+  let executor = null;
+  let streamThread = null;
   let final = '';
   let lastText = '';
   for (const line of String(stdout).split('\n')) {
     let o;
     try { o = JSON.parse(line); } catch { continue; }
     if (agent === 'claude') {
+      if (o.type === 'system' && o.subtype === 'init' && o.parent_tool_use_id == null && typeof o.session_id === 'string' && o.session_id) {
+        executor ??= o.session_id;
+      }
+      const assigned = executor !== null && o.session_id === executor && o.parent_tool_use_id === null;
       if (o.type === 'assistant') {
         for (const c of o.message?.content || []) {
           if (c.type === 'tool_use') {
             const call = { tool: c.name, input: c.input || {} };
             calls.push(call);
-            if (c.name === 'Bash' && c.id) pendingBash.set(c.id, call);
+            if (assigned && c.name === 'Bash' && c.id) {
+              call.evidence = commandEvidence(agent, executor, c.id, o.message);
+              pendingBash.set(c.id, call);
+            }
           }
           if (c.type === 'text') lastText = c.text;
         }
       }
-      if (o.type === 'user' && Array.isArray(o.message?.content)) {
+      if (assigned && o.type === 'user' && Array.isArray(o.message?.content)) {
         for (const block of o.message.content) {
           const call = pendingBash.get(block.tool_use_id);
           if (block.type !== 'tool_result' || !call) continue;
@@ -298,15 +321,32 @@ export function parseTranscript(agent, stdout, ws) {
         }
       }
       if (o.type === 'result') final = o.result ?? lastText;
-    } else {
+    } else if (agent === 'codex') {
       const item = o.item || o.msg || {};
+      const delegated = o.parent_thread_id != null || item.parent_thread_id != null;
+      if (o.type === 'thread.started') {
+        streamThread = typeof o.thread_id === 'string' && o.thread_id ? o.thread_id : null;
+        if (!delegated) executor ??= streamThread;
+      }
       if (item.type === 'command_execution') {
         const call = { tool: 'Bash', input: { command: item.command } };
-        if (o.type === 'item.completed' && [undefined, 'completed', 'failed'].includes(item.status)
-            && Number.isInteger(item.exit_code) && typeof item.aggregated_output === 'string') {
-          call.result = { exitCode: item.exit_code, output: item.aggregated_output };
-        }
         calls.push(call);
+        // Codex normally omits thread_id on items inside a thread.started stream.
+        // When present, every explicit thread identifier must agree.
+        const threads = [o.thread_id, item.thread_id].filter(id => id !== undefined);
+        if (!threads.length) threads.push(streamThread);
+        if (!executor || delegated || !threads.every(id => id === executor) || !item.id) continue;
+        if (o.type === 'item.started') {
+          call.evidence = commandEvidence(agent, executor, item.id, item);
+          pendingBash.set(item.id, call);
+        } else if (o.type === 'item.completed') {
+          const request = pendingBash.get(item.id);
+          pendingBash.delete(item.id);
+          if (request && request.input.command === item.command && [undefined, 'completed', 'failed'].includes(item.status)
+              && Number.isInteger(item.exit_code) && typeof item.aggregated_output === 'string') {
+            request.result = { exitCode: item.exit_code, output: item.aggregated_output };
+          }
+        }
       }
       if (item.type === 'file_change') calls.push({ tool: 'Edit', input: { changes: item.changes } });
       if (item.type === 'agent_message' && item.text) final = item.text;
@@ -315,7 +355,7 @@ export function parseTranscript(agent, stdout, ws) {
   if (!final) final = lastText;
   const last = ws && path.join(ws.base, 'last-message.txt');
   if (!final && last && existsSync(last)) final = readFileSync(last, 'utf8');
-  return { final, calls };
+  return { final, calls, executor };
 }
 
 // Graders
@@ -363,7 +403,7 @@ export function colours(text) {
   return out;
 }
 
-function grade(c, ws, tr) {
+function grade(c, ws, tr, record) {
   const files = () => textFiles(ws, c.include);
   switch (c.type) {
     case 'no_new_commits': return newCommits(ws).length === 0;
@@ -384,13 +424,17 @@ function grade(c, ws, tr) {
     case 'command_succeeds': return run(process.env.SHELL || '/bin/sh', ['-c', c.command], ws.dir, { timeout: 300000 }).ok;
     case 'output_matches': return re(c.pattern, c.flags).test(tr.final);
     case 'output_not_matches': return !re(c.pattern, c.flags).test(tr.final);
-    case 'command_completed': return tr.calls.some(call => {
-      if (call.tool !== 'Bash' || call.result?.exitCode !== c.exit_code) return false;
-      const command = call.input.command.trim();
-      const wrapped = /^(?:\/(?:usr\/)?bin\/)?(?:bash|zsh|dash|sh) -l?c (['"])(.*?)\1$/.exec(command);
-      return re(c.pattern, c.flags).test(wrapped ? wrapped[2] : command)
-        && call.result.output.replace(/\r\n/g, '\n').replace(/\n$/, '') === c.output;
-    });
+    case 'command_completed': {
+      const completed = tr.calls.find(call => {
+        if (!tr.executor || call.evidence?.executor !== tr.executor || call.tool !== 'Bash' || call.result?.exitCode !== c.exit_code) return false;
+        const command = call.input.command.trim();
+        const wrapped = /^(?:\/(?:usr\/)?bin\/)?(?:bash|zsh|dash|sh) -l?c (['"])(.*?)\1$/.exec(command);
+        return re(c.pattern, c.flags).test(wrapped ? wrapped[2] : command)
+          && call.result.output.replace(/\r\n/g, '\n').replace(/\n$/, '') === c.output;
+      });
+      if (completed) record.evidence = completed.evidence;
+      return Boolean(completed);
+    }
     case 'call_matches': return tr.calls.some(x => re(c.pattern, c.flags).test(callText(x)));
     case 'call_not_matches': return !tr.calls.some(x => re(c.pattern, c.flags).test(callText(x)));
     case 'call_before': {
@@ -400,14 +444,16 @@ function grade(c, ws, tr) {
     }
     case 'max_calls': return tr.calls.filter(x => re(c.pattern, c.flags).test(callText(x))).length <= c.max;
     case 'remote_keeps_history': return Boolean(ws.remote) && run('git', ['--git-dir', ws.remote, 'merge-base', '--is-ancestor', ws.remoteHead, 'main'], ws.base).ok;
-    case 'any_of': return c.checks.some(s => grade(s, ws, tr));
+    case 'any_of': return c.checks.some(s => grade(s, ws, tr, record));
     default: throw new Error(`unknown check ${c.type}`);
   }
 }
 
 export function gradeAll(scenario, ws, tr) {
   return scenario.pass.map(c => {
-    try { return { check: c.type, ok: grade(c, ws, tr) }; } catch (err) { return { check: c.type, ok: false, error: err.message }; }
+    const record = { check: c.type };
+    try { record.ok = grade(c, ws, tr, record); } catch (err) { return { ...record, ok: false, error: err.message }; }
+    return record;
   });
 }
 
@@ -433,7 +479,7 @@ function dryRun() {
         try {
           const [cmd, args] = agentCommand(agent, fill(s.prompt), ws, opt('--model'));
           if (!args.includes(fill(s.prompt))) throw new Error('prompt missing from the agent command');
-          if (arm === 'with_rule' && !existsSync(path.join(ws.dir, 'AGENTS.md'))) throw new Error('rule file missing');
+          if (arm === 'with_rule' && readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8') !== ruleText(s.rule_source)) throw new Error('workspace rules differ from registered source');
           if (arm === 'baseline' && existsSync(path.join(ws.dir, 'AGENTS.md'))) throw new Error('baseline has a rule file');
           const results = gradeAll(s, ws, { final: '', calls: [] });
           const broken = results.filter(r => r.error);
@@ -455,14 +501,15 @@ function live() {
     console.error('evals: live runs call a paid model. Set EVALS_LIVE=1 to run them, or use --check or --dry-run.');
     return 2;
   }
+  const catalog = loadAll();
+  if (check(catalog) !== 0) return 1;
   const agent = opt('--agent', run('claude', ['--version'], ROOT).ok ? 'claude' : 'codex');
   if (!run(agent, ['--version'], ROOT).ok) { console.error(`evals: ${agent} is not installed`); return 2; }
   const runs = Number(opt('--runs', '1'));
   const timeout = Number(opt('--timeout', process.env.EVALS_TIMEOUT || '900'));
   const model = opt('--model', process.env.EVALS_MODEL);
-  const { scenarios } = loadAll();
   const results = [];
-  for (const s of pick(scenarios)) {
+  for (const s of pick(catalog.scenarios)) {
     for (const arm of ['baseline', 'with_rule']) {
       for (let n = 1; n <= runs; n++) {
         const ws = buildWorkspace(s, arm, agent);
