@@ -1,0 +1,62 @@
+# A small CI job of its own: a fresh clone starts on Linux with a plain `docker compose up`
+# (no .env, no setup), answers its health route and one smoke walk, then tears down.
+# Copy to .github/workflows/fresh-clone.yml and fill in the <...> values. Keep it apart from
+# the full test suite: a slow hosted runner fails timing assertions that pass on the build
+# machine, and this job must stay green and fast (about a minute after the image build).
+# Pin actions by commit SHA in a public repo.
+
+name: Fresh clone
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-clone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-clone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No .env in the clone
+        run: |
+          if [ -e .env ]; then echo "a .env file is committed"; exit 1; fi
+
+      - name: Compose file needs no variables
+        run: |
+          out="$(docker compose config --quiet 2>&1)" || { printf '%s\n' "$out"; exit 1; }
+          if printf '%s\n' "$out" | grep -i 'variable is not set'; then exit 1; fi
+
+      - name: docker compose up
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Health route answers
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS <health URL>; then echo; exit 0; fi
+            sleep 2
+          done
+          echo "health did not answer"; exit 1
+
+      - name: Smoke walk
+        # A few requests along the main path, from the README or walkthrough, checking
+        # status codes and one field each. No timing assertions.
+        run: <smoke command, for example a short script that takes the base URL>
+
+      - name: Compose logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a || true
+          docker compose logs --no-color --timestamps | tail -n 200
+
+      - name: docker compose down -v
+        if: always()
+        run: docker compose down -v --remove-orphans
