@@ -47,7 +47,7 @@ One bounded change at a time, in the branch or a worktree. Preserve other people
 
 1. Implement the smallest change that makes the next failing acceptance test pass.
 2. Run the focused tests, then the project's test, lint and type-check commands.
-3. **Pass:** keep the change and move to the next test.
+3. **Pass:** keep the change and move to the next test. When a significant change is committed to the branch, start its independent review as it lands ([review-after-change.md](review-after-change.md)).
 4. **Fail:** log the attempt (skill `attempts-log`: problem, approach, result, why) and try a different approach. Read earlier entries first so you do not repeat a failed one.
 5. **Third failed attempt on the same problem:** stop. Revert only your change if it leaves the tree broken, write the hand-back entry, and give the human what you tried, what each result showed, your best next idea, and what you need.
 
@@ -78,7 +78,7 @@ When the change edits a hard rule, a skill or a hook, the free eval checks run i
 
 ## 5. Independent review
 
-Start the `reviewer` agent in a new session with only the diff, the spec path and the test command. It gets the AGENTS.md hard rules through its definition. Fix every P0 and P1 finding and every rule hit in one batch, then review again. A review by the session that wrote the code is a self-review and must be labeled as such.
+This is the review of the whole branch, on top of the per-landing reviews from step 3 ([review-after-change.md](review-after-change.md) says which reviewer and model to use). Start the `reviewer` agent in a new session with only the diff, the spec path and the test command. It gets the AGENTS.md hard rules through its definition. Fix every P0 and P1 finding and every rule hit in one batch, then review again. A review by the session that wrote the code is a self-review and must be labeled as such.
 
 ## 6. Acceptance
 
