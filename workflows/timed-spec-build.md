@@ -80,7 +80,7 @@ When the spec splits into modules and several builders work at once, each builde
 - **Never pause another agent's process to reorder the queue.** A paused agent thinks its landing died and starts a second one, and a waiter the pause misses takes the slot anyway. Use `land.sh --urgent`, or ask lower-priority owners to withdraw and requeue.
 - **Freeze shared index files while the last features land.** A docs rewrite of a shared index (the README, a docs index) makes waiting branches conflict on rebase and lose their slot.
 - **Two fixes of the same finding.** When two agents fixed the same findings in the same files without knowing, the version that was re-verified wins; keep the other aside on a branch or as a patch, do not delete it.
-- **Direct commits to `main` take the lock.** Anyone who commits app code straight to `main` in the main checkout does it under `land.sh --hold <command>`, and never leaves a shared file half-written there: a landing rebuilds from that checkout. Tests and docs commits need no lock.
+- **Direct commits to `main` take the lock.** Anyone who commits app code straight to `main` in the main checkout does it under `land.sh --hold <command>`, and never leaves a shared file half-written there: a landing rebuilds from that checkout. Commits with no application code (tests, scripts, reports, docs) need no lock and no landing: once the owner has run the changed files against current `main`, they are committed directly by path. This keeps the gate free for code in the last hour.
 - **A script that acts on processes picks them by more than a name.** Pausing, stopping or killing processes by a name pattern (`pkill -f land`, a watcher that stops waiting landings) also hits unrelated work on the same machine that matches the pattern: another project's gate, a test suite's temporary copies. Check each process's working directory or parent as well, and print what it will act on before acting.
 - **The lead never enters a planning mode that blocks edits while builders run.** In tools where it pauses the whole session, it pauses every sub-agent too, landings included. Write the plan as a file and ask for approval on it.
 - **A landing others wait on goes first.** A shared seam, a fix to the gate itself, or a fix to a test file that is refusing other landings runs as `land.sh --urgent`: it goes to the front of the queue without interrupting the landing in progress. Ordinary feature landings never use it.
@@ -139,6 +139,18 @@ Run the remaining checks and preserve their output.
 5. `log-scrub` (lead session), when the session logs are part of the hand-in: `.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs` (or `scripts/export-logs.sh` in the harness repo), read the output, then run the secret scan over `logs/`. Last, because every later commit adds to the session.
 6. Before the repo goes public: read the copied spec and every imported document (a brief, a template, pasted notes) for personal data of third parties, such as a person's own email address or phone number, and replace it with a neutral phrase ("the spec's author", "the support address"). `check-clean.sh` finds patterns, not every name, so this is a read, not only a scan.
 7. A last `git status` and a fresh-clone run of the README's own commands, on the pushed repo.
+
+**Budget a fix round for the last reviews.** Every landing's automatic review arrives after it lands, so the reviews of the last hour's landings arrive in the last minutes. Findings rated top severity (P0) get a fix even if the freeze slips by minutes; everything else is ruled and recorded in its decision row, not fixed.
+
+**The final pass is its own agent,** started with a hard deadline before the hand-in and a fixed checklist:
+
+- private terms and home paths in code comments, reports and logs (`check-clean.sh`);
+- the steering summary and checkpoint history, written from the timeline and the landing log;
+- the link check at zero (`check-doc-links.mjs`);
+- the secret scan of the tree and the history;
+- CI green on the last commit.
+
+A first-person note from the operator, when the hand-in has one, is drafted only from decisions on record and shown to the operator before it is committed.
 
 ## 6. Hand-in
 
