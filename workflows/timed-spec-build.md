@@ -81,11 +81,13 @@ One lead session (you, or the session you drive) runs three sub-agents. The test
 
 When the spec splits into modules and several builders work at once, each builder gets its own git worktree on a `build/<module>` branch, and `harness/scripts/land.sh` is the only way onto `main` (`land.sh --help`). Set its `land` block in `.agent-harness.json` before the first builder starts: how to list and run one test file, the setup command that starts the worktree's stack, and `app_paths`, so a docs or tests commit on `main` does not force every queued landing to retest.
 
-- **One stack and one port range per builder.** Each worktree's git-ignored `.env` sets its compose project name and host port. Every brief names the builder's ports and the ports that belong to other work (the integration stack on `main`, the load and security probes), so no agent stops or rebuilds a stack it does not own.
+- **One stack and one port range per builder.** `harness/scripts/new-worktree.sh <name> <port>` makes the worktree and its git-ignored `.env` with its own compose project name and host port. Every brief names the builder's ports and the ports that belong to other work (the integration stack on `main`, the load and security probes), so no agent stops or rebuilds a stack it does not own.
 - **Landings queue.** A landing can wait many minutes for the lock: builders run `land.sh` in the background and read its output, never under a short timeout. Record a baseline (`land.sh --baseline`) on `main` before the first landing, and again after the lead changes tests.
 - **Direct commits to `main` take the lock.** Anyone who commits app code straight to `main` in the main checkout does it under `land.sh --hold <command>`, and never leaves a shared file half-written there: a landing rebuilds from that checkout. Tests and docs commits need no lock.
 - **The lead never enters a planning mode that blocks edits while builders run.** In tools where it pauses the whole session, it pauses every sub-agent too, landings included. Write the plan as a file and ask for approval on it.
-- **A change that cuts across modules** gets one shared seam built and landed first; see `change-request`, "A change that cuts across modules".
+- **A landing others wait on goes first.** A shared seam, a fix to the gate itself, or a fix to a test file that is refusing other landings runs as `land.sh --urgent`: it goes to the front of the queue without interrupting the landing in progress. Ordinary feature landings never use it.
+- **A file that is intermittently red in the gate is its owner's first priority,** ahead of feature work: it refuses other builders' landings at random. The owner fixes the test or the code, and the lead says in the next brief which it was.
+- **A change that cuts across modules** gets one shared seam built and landed first; see `change-request`, "A change that cuts across modules". The seam lands alone, with `--urgent`, before its author builds anything on top of it; an author who keeps building the next piece on an unlanded seam keeps every other builder waiting. The lead asks for the seam's exported names the moment they are fixed and sends them to the waiting builders then, not when the seam lands.
 - **Model pairing.** A test writer never shares a model with the builder of the same module, so the two readings of the spec are independent.
 - **Write the test plan early.** Before the first module lands, write `docs/TEST-PLAN.md` from `load-pass`'s `assets/TEST-PLAN.template.md`, and run its load and security rows as modules land, on their own stack, not only at the end.
 
@@ -127,7 +129,8 @@ Run each, fix what it finds, and commit between them. With three agents, the own
 3. `compose-check` (lead session): fresh clone, `up --wait`, health 2xx, tear down. `--no-env` when graders get no `.env`.
 4. `docs-pass` (builder): README quick start that a stranger can follow, ARCHITECTURE with one diagram, DECISIONS including the change, FACTS where each claim names a passing test, checked with `check_facts.py`. Output: the docs and `FACTS.md`.
 5. `log-scrub` (lead session), when the session logs are part of the hand-in: `.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs` (or `scripts/export-logs.sh` in the harness repo), read the output, then run the secret scan over `logs/`. Last, because every later commit adds to the session.
-6. A last `git status` and a fresh-clone run of the README's own commands, on the pushed repo.
+6. Before the repo goes public: read the copied spec and every imported document (a brief, a template, pasted notes) for personal data of third parties, such as a person's own email address or phone number, and replace it with a neutral phrase ("the spec's author", "the support address"). `check-clean.sh` finds patterns, not every name, so this is a read, not only a scan.
+7. A last `git status` and a fresh-clone run of the README's own commands, on the pushed repo.
 
 ## 6. Hand-in
 
