@@ -102,6 +102,9 @@ For each problem solved along the way, skill `attempts-log` picks the strongest 
 
 ## Requirement changes
 
+For a product in operation, change requests also come from its signals: `signal-to-change.md`.
+
+
 When a requirement changes at any step, stop and run `change-request`: diff old and new, assess impact, update tests first, and record the change in `DECISIONS.md`. Then re-enter at step 1 for the changed requirements. Earlier review and acceptance results no longer cover the changed parts.
 
 ## One owner per sub-feature
