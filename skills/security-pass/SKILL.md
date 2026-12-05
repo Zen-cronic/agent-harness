@@ -28,6 +28,10 @@ Run what applies. Commands and install lines are in `references/tools.md`.
 | Python dependencies | `pip-audit` (or `pip-audit -r requirements.txt`, `pip-audit .`) | any known vulnerability |
 | Container image | `trivy image --severity HIGH,CRITICAL <image>` | high or critical with a fixed version |
 | Files, IaC and Dockerfiles | `trivy fs --scanners vuln,secret,misconfig .` | misconfig high or critical |
+| API input and contract (HTTP services) | `schemathesis run <openapi file> --url <base> -H "Authorization: Bearer $TOKEN_A" --checks all`, once per tenant | any 5xx, schema mismatch or stack trace |
+| Cross-tenant access (multi-tenant apps) | the project's own two-tenant matrix script (`references/tools.md`) | any cell that differs from the spec, or any change in the other tenant |
+
+Call these well-known tools rather than writing scanners of your own. Run scanner images by a pinned digest, never as `latest`. Replay every finding twice from a clean start before reporting it. A tool that sends code or responses to a paid or hosted service needs the owner's yes for each run. Details in `references/tools.md`.
 
 ## 2. Checks tools cannot do
 
