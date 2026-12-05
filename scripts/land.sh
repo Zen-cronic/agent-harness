@@ -32,6 +32,8 @@
 # release the lock and start the review of the landed range (scripts/review.sh), the range
 # taken under the lock. If main moved while the tests ran, the branch is rebased again and
 # tested again only when the move touched app code (land.app_paths), at most three rounds.
+# Such a landing's results come from the copy it tested: a red file there may already be fixed
+# on main, so check it against main's current copy before acting on it.
 # The script runs from a private copy, so a rebase that changes this file cannot change a run.
 #
 # Settings: the "land" block of ~/.config/agent-harness/<project>.json, else of the repo's
@@ -110,7 +112,7 @@ case "${1:-}" in
   --baseline) mode=baseline ;;
   --force) force=1 ;;
   --hold) mode=hold; shift; [ $# -gt 0 ] || usage_die "--hold needs a command to run" ;;
-  -h|--help) sed -n '2,50p' "$LAND_SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,52p' "$LAND_SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) usage_die "unknown argument $1" ;;
 esac
 
