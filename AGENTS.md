@@ -75,6 +75,7 @@ A background agent reads its brief once. A follow-up message reaches it only bet
 - **Branches:** work on local branches and push only `main` or a branch the human named. Delete a pushed branch from the remote once it is merged.
 - **Shared checkout:** another session may be committing in the same folder. Stage explicit paths only. Sync with `git pull --rebase --autostash`. If that conflicts on a file this agent did not touch, stop and hand back the command instead of resolving someone else's file.
 - **Where the result goes:** name the existing doc to update. A brief that only says "write a report" produces a new file.
+- **Waiting on a background job:** wait on its process id (`wait <pid>`, `kill -0 <pid>`), or on a file it writes when done, never by searching the process list for its command text: the search also matches the wait loop itself, and the job's end is never seen.
 - **Work beyond the brief:** an agent that starts anything its brief did not give it says so at once, so nobody else is given the same work. Before assigning a follow-up, ask the running agents whether anyone is already on it.
 - **What comes back:** the outcome, the checks run with their output, and anything unsure. The report is not shown to the human, so it must carry everything that matters.
 
