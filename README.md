@@ -26,6 +26,8 @@ cd agent-harness
 | Codex | `~/.agents/skills` | `~/.codex/agents/*.toml` |
 | OpenCode | `~/.claude/skills`, `~/.agents/skills` | |
 
+Notes on behaviour specific to one tool, such as Claude Code's session-wide plan mode, are in [tools/](tools/README.md).
+
 Links point into this clone, so `git pull` updates every tool. Hooks are registered by hand, below. A real folder (not a link) already in the way is moved to `~/.agents/skills-backup/<time>/`, never deleted.
 
 For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the agents into `.claude/agents` and `.codex/agents`, and hides the links with `.git/info/exclude`. `./install.sh unproject <repo-path>` removes them.
