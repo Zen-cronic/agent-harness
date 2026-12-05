@@ -75,6 +75,7 @@ A background agent reads its brief once. A follow-up message reaches it only bet
 - **Branches:** work on local branches and push only `main` or a branch the human named. Delete a pushed branch from the remote once it is merged.
 - **Shared checkout:** another session may be committing in the same folder. Stage explicit paths only. Sync with `git pull --rebase --autostash`. If that conflicts on a file this agent did not touch, stop and hand back the command instead of resolving someone else's file.
 - **Where the result goes:** name the existing doc to update. A brief that only says "write a report" produces a new file.
+- **Work beyond the brief:** an agent that starts anything its brief did not give it says so at once, so nobody else is given the same work. Before assigning a follow-up, ask the running agents whether anyone is already on it.
 - **What comes back:** the outcome, the checks run with their output, and anything unsure. The report is not shown to the human, so it must carry everything that matters.
 
 Who may start which verifier: the lead starts owners, reviewers and the acceptance judge. An owner of a sub-feature may start its own security, load and second-tool verifiers, against its own stack only, on a different model from itself (`workflows/feature-to-merge.md`, "One owner per sub-feature"). No verifier starts another agent.
