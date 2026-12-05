@@ -30,6 +30,22 @@ function loadCase(dir) {
   return { spec, caseSha256: hash(bytes) };
 }
 
+function checkAssertions(dir, receipt, spec) {
+  const bytes = read(dir, 'assertions.json');
+  requireEvidence(hash(bytes) === receipt.assertionsSha256, 'assertion digest mismatch');
+  const audit = JSON.parse(bytes);
+  requireEvidence(audit.caseSha256 === receipt.caseSha256 && audit.revision === receipt.revision &&
+    audit.run === receipt.run, 'wrong assertion audit');
+  requireEvidence(audit.complete === true && Array.isArray(audit.comparisons), 'incomplete assertion audit');
+  const relevant = audit.comparisons.filter(row => {
+    requireEvidence(typeof row.caseSha256 === 'string' && /^[0-9a-f]{64}$/.test(row.caseSha256) &&
+      identifier(row.test) && typeof row.expected === 'string' && typeof row.actual === 'string',
+      'incomplete assertion comparison');
+    return row.caseSha256 === receipt.caseSha256 && row.expected === spec.runtime;
+  });
+  return relevant.length > 0 && relevant.every(row => row.actual === row.expected) ? 'match' : 'gap';
+}
+
 function loadRun(dir, { spec, caseSha256 }) {
   const bytes = read(dir, 'receipt.json');
   const receipt = JSON.parse(bytes);
@@ -43,7 +59,9 @@ function loadRun(dir, { spec, caseSha256 }) {
     requireEvidence(hash(observed) === receipt[field + 'Sha256'], 'artifact digest mismatch');
     return observed.equals(Buffer.from(spec[field])) ? 'match' : 'gap';
   }
-  return { receipt, digest: hash(bytes), runtime: compare('runtime'), docs: compare('docs') };
+  const verdicts = { runtime: compare('runtime'), docs: compare('docs') };
+  if (Object.hasOwn(receipt, 'assertionsSha256')) verdicts.assertions = checkAssertions(dir, receipt, spec);
+  return { receipt, digest: hash(bytes), verdicts };
 }
 
 function main(args) {
@@ -58,13 +76,15 @@ function main(args) {
   if (args.length === 6) {
     const original = loadRun(originalDir, sealed);
     requireEvidence(original.digest === originalDigest, 'wrong original receipt');
-    requireEvidence(original.runtime === 'gap' || original.docs === 'gap', 'original gap missing');
+    requireEvidence(Object.hasOwn(original.verdicts, 'assertions') === Object.hasOwn(current.verdicts, 'assertions'),
+      'assertion audit required on both runs');
+    requireEvidence(Object.values(original.verdicts).includes('gap'), 'original gap missing');
     requireEvidence(original.receipt.revision !== revision && original.receipt.run !== current.receipt.run,
       'new execution required');
     requireEvidence(identifier(fixOwner) && current.receipt.observer !== fixOwner, 'independent verifier required');
   }
-  console.log(`runtime=${current.runtime} docs=${current.docs}`);
-  return current.runtime === 'match' && current.docs === 'match' ? 0 : 1;
+  console.log(Object.entries(current.verdicts).map(([name, verdict]) => `${name}=${verdict}`).join(' '));
+  return Object.values(current.verdicts).includes('gap') ? 1 : 0;
 }
 
 try {

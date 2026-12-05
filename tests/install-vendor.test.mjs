@@ -2,16 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, mkdirSync, readdirSync, lstatSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, mkdirSync, readdirSync, lstatSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, fixture, sh } from './helpers.mjs';
 
 const script = path.join(ROOT, 'install.sh');
 
-function vendor(t, ...args) {
-  const home = path.join(t.base, 'home');
+function vendor({ base, installer = script }, ...args) {
+  const home = path.join(base, 'home');
   mkdirSync(home, { recursive: true });
-  return spawnSync('bash', [script, 'vendor', ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home } });
+  return spawnSync('bash', [installer, 'vendor', ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home } });
 }
 
 // Every path under dir (relative), skipping .git
@@ -95,6 +95,31 @@ test('vendor --dry-run writes nothing', () => {
   } finally {
     t.cleanup();
   }
+});
+
+test('a custom profile must include the checker skill when it ships the conformance workflow', t => {
+  const project = fixture();
+  t.after(project.cleanup);
+  const source = path.join(project.base, 'harness-source');
+  mkdirSync(path.join(source, 'profiles'), { recursive: true });
+  const installer = path.join(source, 'install.sh');
+  copyFileSync(script, installer);
+  for (const name of ['skills', 'workflows', 'agents', '.claude', 'AGENTS.md', 'CLAUDE.md', 'templates', 'hooks', 'scripts']) {
+    symlinkSync(path.join(ROOT, name), path.join(source, name));
+  }
+  const profile = path.join(source, 'profiles', 'custom.txt');
+  // No workflow entries selects all workflows, including the conformance loop.
+  for (const selection of ['workflow:spec-conformance-loop\n', '']) {
+    writeFileSync(profile, 'docs-pass\n' + selection);
+    const r = vendor({ ...project, installer }, project.repo, 'custom');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /spec-conformance-loop requires spec-to-tests/);
+    assert.deepEqual(walk(project.repo), ['README.md']);
+  }
+  writeFileSync(profile, 'docs-pass\nworkflow:team-update\n');
+  const other = vendor({ ...project, installer }, project.repo, 'custom', '--dry-run');
+  assert.equal(other.status, 0, other.stderr);
+  assert.doesNotMatch(other.stdout, /would copy .*spec-to-tests/);
 });
 
 test('vendor refuses the home folder, a global tool folder and a folder that is not a git repo', () => {
