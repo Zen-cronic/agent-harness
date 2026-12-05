@@ -18,7 +18,7 @@ Rows are the parts of the product, grouped under the project's own scoring or ac
 | Second tool | the committed scripts and report of the second tool's run |
 | Acceptance | the acceptance judge's run on the spec section, committed |
 | Conformance | a conformance round that covered the part |
-| Docs | the README, API description and architecture lines for the part |
+| Docs | the README, API description and architecture lines for the part, kept current by the docs-keeper loop (`docs-keeper-loop.md`) |
 | Regression tests | a test for each confirmed finding on the part |
 
 Each cell is a verified path (a file, a commit, a log row; the agent opens it and checks it says what the cell claims), or `GAP`. A cell whose evidence exists only in a chat, a scratch folder or a session is `GAP`: evidence that lives only in a session does not exist. An empty or failed review file means the range is unreviewed.

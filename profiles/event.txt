@@ -15,6 +15,7 @@ workflow:feature-to-merge
 workflow:review-after-change
 workflow:spec-conformance-loop
 workflow:coverage-audit
+workflow:docs-keeper-loop
 agent:reviewer
 agent:test-writer
 agent:acceptance-judge

@@ -40,6 +40,10 @@ Updated 2026-12-05. Run the first round immediately. For the default interval, u
 
 For `workflows/signal-to-change.md`, Claude Code reaches an error tracker, product analytics or a tracing backend through an MCP connector the owner has added (`claude mcp add`, or a connector in the account) or a command line client run from Bash. Give the reading agent read-only credentials, and allow only the read tools of each connector. The `product-signals` skill names read-only routes for two common tools.
 
+## Scheduling the docs-keeper tick
+
+Same facility as the conformance tick: `/loop 15m resume the docs keeper if it is idle; tell it what landed and which branches are in the landing gate`. Cancel it after the last round at the feature freeze.
+
 ## Calling Codex as the second tool
 
 An owner running in Claude Code calls the Codex CLI for its independent contract and concurrency test (`workflows/feature-to-merge.md`, "One owner per sub-feature"). Flags checked against `codex exec --help` (codex-cli 0.174):
