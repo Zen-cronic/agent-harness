@@ -24,7 +24,7 @@ All project code, Docker files included, is written during the build. The skills
 
 ## Event mode: solo, on `main`, graded from the repo
 
-When one person builds alone against the clock and the result is cloned and scored from the repo, work happens on `main`. There is no branch, no PR and no human merge, and the `reviewer` and `acceptance-judge` agents are optional (use them when a gate has time to spare). What replaces the PR is the gate: every commit is green, and every green commit is pushed.
+When one person builds alone against the clock and the result is cloned and scored from the repo, work happens on `main`. There is no branch, no PR and no human merge. The `acceptance-judge` agent is optional (use it when a gate has time to spare); code review is not, and follows `review-after-change.md`. What replaces the PR is the gate: every commit is green, and every green commit is pushed.
 
 Before the clock starts:
 
@@ -73,7 +73,7 @@ One lead session (you, or the session you drive) runs three sub-agents. The test
 - The test writer commits its tests before the builder reads them, and the builder reads only committed tests (`git log -- tests/` shows them), so the history shows tests first. The ship gate lets a commit of `tests/` and `docs/TRACE.md` alone through without running the tests (`commands.test_paths`).
 - One owner for the running stack: the builder. The test writer may run its black-box tests against the live app, but only once the builder says the stack is up; otherwise it only checks that its files load. Give the builder its own compose project name for rebuilds if both need a stack.
 - Do not parallelise the review and fix loop, the change triage (the lead session reads the change first and decides the open questions, about ten minutes, then both agents start again as at kickoff), or anything in a shared file.
-- Review after every green phase, and after every fix to authentication, money or serialization code: a fix can open a new hole. Confirm each finding by hand (a curl or a test) before briefing a fix; the test writer adds a regression test, the builder fixes it.
+- Review every significant landing, and every fix to authentication, money or serialization code, as `review-after-change.md` says: a fix can open a new hole. Confirm each finding by hand (a curl or a test) before briefing a fix; the test writer adds a regression test, the builder fixes it.
 - **A fix brief carries the finding and the constraint, never a design.** "Anyone can lock out any user by email; the owner must still log in from another address" lets the builder choose; "limit per email, never per IP" was a design, and it was the bug.
 - Budget the lead session: about ten relays over the day (start agents, read reports, confirm findings, brief fixes, release the change), 30 to 60 minutes in all.
 
@@ -93,6 +93,10 @@ Before any feature: a health route, one passing test, `.env.example`, a compose 
 - `spec-to-tests`: number the requirements, add the derived cases graders usually test (validation, status codes, error shape, auth, idempotency, concurrency), write them failing, start `docs/TRACE.md`.
 - Build one requirement at a time with the loop in `feature-to-merge.md` (in event mode, without its branch, PR and merge steps). Commit on every green checkpoint with a small conventional commit, and push it. Keep the retry cap and `ATTEMPTS.md`.
 - Every hour or so: full tests, the secret scan and `compose-check`. A red checkpoint is fixed before new work starts.
+
+### Review each landing
+
+Each green commit that is a significant change starts an independent review as it lands: `harness/scripts/review.sh <last reviewed commit>` (or the `reviewer` agent), from a model that did not write it. What counts, which reviewer, and what happens to a finding are in [review-after-change.md](review-after-change.md).
 
 ## 4. The change partway through
 
