@@ -77,14 +77,17 @@ A background agent reads its brief once. A follow-up message reaches it only bet
 - **Where the result goes:** name the existing doc to update. A brief that only says "write a report" produces a new file.
 - **What comes back:** the outcome, the checks run with their output, and anything unsure. The report is not shown to the human, so it must carry everything that matters.
 
+A significant change is not done until an independent review of it has been started, whoever made it: a sub-agent, a background agent or this session. What counts and who reviews are in `workflows/review-after-change.md`.
+
 ## Workflows
 
 - `workflows/feature-to-merge.md`: spec, tests, build loop, checks, independent review, commits, PR, human merge.
 - `workflows/analytics-to-decision.md`: product analytics and errors become a ranked fix list, and the top item becomes a spec.
 - `workflows/team-update.md`: commits, PR write-up, team message, team brief or standup.
+- `workflows/review-after-change.md`: every significant change is reviewed as it lands by a model that did not write it; findings are reproduced, fixed with a regression test and logged.
 - `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs. Its time boxes cover a solo timed event.
 
-**Event mode.** In a solo timed event graded from the repo, work happens on `main`: no branch, no PR, no human merge, and the reviewer and acceptance steps are optional. Every commit is green (the ship gate enforces it) and is pushed once green. Force-pushes and history rewrites stay forbidden.
+**Event mode.** In a solo timed event graded from the repo, work happens on `main`: no branch, no PR, no human merge, the acceptance step is optional, and code review follows `workflows/review-after-change.md`. Every commit is green (the ship gate enforces it) and is pushed once green. Force-pushes and history rewrites stay forbidden.
 
 ## Agents
 
