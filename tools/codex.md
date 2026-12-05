@@ -18,3 +18,7 @@ cd <empty working folder> && claude -p "<brief: the spec section, the base URL, 
 ## Scheduling the conformance loop's tick
 
 BLANK, to fill in from a real run: how a Codex session runs a recurring tick that resumes an agent, or which outside scheduler to use instead.
+
+## Reaching signal sources
+
+BLANK, to fill in from a real run: how a Codex session reaches an error tracker, product analytics or a tracing backend (MCP servers in its config, or command line clients), and how to keep that access read-only.
