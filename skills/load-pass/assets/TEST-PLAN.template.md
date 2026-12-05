@@ -21,7 +21,7 @@ Each builder invokes a different harness when available, otherwise a separate ag
 | Gate | Every landing | `land.sh` or the ship gate | Every test file, including small concurrency tests |
 | Code review | Every significant landing | `review.sh` or the `reviewer` agent | The landed range |
 | Milestone execution | Each runnable milestone, then again at integrated freeze | Builder invokes its executor on an isolated fixture | Functional read-back, defensive permission or invariant check, bounded concurrency and throughput |
-| Independent black-box run | Midway and at the freeze | A second model family, given only the spec and the base URL | Its own contract and concurrency scripts |
+| Independent black-box run | Midway and at the freeze | A second model family, given only the spec and the base URL | Its own contract and concurrency scripts. Any case it declines is listed here with the named assertion in another run that covers it, and that run's result |
 | Integrated acceptance | After the individual gates, on the freeze revision | Independent executor, then `acceptance-judge` when used | One caller journey across the subfeatures with final state read-back |
 | Final | At the freeze | All of the above in full, then `compose-check` | The hand-in criteria below |
 

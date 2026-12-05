@@ -4,7 +4,7 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 
 - **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, stop when an action is blocked instead of routing around it, and the checks to run before "done". It also says how to brief another agent (limits up front, the doc to update, what to report).
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
-- **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop, a team-update loop, a review after every significant change, a spec conformance loop on a timer, and a timed spec build (one day, a mid-build requirement change, scored on hidden tests, security, load and docs).
+- **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop, a team-update loop, a review after every significant change, a spec conformance loop on a timer, a signal-to-change loop for a product in operation, and a timed spec build (one day, a mid-build requirement change, scored on hidden tests, security, load and docs).
 - **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool and never see the conversation.
 - **Hooks** in `hooks/`: a ship gate blocks `git commit` and `git push` while tests fail or a secret is staged, denies edits that weaken lint, test or CI config, and asks before destructive commands. A done check stops a turn from ending on failing tests or a "done" with no check output. Two more save a checkpoint before a compaction and re-send the hard rules after it.
 - **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. Free checks run in CI and paid runs are opt-in.
@@ -39,7 +39,7 @@ To commit the harness with a project, so a clone of that repo contains it (a gra
 ./install.sh vendor <repo-path> [profile]              # profile defaults to "event"
 ```
 
-It copies real files, never links: the profile's skills into `.claude/skills` (and `.agents/skills` with `--codex`), its agents into `.claude/agents`, `AGENTS.md` and `CLAUDE.md`, the hooks, `compose-check.sh`, `check-clean.sh`, `review.sh`, `land.sh`, `new-worktree.sh` and the profile's workflows into `harness/`, a `.claude/settings.json` that registers the hooks by `$CLAUDE_PROJECT_DIR` paths, a repo-local `.agent-harness.json` with the check commands, and `harness/HARNESS_VERSION` with the commit they came from (from git, or `--commit <sha>` when copying from an archive). It writes nothing if any of those already exist (`--force` replaces them), never writes outside the repo, and never copies app files: Dockerfiles, compose files and app code are written for each project. The `event` profile (`profiles/event.txt`) picks the skills for a timed build scored from the repo, sets a 180-second test timeout, starts the compose stack before each test run (`test_setup`), lets a commit of only `tests/` and `docs/TRACE.md` through while those tests fail (`test_paths`), and starts `compose-check` without a `.env`.
+It copies real files, never links: the profile's skills into `.claude/skills` (and `.agents/skills` with `--codex`), its agents into `.claude/agents`, `AGENTS.md` and `CLAUDE.md`, the hooks, `compose-check.sh`, `check-clean.sh`, `review.sh`, `land.sh`, `new-worktree.sh`, `check-doc-links.mjs` and the profile's workflows into `harness/`, a `.claude/settings.json` that registers the hooks by `$CLAUDE_PROJECT_DIR` paths, a repo-local `.agent-harness.json` with the check commands, and `harness/HARNESS_VERSION` with the commit they came from (from git, or `--commit <sha>` when copying from an archive). It writes nothing if any of those already exist (`--force` replaces them), never writes outside the repo, and never copies app files: Dockerfiles, compose files and app code are written for each project. The `event` profile (`profiles/event.txt`) picks the skills for a timed build scored from the repo, sets a 180-second test timeout, starts the compose stack before each test run (`test_setup`), lets a commit of only `tests/` and `docs/TRACE.md` through while those tests fail (`test_paths`), and starts `compose-check` without a `.env`.
 
 Or copy only `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it the same rules.
 
@@ -147,6 +147,12 @@ flowchart LR
   fix --> land
   verify --> log[Row in the review log]
 ```
+
+### Signal to change
+
+[workflows/signal-to-change.md](workflows/signal-to-change.md)
+
+For a product in operation. A read-only agent reads an error tracker, product analytics and traces over a fixed window, compares it with the previous one, and writes findings with their queries and numbers, each proposing an update, a new feature or a removal. A person approves each one as a change request; it is then built through the usual workflows, and the same question is asked again after release. Removals wait for a second measurement. Brief template: `templates/signal-reader-brief.md`.
 
 ### Spec conformance loop
 

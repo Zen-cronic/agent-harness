@@ -52,7 +52,7 @@ Read the code for each item and point at the test that covers it. No test means 
 
 ## After a change request
 
-A change to the spec gets its own security rows before its code is written (the "Change request" section of `docs/TEST-PLAN.md`): an authorization matrix for the new roles including sideways and upward access, object references to the new resources across tenants, mass assignment on the new routes, every way the change could be used to gain access, cost of bad input, and isolation of anything it makes per-user. Extend the two-tenant matrix script and the fuzzer's OpenAPI file while the change is built. When it lands, and again at the freeze, run by a different model or tool from the one that wrote it: the base security rows once on the changed code, then the change's rows.
+A change to the spec gets its own security rows before its code is written (the "Change request" section of `docs/TEST-PLAN.md`): an authorization matrix for the new roles including sideways and upward access, object references to the new resources across tenants, mass assignment on the new routes, every way the change could be used to gain access, cost of bad input, and isolation of anything it makes per-user. Include each earlier feature's permission rules applied to the new feature's data, listed explicitly: every existing role, scope and visibility rule, asked of every new record and route. Holes appear where two features meet, and neither feature's own tests look there. Extend the two-tenant matrix script and the fuzzer's OpenAPI file while the change is built. When it lands, and again at the freeze, run by a different model or tool from the one that wrote it: the base security rows once on the changed code, then the change's rows.
 
 ## 3. Report
 

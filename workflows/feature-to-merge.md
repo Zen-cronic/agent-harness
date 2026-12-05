@@ -136,6 +136,9 @@ For each problem solved along the way, skill `attempts-log` picks the strongest 
 
 ## Requirement changes
 
+For a product in operation, change requests also come from its signals: `signal-to-change.md`.
+
+
 When a requirement changes at any step, stop and run `change-request`: diff old and new, assess impact, update tests first, and record the change in `DECISIONS.md`. Then re-enter at step 1 for the changed requirements. Earlier review and acceptance results no longer cover the changed parts.
 
 ## One owner per sub-feature
@@ -153,7 +156,7 @@ Use this handoff with the [ownership and isolation rules](#assign-subfeatures-an
 **The owner:**
 
 1. Reads the spec section and the recorded readings.
-2. Writes its scenarios into the test plan (`docs/TEST-PLAN.md`: performance, correctness under load, security), before or while building.
+2. Writes its scenarios into the test plan (`docs/TEST-PLAN.md`: performance, correctness under load, security), before or while building. The security scenarios list, by name, each earlier feature's permission rules applied to this feature's data (who may see, change or act on each new record under the roles and scopes that already exist): holes appear where two features meet, and neither feature's own tests look there.
 3. Builds against black-box tests written from the spec by a different model (`test-writer`), audited against the spec text by another tool before they are trusted (`spec-to-tests`, step 6), with the build loop above.
 4. Calls a separate executor for the [three runtime checks](#execute-each-runnable-milestone) on each runnable milestone and on the pinned integration build in its assigned slot. Follow the [harness and vendor requirements](#assign-subfeatures-and-shared-resources). Give the executor the spec section, case IDs, target revision, entry point, fixture, commands, limits and expected outcomes. It returns its own measurements. Verify that the executor and builder meet the required model and vendor separation.
 5. Reproduces each finding before fixing it, fixes it with a test that fails first, and reports every finding with its ruling (fix, record as a decision, skip), as in `review-after-change.md`.
@@ -164,7 +167,7 @@ Updated 2026-12-05. Run the [spec conformance loop](spec-conformance-loop.md) al
 
 **Cautions.**
 
-- A refusal closes that execution path. Record the blocked case, keep its gate open and continue independent permitted work.
+- A refusal closes that execution path. Record the blocked case, keep its gate open and continue independent permitted work. If another permitted run covers the case, map its case ID to the named assertion and that run's result in the test plan. Credit the executor that ran it.
 - Start the second tool in the background with input from the null device and output to a file, and check that the file grows; a job that writes nothing for many minutes is stopped and restarted.
 - An owner keeps its work recoverable, so a fresh agent can take over: it commits on its branch often, saves a patch before a risky step, and ends each report with exact resume steps.
 
