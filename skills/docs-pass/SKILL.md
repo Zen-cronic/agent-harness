@@ -13,7 +13,7 @@ Docs that a new person can follow, and claims a reader can check. `<skill>` is t
 - **A claim with no test is removed or rewritten** as an aim ("designed to"), or a test is added through `spec-to-tests`.
 - **Setup steps are run, not imagined.** Follow the README's quick start from a fresh clone (`compose-check` does this for Docker projects) and fix what fails.
 - **Diagrams match the code.** Every box in a diagram is a real service, module or store you can point to. Delete boxes with no job.
-- **No secrets, internal hostnames, personal data or private links** in docs. Use placeholders.
+- **No secrets, internal hostnames, personal data or private links** in docs. Use placeholders. Before a repo goes public, read the copied spec and every imported document for third parties' personal data (a person's own email address or phone number in a brief) and replace it with a neutral phrase such as "the spec's author"; a pattern scan does not find every name.
 - Plain words, short sentences, no decorative arrow glyphs in prose (Mermaid arrows inside diagrams are fine).
 
 ## Steps
