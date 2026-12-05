@@ -8,6 +8,8 @@ Why the project is the way it is. Newest first. Never rewrite an entry; add a ne
 - **Why:** <the reason, the constraint, who asked (as a role)>
 - **Alternatives considered:** <option, and why not> (one line each)
 - **Consequences:** <what this makes easier and harder>
+- **Readers who disagree:** <for a reading of an ambiguous sentence: each independent reader that read it otherwise (a second implementation, a test audit, the acceptance judge, a review), with the date; or "none yet">
+- **What would reverse it:** <the evidence that would change this decision>
 - **Status:** accepted | proposed | superseded by <date and title>
 
 ## YYYY-MM-DD: Requirement change: <short title>

@@ -52,6 +52,7 @@ When the change holds several sub-features that could each be landed or left out
 
 - **List the tests a reader could write from it,** then choose the behaviour that passes the most of them. Record the list and the choice in `DECISIONS.md`.
 - **When two independently built implementations of the same spec exist** (another team's, a second model's), compare how each read the sentence before deciding. Agreement of independent readers is evidence; a disagreement is a question to settle, not a coin toss.
+- **Count the readers.** Each time an independent reader (a second implementation, an outside test audit, the acceptance judge, a per-landing review) reads a recorded sentence differently, add it to the decision's "Readers who disagree" line. When three independent readers agree against a decision, change it, unless the spec's own words settle it the other way; then quote those words in the entry. Each entry says what evidence would reverse it.
 - **An independent acceptance run that reads only the spec** (the `acceptance-judge` agent, or a second model family) runs early enough to act on, not only at the freeze. The readings it reports as open are triaged like review findings: verify, then fix, record as a decision with its reason, or skip.
 
 ### A change that cuts across modules
