@@ -71,8 +71,8 @@ Write it from the spec and the scoring notes, not from the code: it says what mu
 **Evidence that lives only in a session does not exist.**
 
 - Every finding marked P0 or P1 gets a recorded verdict in the review log within the same hour: fixed (commit and test), ruled (decision row), refuted (file and line), duplicate (of which), or open. A ruling made in chat and not written down is open.
-- An empty or failed review file means the range is unreviewed. Start the review again.
-- Every verification run (acceptance, conformance, second tool, security, load) commits its scripts and a short report to the repository before it counts. Scripts in a scratch folder are not evidence.
+- An empty, failed or refused review means the range is unreviewed. Have a different model review that range.
+- Every verification run (acceptance, conformance, second tool, security, load) commits its scripts and a short report to the repository as it finishes, not at the end, before it counts. Scripts in a scratch folder are not evidence.
 - The review log is brought up to date by a triage agent on a timer while the build runs, not at the end.
 
 **When to stop reviewing a module in rounds.** Review, fix and review again while reviews keep producing findings the verifier can reproduce. When a round's findings stop being reproducible, or are only questions and low-severity items, stop the rounds for that module and move the review effort to modules with fresh landings.
@@ -82,6 +82,6 @@ Write it from the spec and the scoring notes, not from the code: it says what mu
 - At most one review per landing per reviewer. A range that only rebases commits already reviewed is not reviewed again.
 - A review never blocks a commit; the ship gate and the checks do that. A confirmed P0 or P1 finding blocks the merge or the hand-in until it is fixed or the human accepts it in writing.
 - When one reviewer is unavailable (no `codex` CLI, `review.sh` exits 2; no Claude sub-agents, or a quota is spent), the other covers every landing, and the review log says which reviewer ran. When neither is available, the main session reviews in a fresh context with only the diff and the spec, and labels it a self-review.
-- Keep a list of every review and verifier report that is expected, and check it at every check-in: a report nobody reads is the same as no review.
+- Every review is read within minutes of being written, by the main session or by a triage agent on a timer, and each serious finding is routed to its owner with a constraint at once. Keep a list of every review and verifier report that is expected, and check it at every check-in: a report nobody reads is the same as no review.
 - When reports arrive faster than the main session can read them, a read-only triage agent sorts them (duplicate, already ruled, part of work in progress, fix now, fix if cheap, record) and the main session rules on its sorted list.
 - Budget: a review of one landing should take minutes. Review a range of landings at once when they come faster than reviews finish, but never skip one.
