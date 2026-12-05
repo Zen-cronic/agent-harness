@@ -35,14 +35,24 @@ jobs:
           out="$(docker compose config --quiet 2>&1)" || { printf '%s\n' "$out"; exit 1; }
           if printf '%s\n' "$out" | grep -i 'variable is not set'; then exit 1; fi
 
-      - name: docker compose up
-        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Build the images
+        run: docker compose build
 
-      - name: Health route answers
+      - name: Start, and time readiness against the spec's limit
+        # Timed from `up` to the first healthy answer, after the build, so the number is the
+        # start time a reader sees. Waiting for health alone proves it starts, not in time.
         run: |
-          for i in $(seq 1 60); do
-            if curl -fsS <health URL>; then echo; exit 0; fi
-            sleep 2
+          limit=<seconds the spec allows>
+          start=$(date +%s)
+          docker compose up -d
+          for i in $(seq 1 "$((limit * 2))"); do
+            if curl -fsS <health URL> >/dev/null 2>&1; then
+              took=$(( $(date +%s) - start ))
+              echo "ready in ${took}s (limit ${limit}s)"
+              [ "$took" -le "$limit" ] || { echo "slower than the spec allows"; exit 1; }
+              exit 0
+            fi
+            sleep 1
           done
           echo "health did not answer"; exit 1
 
