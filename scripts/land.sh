@@ -224,7 +224,7 @@ acquire_lock() {
 }
 
 if [ "$mode" = hold ]; then
-  [ "$top" = "$primary" ] && [ "$branch" = "$main" ] || usage_die "--hold runs only in the main checkout on $main"
+  if [ "$top" != "$primary" ] || [ "$branch" != "$main" ]; then usage_die "--hold runs only in the main checkout on $main"; fi
   acquire_lock "$main (--hold $*)"
   cd "$start_dir"
   exec 3<&0
@@ -236,9 +236,9 @@ if [ "$mode" = hold ]; then
 fi
 
 if [ "$mode" = baseline ]; then
-  [ "$top" = "$primary" ] && [ "$branch" = "$main" ] || usage_die "--baseline runs only in the main checkout on $main"
+  if [ "$top" != "$primary" ] || [ "$branch" != "$main" ]; then usage_die "--baseline runs only in the main checkout on $main"; fi
 else
-  [ -n "$branch" ] && [ "$branch" != "$main" ] || usage_die "run from a worktree on a build branch, not from $main"
+  if [ -z "$branch" ] || [ "$branch" = "$main" ]; then usage_die "run from a worktree on a build branch, not from $main"; fi
   [ "$top" != "$primary" ] || usage_die "run from a worktree, not from the main checkout"
   [ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit your changes first: tracked files are modified"
 fi
@@ -286,7 +286,7 @@ regressions() {
   [ -f "$gate/green.txt" ] || return 0
   local blob path
   while read -r blob path; do
-    [ -n "$path" ] && [ -f "$path" ] || continue
+    if [ -z "$path" ] || [ ! -f "$path" ]; then continue; fi
     [ "$(git hash-object "$path")" = "$blob" ] || continue
     if grep -qxF "fail $path" "$run/results.txt"; then printf '%s\n' "$path"; fi
   done < "$gate/green.txt"
