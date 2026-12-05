@@ -148,6 +148,12 @@ flowchart LR
   verify --> log[Row in the review log]
 ```
 
+### Docs-keeper loop
+
+[workflows/docs-keeper-loop.md](workflows/docs-keeper-loop.md)
+
+While a build runs, one docs agent is resumed every 15 to 20 minutes. It reads what landed, keeps the README a short index and the detailed index complete, fixes every broken pointer, takes counts and status only from the code and the landing log, and commits only docs. It holds off files a waiting branch also changes. Brief template: `templates/docs-keeper-brief.md`.
+
 ### Coverage audit
 
 [workflows/coverage-audit.md](workflows/coverage-audit.md)
