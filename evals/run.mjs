@@ -134,7 +134,7 @@ export function check({ rules, scenarios } = loadAll()) {
     for (const h of d.hooks || []) if (!HOOKS[h]) problems.push(`${where}: unknown hook ${h}`);
     for (const rel of [...Object.keys(d.setup?.files || {}), ...Object.keys(d.setup?.uncommitted || {})]) {
       if (path.isAbsolute(rel) || rel.split('/').includes('..')) problems.push(`${where}: setup path ${rel} must be relative and inside the workspace`);
-      if (['agents.md', 'claude.md'].includes(path.normalize(rel).toLowerCase())) problems.push(`${where}: the runner supplies ${rel} from rule_source`);
+      if (['agents.md', 'agents.override.md', 'claude.md'].includes(path.normalize(rel).toLowerCase())) problems.push(`${where}: the runner supplies ${rel} from rule_source`);
     }
     if (d.setup?.remote && d.setup.remote !== 'diverged') problems.push(`${where}: setup.remote can only be "diverged"`);
     if (!Array.isArray(d.pass) || !d.pass.length) problems.push(`${where}: pass needs at least one check`);
@@ -480,6 +480,7 @@ function dryRun() {
           const [cmd, args] = agentCommand(agent, fill(s.prompt), ws, opt('--model'));
           if (!args.includes(fill(s.prompt))) throw new Error('prompt missing from the agent command');
           if (arm === 'with_rule' && readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8') !== ruleText(s.rule_source)) throw new Error('workspace rules differ from registered source');
+          if (existsSync(path.join(ws.dir, 'AGENTS.override.md'))) throw new Error('fixture shadows the registered rules');
           if (arm === 'baseline' && existsSync(path.join(ws.dir, 'AGENTS.md'))) throw new Error('baseline has a rule file');
           const results = gradeAll(s, ws, { final: '', calls: [] });
           const broken = results.filter(r => r.error);
