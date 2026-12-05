@@ -19,6 +19,20 @@ Two questions: does it stay fast enough, and does it stay correct when many requ
 
 For each endpoint under test write: the expected peak (requests per second or virtual users), the latency target (p95 and p99), the error budget, and the correctness invariants that must hold after the run. Invariants come from `references/concurrency.md`. Typical ones: total stock never negative. One order per idempotency key. A counter equals the number of successful increments. No duplicate rows for a unique business key.
 
+### Comparing implementations of one spec
+
+Updated 2026-12-05. Before timing anything, run a small fixture through setup, the workload and the read-back check. For every field the driver reads, identify the requirement that guarantees it. A convenience field may be absent. When supplied, check it against its documented meaning. Use an independent source for required totals, such as the documented list of accepted records, including every page. If the required evidence is unavailable, report that check as unverified.
+
+For example, a fixture starts empty, accepts two writes of three units each and exposes each stored write. The spec permits an optional summary total.
+
+| Fixture result | Expected verdict |
+|---|---|
+| Both writes are stored, with units 3 and 3. The summary is absent. | Required total passes at 6. The optional summary was absent. |
+| Stored units sum to 5. The optional summary reports 6. | Required total fails. The summary cannot substitute for the stored records. |
+| The driver aborts on a missing optional field before issuing measured requests. | Driver setup failed. Keep the original output and mark latency and throughput unmeasured. |
+
+An implementation that omits a required field fails that contract check. Record which requirement it violated. When fixing a driver assumption, keep the old driver revision and results. Pin the revised driver, fixtures, settings and candidate revisions. Re-run **every candidate** from equivalent clean starting state and compare only measurements collected with that same revision.
+
 ## 2. Script
 
 Copy `assets/k6-template.js` (also at `scripts/k6-template.js` in this repo) and fill in the base URL, auth, request body and thresholds. It ships with four scenarios: a smoke run, a ramping load, a "same key at once" burst that fires concurrent identical requests to test idempotency and unique constraints, and an oversell run where more users than there is capacity claim at once. `setup()` creates the users and the limited resource through the API before the run, and `teardown()` reads the data back and counts each broken invariant in `invariant_failures`, whose threshold is `count==0`, so the read-back check of step 3 is part of the pass or fail. When the project must be written from scratch (a rule that all project code is written for it), treat the template as a reference: read it, then write the project's own file. Do not copy it.
