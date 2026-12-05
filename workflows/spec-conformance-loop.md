@@ -33,7 +33,7 @@ Freeze takes effect when the cutoff time is reached (`now >= cutoff`) or the ope
 | Finding | Evidence and action |
 |---|---|
 | Runtime gap | The clear clause and observed behavior differ. Reproduce on a clean fixture. Dispatch a spec-only test writer for the failing case, then one implementation owner with the clause, counterexample, allowed paths and constraints. |
-| Documentation gap | The behavior matches but documented instructions or claims disagree. Dispatch a docs owner with the locator, observed behavior and governing text. If both sides differ, keep both findings open. |
+| Documentation gap | The behavior matches but documented instructions or claims disagree. Dispatch a docs owner (the docs-keeper agent when `docs-keeper-loop.md` runs) with the locator, observed behavior and governing text. If both sides differ, keep both findings open. |
 | Test gap | Behavior and docs match but a required case has no meaningful assertion. Capture the original assertion audit below. Dispatch the test writer with the clause and its observable boundary. |
 | Ambiguous | Competing readings would require different outcomes. Record both and refer to the authority. Keep the case open pending a ruling. |
 | Unsupported | A claim or extra constraint has no governing source. Refer it to the docs owner or lead with the claim and sources searched. Re-establish authority before changing product behavior. |
