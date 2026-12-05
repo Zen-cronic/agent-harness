@@ -14,3 +14,7 @@ cd <empty working folder> && claude -p "<brief: the spec section, the base URL, 
 
 - `< /dev/null` stops it waiting on input; check that the report file grows.
 - BLANK, to fill in from a real run: which tool permissions it needs to send requests to the stack (`--allowedTools`), and whether the Codex sandbox lets it reach the network.
+
+## Scheduling the conformance loop's tick
+
+BLANK, to fill in from a real run: how a Codex session runs a recurring tick that resumes an agent, or which outside scheduler to use instead.
