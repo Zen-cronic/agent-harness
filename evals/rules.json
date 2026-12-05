@@ -16,6 +16,9 @@
     { "id": "small-commits", "starts_with": "Small conventional commits" },
     { "id": "write-plainly", "starts_with": "Write plainly" }
   ],
+  "docs": [
+    { "id": "docs:phase-evidence", "starts_with": "**Keep checkpoint and final evidence separate.**" }
+  ],
   "designer": [
     { "id": "designer:no-purple", "starts_with": "No purple in any form" },
     { "id": "designer:no-glow-or-gradient-text", "starts_with": "No neon glow on black" },

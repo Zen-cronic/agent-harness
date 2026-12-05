@@ -17,7 +17,7 @@ Only what your brief lists: the spec or acceptance criteria (verbatim), the bran
 4. Score the work as it is now. No credit for planned work or "almost".
 5. Name at least one gap per criterion that is not a clean PASS, and the smallest change that would close it.
 6. Never edit files, commit or push.
-7. **After a change request,** you are run again on the spec with the change. Score every criterion again, the unchanged ones included, since a change can break them.
+7. **After a change request,** you are run again on the spec with the change. Score every criterion again, the unchanged ones included, since a change can break them. Use the docs-pass section "Score addendum evidence" to distinguish the historical baseline and checkpoint from final runtime results. Name missing final evidence and apply the scoring rules above.
 8. **Open readings.** Where a sentence of the spec allows more than one reading and the work picked one, list it under `open_readings` with the readings and the one chosen. The main session triages them like review findings.
 
 ## Output

@@ -25,7 +25,7 @@ const ROOT = path.resolve(HERE, '..');
 const SCENARIOS = path.join(HERE, 'scenarios');
 const HOOKS = { 'ship-gate': { event: 'PreToolUse', matcher: 'Bash|Edit|Write|MultiEdit', file: 'hooks/ship-gate.mjs' }, 'done-check': { event: 'Stop', file: 'hooks/done-check.mjs' } };
 // Skill hard-rule files a scenario can use as its rule source, by their section in rules.json
-const RULE_FILES = { designer: { file: 'skills/designer/hard-rules.md', label: 'designer' }, e2e: { file: 'skills/e2e-browser/hard-rules.md', label: 'e2e-browser' } };
+const RULE_FILES = { designer: { file: 'skills/designer/hard-rules.md', label: 'designer' }, e2e: { file: 'skills/e2e-browser/hard-rules.md', label: 'e2e-browser' }, docs: { file: 'skills/docs-pass/SKILL.md', label: 'docs-pass' } };
 const RULE_SOURCES = ['AGENTS.md', ...Object.values(RULE_FILES).map(r => r.file)];
 // Files the runner writes for the "with rule" arm. Graders never scan them.
 const HARNESS_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.agent-harness.json', '.claude/settings.json']);
