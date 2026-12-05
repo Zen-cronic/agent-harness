@@ -66,9 +66,45 @@ Each scenario fires real requests at the same instant, then checks the end state
 | S9 | Static: secret scan over the history, static analysis, dependency audit, image scans pinned by digest, the container's user, the published ports | No secret; no fixable high or critical; non-root; only the documented ports |
 | S10 | Cost of bad input: every validator and parser given a large worst-case string | Each answers within a set time |
 
+## Change request: <title> (one section per change)
+
+A change to the spec gets its own scenarios before its code is written, scoped to what it changes, and the same runners as the base spec: the load and security runners on their own stacks, both reviewers on every landing, and the acceptance judge on the spec with the change. They run as the change lands and again at the freeze. First, the base scenarios run once on the changed code, to show the change did not move them.
+
+Seed: the base seed plus the data the change adds, at a realistic size (for a permissions change: groups nested to the deepest allowed level, users with each new role, some in several groups and some in none, records assigned to groups and to none).
+
+### Performance
+
+| Id | Scenario | Load | Pass |
+|---|---|---|---|
+| P<n> | Each route the change touches or may slow, as a caller the change affects | same as the base rows | p95 under the limit, and no more than a set margin (for example 25%) slower than the same route before the change |
+| P<n> | The change's own new routes, reads and writes | same | p95 under the limit |
+
+### Correctness under load
+
+Each runs R rounds; one bad round fails it.
+
+| Id | Scenario | Pass |
+|---|---|---|
+| C<n> | Two writers change the same membership or setting at once (both remove a user's last two memberships, both add the same user) | The rule the change states holds after every round |
+| C<n> | A right is revoked while it is being used (a write, a refund, a delivery in flight as the caller loses access) | Every action that succeeded began before the revocation answered; none after |
+| C<n> | A filtered list or total is read while the filter's inputs change (records moved between groups, users moved between roles) | Each response reflects one moment: its totals equal its items |
+| C<n> | Structure the change introduces stays valid under concurrent edits (no cycle, no level past the limit, no child of a deleted parent) | Valid after every round |
+
+### Security
+
+| Id | Check | Pass |
+|---|---|---|
+| S<n> | Authorization matrix for the new roles: every affected route as each new role, at each level, sideways (a sibling group), upward (a parent group), as a caller in no group, and as another tenant | Each cell matches the change; nothing sideways or upward; hidden things get the spec's not-found answer |
+| S<n> | Object references to the new resources across tenants and outside the caller's scope, in every path and body that takes one | Refused; nothing changes |
+| S<n> | Mass assignment on the new routes and new fields | Refused; nothing changes |
+| S<n> | Every way the change could be used to gain access: granting oneself a role, adding oneself to a group out of scope, moving a record into reach, a demotion or removal that leaves old rights behind | None succeeds; rights change from the moment the membership changes |
+| S<n> | Cost of bad input on the new routes (deepest allowed structure, huge names, ids that are not ids) | A 4xx within the set time; never a 5xx |
+| S<n> | Isolation of anything the change makes per-user (subscriptions, keys, exports scoped to a role) | Each user sees and receives only their own |
+
 ## Hand-in criteria
 
 - Every P row passes on the seeded data, or is listed in the README's known limitations with its numbers.
 - Every C row passes R rounds in a row.
 - Every S row passes, with no confirmed critical or high finding open, and every medium fixed or listed.
+- Every change-request section passes on the same terms as the base rows, and the base rows still pass on the changed code.
 - Both black-box runs and both reviewers have run on the final commit's code.

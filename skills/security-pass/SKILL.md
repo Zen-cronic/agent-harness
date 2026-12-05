@@ -50,6 +50,10 @@ Read the code for each item and point at the test that covers it. No test means 
 - **Ledgers.** When the app keeps money itself (balances, transfers, holds, refunds, currency conversion, a ledger of entries), load `references/ledger.md` and walk every item: integer money, big-integer serialization, locking order, double entry, idempotency, ownership, rounding, state machines, and login throttling that cannot lock a user out. Each item names its test or probe.
 - **Payments.** When the change touches payments (checkout, charges, captures, refunds, saved payment methods, payouts, subscription billing, or a payment provider's webhooks or keys), load `references/payments.md` and walk every item: server-side amounts, idempotency keys, verified webhooks, clean rollback, server-issued sessions, and no secrets or card data in logs. Each item names its test. The end-to-end tests run through the `e2e-browser` skill, against the provider's sandbox only.
 
+## After a change request
+
+A change to the spec gets its own security rows before its code is written (the "Change request" section of `docs/TEST-PLAN.md`): an authorization matrix for the new roles including sideways and upward access, object references to the new resources across tenants, mass assignment on the new routes, every way the change could be used to gain access, cost of bad input, and isolation of anything it makes per-user. Extend the two-tenant matrix script and the fuzzer's OpenAPI file while the change is built. When it lands, and again at the freeze, run by a different model or tool from the one that wrote it: the base security rows once on the changed code, then the change's rows.
+
 ## 3. Report
 
 A table: severity (critical, high, medium, low), area, `path:line` or package, evidence (rule id, CVE, missing test), and the fix. Then: tools run with versions, tools not run and why, and the top three fixes. For accepted risks, the human's decision goes in `DECISIONS.md`.
