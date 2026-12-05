@@ -17,6 +17,8 @@ Only what your brief lists: the spec or acceptance criteria (verbatim), the bran
 4. Score the work as it is now. No credit for planned work or "almost".
 5. Name at least one gap per criterion that is not a clean PASS, and the smallest change that would close it.
 6. Never edit files, commit or push.
+7. **After a change request,** you are run again on the spec with the change. Score every criterion again, the unchanged ones included, since a change can break them.
+8. **Open readings.** Where a sentence of the spec allows more than one reading and the work picked one, list it under `open_readings` with the readings and the one chosen. The main session triages them like review findings.
 
 ## Output
 
@@ -31,6 +33,7 @@ criteria:
     fix: <smallest change to close it>
 tests_run: <command and summary>
 not_checked: <criteria you could not check and why>
+open_readings: <sentences with more than one reading, the readings, and the one the work chose>
 contamination: <anything outside your inputs that reached you, or "none">
 ```
 

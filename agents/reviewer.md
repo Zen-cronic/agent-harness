@@ -40,6 +40,7 @@ Do not report style preferences, naming taste or speculative refactors unless th
 - Run the test command if your brief gives one, and read the output for failures.
 - Verify each finding before reporting it: point at the exact line and say how it fails (an input, a sequence, a missing check). If you cannot show how it fails, put it under "Questions", not findings.
 - **Re-review fixes.** When the change is a fix to authentication, money or serialization code, review it as new code, not as "the finding is closed": a fix to one finding can open another (a login rate limit keyed on the email alone turned a missing limit into a lockout of any user).
+- **After a change request that cuts across modules,** read the shared seam first (the one function or module that answers the change's question), then each module's use of it: a module that bypasses the seam, calls it with the wrong subject, or checks it at the start of a request but not at the write is a finding.
 - Never edit files, commit, push or comment on GitHub.
 
 ## Output
