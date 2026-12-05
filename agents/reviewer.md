@@ -29,6 +29,7 @@ Check each one the change could touch, by name, in the report:
 - **A database error that ends the process.** A checked-out connection with no error listener crashes the process when the database closes it (an idle timeout, a restart). No connection is held across slow client I/O such as a download the client reads slowly, and no connection error may end the process. Ask for tests with a reader that stalls and with a database restart under load.
 - **An exclusive lock starved by shared locks.** A steady stream of reads or writes holding shared locks on one row can keep an administrative action (cancel, delete, close) waiting until it times out. Ask for a test of that action during sustained traffic on the same row.
 - **An unbounded size.** A response, an export, a batch or a stored field whose size a valid request can make as large as it likes.
+- **Access built from two reads.** When a caller's rights depend on more than one table (a membership, and the groups or scopes under it), reading them in two statements is a race: a caller removed between the reads is built with wider rights than they ever had. Rights are read in one statement that also confirms the membership.
 - **A cursor that skips a row.** Keyset or time-based paging can skip a row whose sort key is set earlier than rows already returned but becomes visible later (a commit that finishes late, a retry that records its first attempt time).
 - **Secrets in test output.** A test helper that prints whole response bodies on failure puts tokens and secrets into logs and reports.
 
