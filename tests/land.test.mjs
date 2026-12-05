@@ -228,3 +228,25 @@ test('an --urgent landing goes ahead of ordinary waiters, and never interrupts t
     t.cleanup();
   }
 });
+
+test('waiters take the lock in the order they arrived', async () => {
+  const t = setup();
+  try {
+    const holder = spawn('sleep', ['60']);
+    mkdirSync(path.join(t.gate, 'lock'), { recursive: true });
+    writeFileSync(path.join(t.gate, 'lock', 'pid'), `${holder.pid}\n`);
+    const order = path.join(t.base, 'order.txt');
+    const done = [];
+    for (const word of ['first', 'second', 'third']) {
+      const c = spawn('bash', [script, '--hold', 'bash', '-c', `echo ${word} >> "${order}"`], { cwd: t.repo, env: env(t) });
+      done.push(new Promise(r => c.on('exit', code => r(code))));
+      await new Promise(r => setTimeout(r, 1200));
+    }
+    holder.kill('SIGKILL');
+    assert.deepEqual(await Promise.all(done), [0, 0, 0]);
+    assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['first', 'second', 'third']);
+    assert.deepEqual(spawnSync('ls', [path.join(t.gate, 'queue')], { encoding: 'utf8' }).stdout, '');
+  } finally {
+    t.cleanup();
+  }
+});
