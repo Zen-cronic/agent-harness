@@ -120,7 +120,7 @@ When a spec or a change request holds several distinct sub-features (a change wi
 
 1. Reads the spec section and the recorded readings.
 2. Writes its scenarios into the test plan (`docs/TEST-PLAN.md`: performance, correctness under load, security), before or while building.
-3. Builds against black-box tests written from the spec by a different model (`test-writer`), with the build loop above.
+3. Builds against black-box tests written from the spec by a different model (`test-writer`), audited against the spec text by another tool before they are trusted (`spec-to-tests`, step 6), with the build loop above.
 4. Starts independent verification itself, against its own stack only:
    - a security run and a load run by an agent on a different model from the owner, with `security-pass` and `load-pass` scoped to the sub-feature;
    - a second tool from another vendor (an owner in one coding tool calls the other's command line tool; see `tools/<tool>.md`) for an independent contract and concurrency test written only from the spec text.
