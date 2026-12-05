@@ -148,6 +148,12 @@ flowchart LR
   verify --> log[Row in the review log]
 ```
 
+### Coverage audit
+
+[workflows/coverage-audit.md](workflows/coverage-audit.md)
+
+A read-only agent builds a table of the product's parts (grouped by the project's own criteria) against every harness stage: tests, decisions, test plan, review, security, load, second tool, acceptance, conformance, docs, regression tests. Each cell is a path it opened and checked, or GAP; evidence that lives only in a session counts as GAP. Brief template: `templates/coverage-audit-brief.md`.
+
 ### Signal to change
 
 [workflows/signal-to-change.md](workflows/signal-to-change.md)
