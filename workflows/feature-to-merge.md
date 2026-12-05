@@ -119,7 +119,7 @@ When a spec or a change request holds several distinct sub-features (a change wi
 **The owner:**
 
 1. Reads the spec section and the recorded readings.
-2. Writes its scenarios into the test plan (`docs/TEST-PLAN.md`: performance, correctness under load, security), before or while building.
+2. Writes its scenarios into the test plan (`docs/TEST-PLAN.md`: performance, correctness under load, security), before or while building. The security scenarios list, by name, each earlier feature's permission rules applied to this feature's data (who may see, change or act on each new record under the roles and scopes that already exist): holes appear where two features meet, and neither feature's own tests look there.
 3. Builds against black-box tests written from the spec by a different model (`test-writer`), audited against the spec text by another tool before they are trusted (`spec-to-tests`, step 6), with the build loop above.
 4. Starts independent verification itself, against its own stack only:
    - a security run and a load run by an agent on a different model from the owner, with `security-pass` and `load-pass` scoped to the sub-feature;
@@ -133,7 +133,7 @@ When several owners build at once, run the conformance loop beside them (`spec-c
 
 **Cautions.**
 
-- A second tool may decline some kinds of testing brief (attack runs, for example). Do not rephrase the brief to get around a refusal: keep what it accepts and cover the rest with the other verifiers.
+- A second tool may decline some kinds of testing brief (attack runs, for example). Do not rephrase the brief to get around a refusal: keep what it accepts and cover the rest with the other verifiers. A declined case is not "covered elsewhere" until it is mapped, in the test plan, to a named assertion in another run, with that run's result.
 - Start the second tool in the background with input from the null device and output to a file, and check that the file grows; a job that writes nothing for many minutes is stopped and restarted.
 - An owner keeps its work recoverable, so a fresh agent can take over: it commits on its branch often, saves a patch before a risky step, and ends each report with exact resume steps.
 
