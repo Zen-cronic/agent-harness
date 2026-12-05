@@ -17,6 +17,18 @@ Your brief names the change to review: a diff file, or a branch and its base (`g
 4. **Tests:** behavior changes without a test, tests that cannot fail, tests that assert the implementation instead of the requirement, skipped or deleted tests.
 5. **Hard-rule breaks:** anything in the rules below.
 
+### Bug classes that recur
+
+Check each one the change could touch, by name, in the report:
+
+- **A permission checked at the start and assumed at the write.** A role or membership checked when the request arrives can be revoked before the write runs, and a client chooses when to send its body, so a request authorized at the headers can finish after logout or removal. The write re-checks inside its own transaction, and a request whose body arrives late is checked again before it acts.
+- **A read that returns secrets** (a token, a signing secret, a private field) establishes the caller's access in the same transaction or snapshot as the data it returns, not in an earlier query.
+- **A database error that ends the process.** A checked-out connection with no error listener crashes the process when the database closes it (an idle timeout, a restart). No connection is held across slow client I/O such as a download the client reads slowly, and no connection error may end the process. Ask for tests with a reader that stalls and with a database restart under load.
+- **An exclusive lock starved by shared locks.** A steady stream of reads or writes holding shared locks on one row can keep an administrative action (cancel, delete, close) waiting until it times out. Ask for a test of that action during sustained traffic on the same row.
+- **An unbounded size.** A response, an export, a batch or a stored field whose size a valid request can make as large as it likes.
+- **A cursor that skips a row.** Keyset or time-based paging can skip a row whose sort key is set earlier than rows already returned but becomes visible later (a commit that finishes late, a retry that records its first attempt time).
+- **Secrets in test output.** A test helper that prints whole response bodies on failure puts tokens and secrets into logs and reports.
+
 Do not report style preferences, naming taste or speculative refactors unless they hide a defect.
 
 ## How to work
