@@ -77,6 +77,17 @@ One lead session (you, or the session you drive) runs three sub-agents. The test
 - **A fix brief carries the finding and the constraint, never a design.** "Anyone can lock out any user by email; the owner must still log in from another address" lets the builder choose; "limit per email, never per IP" was a design, and it was the bug.
 - Budget the lead session: about ten relays over the day (start agents, read reports, confirm findings, brief fixes, release the change), 30 to 60 minutes in all.
 
+## Many builders: worktrees and one landing queue
+
+When the spec splits into modules and several builders work at once, each builder gets its own git worktree on a `build/<module>` branch, and `harness/scripts/land.sh` is the only way onto `main` (`land.sh --help`). Set its `land` block in `.agent-harness.json` before the first builder starts: how to list and run one test file, the setup command that starts the worktree's stack, and `app_paths`, so a docs or tests commit on `main` does not force every queued landing to retest.
+
+- **One stack and one port range per builder.** Each worktree's git-ignored `.env` sets its compose project name and host port. Every brief names the builder's ports and the ports that belong to other work (the integration stack on `main`, the load and security probes), so no agent stops or rebuilds a stack it does not own.
+- **Landings queue.** A landing can wait many minutes for the lock: builders run `land.sh` in the background and read its output, never under a short timeout. Record a baseline (`land.sh --baseline`) on `main` before the first landing, and again after the lead changes tests.
+- **Direct commits to `main` take the lock.** Anyone who commits app code straight to `main` in the main checkout does it under `land.sh --hold <command>`, and never leaves a shared file half-written there: a landing rebuilds from that checkout. Tests and docs commits need no lock.
+- **The lead never enters a planning mode that blocks edits while builders run.** In tools where it pauses the whole session, it pauses every sub-agent too, landings included. Write the plan as a file and ask for approval on it.
+- **A change that cuts across modules** gets one shared seam built and landed first; see `change-request`, "A change that cuts across modules".
+- **Model pairing.** A test writer never shares a model with the builder of the same module, so the two readings of the spec are independent.
+
 ## 1. First 30 minutes: read, ask, map
 
 - Read the whole spec and every scoring note. List what each criterion literally names (`spec-to-tests`, "Before the first test").
