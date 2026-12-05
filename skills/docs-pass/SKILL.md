@@ -26,8 +26,9 @@ Docs that a new person can follow, and claims a reader can check. `<skill>` is t
 3. **ARCHITECTURE** (template `assets/ARCHITECTURE.template.md`): a context diagram (users, the system, external services), a container or module diagram (processes, stores, queues), and one sequence diagram for the main flow, all in Mermaid. Then one sentence per box: its job, where its code lives, what it stores. Note trust boundaries and where data leaves the system.
 4. **DECISIONS** (template `assets/DECISIONS.template.md`): one entry per significant choice (framework, database, auth approach, a trade-off), newest first. A requirement change gets the template's change entry, with the old and new wording side by side in a table. Never rewrite an old entry. Supersede it.
 5. **SECURITY**, when security is scored or the repo is handed to others (template `assets/SECURITY.template.md`): the tools run with their versions and results, the checks tools cannot do with the test behind each, and the findings with their status. Results come from `security-pass`.
-6. **FACTS** (template `assets/FACTS.template.md`): each claim, the test that proves it, and the date it was last verified. Run the named tests, update the dates, and run `check_facts.py`.
-7. **Verify.** Render the Mermaid diagrams (GitHub renders them, locally `npx -y @mermaid-js/mermaid-cli -i ARCHITECTURE.md -o /tmp/arch.svg` or an editor preview) and fix syntax errors. Click every relative link.
+6. **Pointers.** Run `node harness/scripts/check-doc-links.mjs` (`scripts/check-doc-links.mjs` in the harness repo): every path, heading link, decision or scenario id, script and commit id the docs name must exist. Put real false alarms in `.doc-links-allow`, one per line.
+7. **FACTS** (template `assets/FACTS.template.md`): each claim, the test that proves it, and the date it was last verified. Run the named tests, update the dates, and run `check_facts.py`.
+8. **Verify.** Render the Mermaid diagrams (GitHub renders them, locally `npx -y @mermaid-js/mermaid-cli -i ARCHITECTURE.md -o /tmp/arch.svg` or an editor preview) and fix syntax errors. Click every relative link.
 
 ## Score addendum evidence
 
