@@ -142,6 +142,10 @@ Run the remaining checks and preserve their output.
 
 **Budget a fix round for the last reviews.** Every landing's automatic review arrives after it lands, so the reviews of the last hour's landings arrive in the last minutes. Findings rated top severity (P0) get a fix even if the freeze slips by minutes; everything else is ruled and recorded in its decision row, not fixed.
 
+**Before the final commit, a release review by a different tool.** Give another tool the candidate commit, the spec and the hand-in checklist, read-only, and ask which checks the spec implies that nobody has run (for example readiness timed against the spec's start limit, the latency rule measured on the final commit with the spec's data size, recovery across a real database crash). Run what it names that fits the time left, and commit the results.
+
+**Nothing written but not run counts.** Before the freeze, the lead checks for verification scripts or suites that were written and never run (their report is missing or older than the script) and runs them or lists them as not done.
+
 **The final pass is its own agent,** started with a hard deadline before the hand-in and a fixed checklist:
 
 - private terms and home paths in code comments, reports and logs (`check-clean.sh`);
