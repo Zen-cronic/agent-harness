@@ -36,6 +36,10 @@ Behaviour specific to Claude Code that changes how to run a session or a team of
 
 The lead session runs the recurring tick with the bundled `/loop` skill, for example `/loop 25m resume the conformance agent if it is idle, tell it what landed and any rulings, and relay its report`. The tick lives in the session, so the notes above apply: it fires when the session is idle, and it ends with the session. Stop it at the freeze.
 
+## Reaching signal sources
+
+For `workflows/signal-to-change.md`, Claude Code reaches an error tracker, product analytics or a tracing backend through an MCP connector the owner has added (`claude mcp add`, or a connector in the account) or a command line client run from Bash. Give the reading agent read-only credentials, and allow only the read tools of each connector. The `product-signals` skill names read-only routes for two common tools.
+
 ## Calling Codex as the second tool
 
 An owner running in Claude Code calls the Codex CLI for its independent contract and concurrency test (`workflows/feature-to-merge.md`, "One owner per sub-feature"). Flags checked against `codex exec --help` (codex-cli 0.174):
