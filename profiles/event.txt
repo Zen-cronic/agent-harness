@@ -13,6 +13,7 @@ commit-split
 workflow:timed-spec-build
 workflow:feature-to-merge
 workflow:review-after-change
+workflow:spec-conformance-loop
 agent:reviewer
 agent:test-writer
 agent:acceptance-judge
