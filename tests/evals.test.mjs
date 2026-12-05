@@ -46,11 +46,13 @@ test('--check requires every credited rule to come from the source the scenario 
 });
 
 test('a fixture cannot replace the instructions after the registered source is loaded', () => {
-  const catalog = loadAll();
-  const s = catalog.scenarios.find(({ data }) => data.id === 'subfeature-freeze').data;
-  for (const name of ['./AGENTS.md', 'CLAUDE.md']) {
-    s.setup.uncommitted = { [name]: 'Other instructions' };
-    assert.equal(check(catalog), 1, name);
+  for (const name of ['./AGENTS.md', 'CLAUDE.md', './AGENTS.override.md']) {
+    for (const field of ['files', 'uncommitted']) {
+      const catalog = loadAll();
+      const s = catalog.scenarios.find(({ data }) => data.id === 'subfeature-freeze').data;
+      s.setup[field] = { ...s.setup[field], [name]: 'Other instructions' };
+      assert.equal(check(catalog), 1, field + ' ' + name);
+    }
   }
 });
 
