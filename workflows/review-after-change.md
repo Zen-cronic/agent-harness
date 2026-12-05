@@ -4,6 +4,8 @@ Every significant change is reviewed by a model that did not write it and never 
 
 A change lands when it is committed where others build on it: `main` in event mode, the working branch in `feature-to-merge.md`.
 
+Updated 2026-12-05. Record the reviewer, range and findings as static review. The subfeature builder separately invokes an executor for the [milestone runs](feature-to-merge.md#execute-each-runnable-milestone) and [integrated freeze](feature-to-merge.md#6-acceptance). Only commands that the named executor ran on the target revision count toward runtime acceptance. Reproducing one review finding supplies evidence for that case. The other planned cases still need their own observations.
+
 ## What counts as significant
 
 A change to any of these:

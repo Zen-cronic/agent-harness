@@ -16,6 +16,10 @@
     { "id": "small-commits", "starts_with": "Small conventional commits" },
     { "id": "write-plainly", "starts_with": "Write plainly" }
   ],
+  "feature": [
+    { "id": "feature:subfeature-owner", "starts_with": "**Assign one distinct background builder" },
+    { "id": "feature:independent-execution", "starts_with": "**Each builder calls a separate executor" }
+  ],
   "docs": [
     { "id": "docs:phase-evidence", "starts_with": "**Keep checkpoint and final evidence separate.**" }
   ],

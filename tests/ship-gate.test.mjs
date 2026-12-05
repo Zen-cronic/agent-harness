@@ -86,8 +86,8 @@ test('blocks a commit while the test command fails, and shows the failure', () =
   } finally { f.cleanup(); }
 });
 
-test('reports a test command that never exits as hung, not as a plain failure', () => {
-  const hang = 'node -e "require(\'node:http\').createServer().listen(0)"';
+test('reports a test command that exceeds its deadline as hung, not as a plain failure', () => {
+  const hang = 'node -e "setTimeout(() => {}, 1800)"';
   const f = fixture({ commands: { test: hang, test_timeout_seconds: 1 } });
   try {
     const r = runHook({ tool_name: 'Bash', cwd: f.repo, tool_input: { command: 'git commit -m "feat: x"' } }, f.config);
