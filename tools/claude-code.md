@@ -34,7 +34,7 @@ Behaviour specific to Claude Code that changes how to run a session or a team of
 
 ## Scheduling the conformance loop's tick
 
-The lead session runs the recurring tick with the bundled `/loop` skill, for example `/loop 25m resume the conformance agent if it is idle, tell it what landed and any rulings, and relay its report`. The tick lives in the session, so the notes above apply: it fires when the session is idle, and it ends with the session. Stop it at the freeze.
+Updated 2026-12-05. Run the first round immediately. For the default interval, use `/loop 15m resume the conformance agent if idle and before lock; give it the changed snapshot and rulings`. A session tick fires when the session is idle and ends with the session. Set the operator's interval in the command and cancel at lock. Follow the [spec conformance loop](../workflows/spec-conformance-loop.md) for the final pass.
 
 ## Calling Codex as the second tool
 

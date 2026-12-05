@@ -152,7 +152,7 @@ flowchart LR
 
 [workflows/spec-conformance-loop.md](workflows/spec-conformance-loop.md)
 
-While a build runs, one agent is resumed every 20 to 30 minutes. It checks the running service and the docs against the spec, a third of the areas each round plus whatever changed, and acts on what it finds: a docs agent for documentation, a test writer for a test gap, and for a real difference a failing test first and then one fixer that lands through the gate. It never changes a recorded decision. Brief template: `templates/conformance-agent-brief.md`.
+Updated 2026-12-05. Run the first round immediately, then every 15 to 20 minutes until the operator's lock. The operator can set the interval. The lead compares each selected clause with observed behavior and the current docs, assigns gaps to the relevant owner, and records an independent replay before closing a fix. [Conformance agent brief](templates/conformance-agent-brief.md)
 
 ### Many builders on one main branch
 

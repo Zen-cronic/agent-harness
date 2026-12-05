@@ -158,7 +158,7 @@ Use this handoff with the [ownership and isolation rules](#assign-subfeatures-an
 6. Lands through the normal gate; the per-landing review by another model still runs.
 7. Updates the docs and the decision file: they are part of done.
 
-When several owners build at once, run the conformance loop beside them (`spec-conformance-loop.md`): it checks what has landed against the spec and the docs, and sends findings about parts still being built to the lead, not to the owner.
+Updated 2026-12-05. Run the [spec conformance loop](spec-conformance-loop.md) alongside implementation. The lead assigns findings on active work, and an independent verifier replays the originating case after a fix.
 
 **Cautions.**
 

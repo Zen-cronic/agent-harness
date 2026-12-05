@@ -81,7 +81,7 @@ When the spec splits into modules and several builders work at once, each builde
 - **A spec or change with several distinct sub-features** gets one owner agent per sub-feature, each with its own verifiers: `feature-to-merge.md`, "One owner per sub-feature".
 - **A change that cuts across modules** gets one shared seam built and landed first; see `change-request`, "A change that cuts across modules". The seam lands alone, with `--urgent`, before its author builds anything on top of it; an author who keeps building the next piece on an unlanded seam keeps every other builder waiting. The lead asks for the seam's exported names the moment they are fixed and sends them to the waiting builders then, not when the seam lands.
 - **Model pairing.** A test writer never shares a model with the builder of the same module, so the two readings of the spec are independent.
-- **Run the conformance loop.** From the first landing to the freeze, one agent on a 20 to 30 minute timer checks the main branch and the docs against the spec and acts on what it finds: `spec-conformance-loop.md`. Delete its timer at the freeze.
+- **Run the conformance loop.** Updated 2026-12-05. Start immediately and repeat every 15 to 20 minutes until the operator's lock. Set the interval and lock in the brief. Follow the [spec conformance loop](spec-conformance-loop.md) for coverage, owner assignments and the final status.
 - **Write the test plan early.** Before the first module lands, write `docs/TEST-PLAN.md` from `load-pass`'s `assets/TEST-PLAN.template.md`, and run its load and security rows as modules land, on their own stack, not only at the end.
 
 ## 1. First 30 minutes: read, ask, map
