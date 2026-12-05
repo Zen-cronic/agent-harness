@@ -30,34 +30,31 @@ Each source is reached through a connector or command line client the owner has 
 
 The reading agent is briefed once from `templates/signal-reader-brief.md` and resumed on a schedule (weekly is typical; daily after a release).
 
-1. **Fix the window.** Set the end time when the round starts, and compare with the previous window of the same length, so every number can be reproduced.
+1. **Fix the window.** Set the end time when the round starts. Use a comparable window or release when reporting a change. An addition can begin with a single pre-trial baseline. A retirement needs two representative usage windows.
 2. **Pull the signals** for the questions in the brief, plus any new error or sharp change the sources show.
 3. **Write each finding** in this shape:
 
    ```text
    question: <what we wanted to know>
    query: <the exact query or filter, so anyone can rerun it>
-   numbers: <this window, the previous window, the change>
-   range: <start and end of both windows>
+   numbers: <count, unit, denominator and any measured change>
+   range: <start and end of each measured window>
    observed or inferred: <which parts are measured, which are a guess at the cause>
    proposal: update | new feature | removal: <one sentence>
    ```
 
-4. **Sort proposals** into the three kinds:
-   - **Update** to existing behaviour: an error to fix, a slow route, a step where users drop out.
-   - **New feature:** something users repeatedly try to do and cannot.
-   - **Removal:** a feature the numbers show unused. First deprecate it (hide or mark it) and state how long to wait; measure again after that period; only then remove its code, tests, docs and stored data in one change request with a migration.
-5. **Hand back** the findings, ranked by how many users each affects, with nothing built.
+4. **Classify the proposal** as an update, new feature or removal. Apply the [proposal evidence rules](analytics-to-decision.md#proposal-evidence) to every finding. For removal, follow the [retirement stages](analytics-to-decision.md#retirement-stages). After disabling and observing the feature, obtain a new recorded decision before retiring code, docs or the recovery path. Updated 2026-12-05.
+5. **Hand back** the ranked findings with the unit used for reach. Keep team, task and session counts in their measured units.
 
 ## From finding to work
 
 1. The finding is written as a change request with its evidence (skill `change-request`): the question, the query, the numbers and the proposal.
-2. **A person approves it.** Nothing is built before.
+2. **A person decides whether to proceed** after an independent evidence check and a [measurement and rollback plan](analytics-to-decision.md#2-decide). Record deferred and declined requests too. For every action, including a migration, retain records unless a separate human decision approves the exact irreversible data scope, retention obligations, recovery limits and timing.
 3. It follows the existing workflows: `change-request`, one owner per sub-feature when it has several parts (`feature-to-merge.md`), tests first by a different model, verification by another model and another tool, the landing gate, and the per-landing review (`review-after-change.md`).
-4. **After release,** the reading agent asks the same question again over a window after the release, and the number is recorded next to the change (in its decision entry). A change that did not move its number goes back on the list with lower confidence in its cause.
+4. **After release,** use the window and guardrails agreed before rollout. Record the independently verified result and the human's decision, including any reversal or need for more evidence. See [Close the loop](analytics-to-decision.md#4-close-the-loop).
 
 ## What a project needs to take part
 
 - **Events from one place.** Business events are recorded in the same transaction as the action that caused them (an outbox table), and a separate worker sends them on. Analytics then adds no work to any request path, and an event is never sent for an action that rolled back.
 - **Exporters switched by the environment.** Each exporter (analytics, errors, traces) is on only when its environment variables are set, and off by default, so a fresh clone, a test run and a local stack send nothing.
-- **An observability document** (for example `docs/OBSERVABILITY.md`) that says what is logged, what is never logged or sent (the field list above), which events are emitted with which properties, and what production adds.
+- **An observability document** (for example docs/OBSERVABILITY.md) that says what is logged, what is never logged or sent (the field list above), which events are emitted with which properties, and what production adds.

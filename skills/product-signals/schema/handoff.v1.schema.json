@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lifecycle handoff for one ranked item, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "project", "generated_at", "item_id", "action", "scope", "stage", "guardrail", "decision", "irreversible_data"],
+  "properties": {
+    "version": { "type": "integer", "enum": [1] },
+    "project": { "$ref": "#/$defs/text" },
+    "generated_at": { "$ref": "#/$defs/time" },
+    "item_id": { "$ref": "#/$defs/text" },
+    "action": { "$ref": "#/$defs/action" },
+    "scope": { "$ref": "#/$defs/text" },
+    "stage": { "$ref": "#/$defs/stage" },
+    "guardrail": { "enum": ["unmeasured", "clear", "tripped"] },
+    "decision": { "$ref": "#/$defs/decision" },
+    "measurement_plan": {
+      "description": "Drafts may omit fields. All are needed before the item advances. The ranked item's measure_after gives the primary metric, target and denominator.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "guardrail_threshold": { "$ref": "#/$defs/text" },
+        "minimum_sample": { "type": "integer", "minimum": 1 },
+        "follow_up_window": { "$ref": "#/$defs/text" },
+        "rollback_trigger": { "$ref": "#/$defs/text" },
+        "rollback_owner": { "$ref": "#/$defs/text" },
+        "recovery_action": { "$ref": "#/$defs/text" }
+      }
+    },
+    "evidence": {
+      "description": "Each reference identifies a ranked evidence entry and its underlying dataset or collection. Preserve the case of the source system's stable ID.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline", "comparison", "corroboration"],
+      "properties": {
+        "baseline": { "$ref": "#/$defs/report" },
+        "comparison": { "$ref": "#/$defs/report" },
+        "corroboration": { "$ref": "#/$defs/report" }
+      }
+    },
+    "observation": {
+      "description": "Completed observation of the disabled path, with the earlier disable decision.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disable_decision", "disabled_at", "ends_at", "verified_at"],
+      "properties": {
+        "disable_decision": { "$ref": "#/$defs/decision" },
+        "disabled_at": { "$ref": "#/$defs/time" },
+        "ends_at": { "$ref": "#/$defs/time" },
+        "verified_at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "irreversible_data": {
+      "description": "Null for a data-preserving step. Otherwise declare the exact records or fields at risk.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["scope", "decision"],
+      "properties": {
+        "scope": { "$ref": "#/$defs/text" },
+        "decision": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["scope", "outcome", "recorded_at", "record", "retention", "recovery_limits", "timing"],
+          "properties": {
+            "scope": { "$ref": "#/$defs/text" },
+            "outcome": { "$ref": "#/$defs/outcome" },
+            "recorded_at": { "$ref": "#/$defs/time" },
+            "record": { "$ref": "#/$defs/text" },
+            "retention": { "$ref": "#/$defs/text" },
+            "recovery_limits": { "$ref": "#/$defs/text" },
+            "timing": { "$ref": "#/$defs/text" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "source"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "source": { "$ref": "#/$defs/text" }
+      }
+    },
+    "decision": {
+      "description": "Null until a person records a decision for this item, action, scope and stage.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["item_id", "action", "scope", "stage", "outcome", "recorded_at", "record"],
+      "properties": {
+        "item_id": { "$ref": "#/$defs/text" },
+        "action": { "$ref": "#/$defs/action" },
+        "scope": { "$ref": "#/$defs/text" },
+        "stage": { "$ref": "#/$defs/stage" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "recorded_at": { "$ref": "#/$defs/time" },
+        "record": { "$ref": "#/$defs/text" }
+      }
+    },
+    "action": { "enum": ["add", "modify", "retire"] },
+    "text": { "type": "string", "pattern": "\\S" },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Use a calendar date and time with seconds, up to six fractional digits, and Z or an offset from -23:59 to +23:59.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,6})?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+    },
+    "stage": { "enum": ["trial", "disable", "retire-code"] },
+    "outcome": { "enum": ["approved", "deferred", "declined", "investigate"] }
+  }
+}
