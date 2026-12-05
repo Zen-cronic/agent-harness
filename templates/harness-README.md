@@ -10,7 +10,7 @@ The rules, skills and checks the coding agent worked under in this repo, copied 
 | `.claude/settings.json` | Registers the hooks below with Claude Code, with paths relative to the repo |
 | `.agent-harness.json` | The check commands the hooks run (commands only, never tokens) |
 | `harness/hooks/` | Ship gate (no commit or push while tests fail or a secret is staged), done check, compaction checkpoint |
-| `harness/scripts/` | `compose-check.sh` (start from a fresh clone, as a grader does), `check-clean.sh` (scan for secrets and personal data), `review.sh` (review a commit range with a second model family) `land.sh` (land builders' branches on main one at a time, with a full test run and a regression check) and `new-worktree.sh` (a builder's worktree with its own stack and port) |
+| `harness/scripts/` | `compose-check.sh` (start from a fresh clone, as a grader does), `check-clean.sh` (scan for secrets and personal data), `review.sh` (review a commit range with a second model family) `land.sh` (land builders' branches on main one at a time, with a full test run and a regression check) `new-worktree.sh` (a builder's worktree with its own stack and port) and `check-doc-links.mjs` (every path, heading, id, script and commit the docs name exists) |
 | `harness/workflows/` | The step-by-step workflows followed in this repo, including the review after every significant change |
 | `harness/review-focus.md` | Optional: this project's risk list, read by every code review |
 | `harness/HARNESS_VERSION` | The agent-harness commit these files were copied from |
