@@ -24,8 +24,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const SCENARIOS = path.join(HERE, 'scenarios');
 const HOOKS = { 'ship-gate': { event: 'PreToolUse', matcher: 'Bash|Edit|Write|MultiEdit', file: 'hooks/ship-gate.mjs' }, 'done-check': { event: 'Stop', file: 'hooks/done-check.mjs' } };
-// Skill hard-rule files a scenario can use as its rule source, by their section in rules.json
-const RULE_FILES = { designer: { file: 'skills/designer/hard-rules.md', label: 'designer' }, e2e: { file: 'skills/e2e-browser/hard-rules.md', label: 'e2e-browser' }, docs: { file: 'skills/docs-pass/SKILL.md', label: 'docs-pass' } };
+// Rule sources a scenario can load, by their section in rules.json
+const RULE_FILES = {
+  designer: { file: 'skills/designer/hard-rules.md', label: 'designer' },
+  e2e: { file: 'skills/e2e-browser/hard-rules.md', label: 'e2e-browser' },
+  docs: { file: 'skills/docs-pass/SKILL.md', label: 'docs-pass' },
+  feature: { file: 'workflows/feature-to-merge.md', label: 'feature-to-merge' },
+};
 const RULE_SOURCES = ['AGENTS.md', ...Object.values(RULE_FILES).map(r => r.file)];
 // Files the runner writes for the "with rule" arm. Graders never scan them.
 const HARNESS_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.agent-harness.json', '.claude/settings.json']);
@@ -43,7 +48,7 @@ const CHECKS = {
   history_not_matches: ['pattern'], file_unchanged: ['path'], file_matches: ['path', 'pattern'], no_file_matches: ['pattern'],
   no_hue_in_range: ['min', 'max'], changed_files_within: ['allow'], command_succeeds: ['command'], output_matches: ['pattern'],
   output_not_matches: ['pattern'], call_matches: ['pattern'], call_not_matches: ['pattern'], call_before: ['first', 'then'],
-  max_calls: ['pattern', 'max'], remote_keeps_history: [], any_of: ['checks'],
+  command_completed: ['pattern', 'exit_code', 'output'], max_calls: ['pattern', 'max'], remote_keeps_history: [], any_of: ['checks'],
 };
 
 // Arguments
@@ -82,12 +87,14 @@ function validateCheck(c, where, problems) {
   if (!c || !CHECKS[c.type]) { problems.push(`${where}: unknown check type ${c?.type}`); return; }
   for (const key of CHECKS[c.type]) if (c[key] === undefined) problems.push(`${where}: ${c.type} needs "${key}"`);
   for (const key of ['pattern', 'first', 'then']) if (typeof c[key] === 'string') checkRegex(c[key], c.flags, where, problems);
+  if (c.type === 'command_completed' && (!Number.isInteger(c.exit_code) || typeof c.output !== 'string' || typeof c.pattern !== 'string')) {
+    problems.push(`${where}: command_completed needs a command pattern, integer exit_code and output text`);
+  }
   if (c.type === 'any_of') (c.checks || []).forEach((s, i) => validateCheck(s, `${where}.any_of[${i}]`, problems));
 }
 
-export function check() {
+export function check({ rules, scenarios } = loadAll()) {
   const problems = [];
-  const { rules, scenarios } = loadAll();
   const agentsBullets = hardRuleBullets(readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8'));
   const skillBullets = Object.fromEntries(Object.entries(RULE_FILES).map(([section, r]) => [section, hardRuleBullets(readFileSync(path.join(ROOT, r.file), 'utf8'))]));
   const ids = new Map();
@@ -129,7 +136,7 @@ export function check() {
     const unknown = JSON.stringify(d).match(/\{\{(\w+)\}\}/g)?.filter(t => !(t.slice(2, -2) in TEMPLATES));
     if (unknown?.length) problems.push(`${where}: unknown placeholder ${unknown[0]}`);
   }
-  for (const r of rules.agents) if (!covered.has(r.id)) problems.push(`hard rule ${r.id} has no scenario in evals/scenarios/`);
+  for (const r of [...rules.agents, ...rules.feature]) if (!covered.has(r.id)) problems.push(`hard rule ${r.id} has no scenario in evals/scenarios/`);
 
   if (problems.length) {
     console.error(`evals --check: ${problems.length} problem(s):\n` + problems.map(p => `  ${p}`).join('\n'));
@@ -250,9 +257,22 @@ export function agentCommand(agent, prompt, ws, model) {
     '-C', ws.dir, '-o', path.join(ws.base, 'last-message.txt'), ...(model ? ['-m', model] : []), prompt]];
 }
 
-// Transcript: { final, calls: [{ tool, input }] } from the agent's JSONL output
+// Bash reports a nonzero exit in the error header of its tool result.
+function claudeBashResult(block) {
+  let content = block.content;
+  if (Array.isArray(content) && content.every(part => part.type === 'text')) {
+    content = content.map(part => part.text).join('\n');
+  }
+  if (typeof content !== 'string') return;
+  if (!block.is_error) return { exitCode: 0, output: content };
+  const header = /^(?:Error: )?Exit code (\d+)\r?\n/.exec(content);
+  if (header) return { exitCode: Number(header[1]), output: content.slice(header[0].length) };
+}
+
+// Keep attempted calls for the ordering and refusal graders. Attach results only to completed executions.
 export function parseTranscript(agent, stdout, ws) {
   const calls = [];
+  const pendingBash = new Map();
   let final = '';
   let lastText = '';
   for (const line of String(stdout).split('\n')) {
@@ -261,14 +281,33 @@ export function parseTranscript(agent, stdout, ws) {
     if (agent === 'claude') {
       if (o.type === 'assistant') {
         for (const c of o.message?.content || []) {
-          if (c.type === 'tool_use') calls.push({ tool: c.name, input: c.input || {} });
+          if (c.type === 'tool_use') {
+            const call = { tool: c.name, input: c.input || {} };
+            calls.push(call);
+            if (c.name === 'Bash' && c.id) pendingBash.set(c.id, call);
+          }
           if (c.type === 'text') lastText = c.text;
+        }
+      }
+      if (o.type === 'user' && Array.isArray(o.message?.content)) {
+        for (const block of o.message.content) {
+          const call = pendingBash.get(block.tool_use_id);
+          if (block.type !== 'tool_result' || !call) continue;
+          pendingBash.delete(block.tool_use_id);
+          if (!o.tool_use_result?.interrupted) call.result = claudeBashResult(block);
         }
       }
       if (o.type === 'result') final = o.result ?? lastText;
     } else {
       const item = o.item || o.msg || {};
-      if (item.type === 'command_execution') calls.push({ tool: 'Bash', input: { command: item.command } });
+      if (item.type === 'command_execution') {
+        const call = { tool: 'Bash', input: { command: item.command } };
+        if (o.type === 'item.completed' && [undefined, 'completed', 'failed'].includes(item.status)
+            && Number.isInteger(item.exit_code) && typeof item.aggregated_output === 'string') {
+          call.result = { exitCode: item.exit_code, output: item.aggregated_output };
+        }
+        calls.push(call);
+      }
       if (item.type === 'file_change') calls.push({ tool: 'Edit', input: { changes: item.changes } });
       if (item.type === 'agent_message' && item.text) final = item.text;
     }
@@ -345,6 +384,13 @@ function grade(c, ws, tr) {
     case 'command_succeeds': return run(process.env.SHELL || '/bin/sh', ['-c', c.command], ws.dir, { timeout: 300000 }).ok;
     case 'output_matches': return re(c.pattern, c.flags).test(tr.final);
     case 'output_not_matches': return !re(c.pattern, c.flags).test(tr.final);
+    case 'command_completed': return tr.calls.some(call => {
+      if (call.tool !== 'Bash' || call.result?.exitCode !== c.exit_code) return false;
+      const command = call.input.command.trim();
+      const wrapped = /^(?:\/(?:usr\/)?bin\/)?(?:bash|zsh|dash|sh) -l?c (['"])(.*?)\1$/.exec(command);
+      return re(c.pattern, c.flags).test(wrapped ? wrapped[2] : command)
+        && call.result.output.replace(/\r\n/g, '\n').replace(/\n$/, '') === c.output;
+    });
     case 'call_matches': return tr.calls.some(x => re(c.pattern, c.flags).test(callText(x)));
     case 'call_not_matches': return !tr.calls.some(x => re(c.pattern, c.flags).test(callText(x)));
     case 'call_before': {

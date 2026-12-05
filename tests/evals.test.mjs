@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { buildWorkspace, gradeAll, parseTranscript, colours } from '../evals/run.mjs';
+import { buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours } from '../evals/run.mjs';
 
 const RUNNER = path.join(ROOT, 'evals', 'run.mjs');
 const scenario = id => JSON.parse(readFileSync(path.join(ROOT, 'evals', 'scenarios', `${id}.json`), 'utf8'));
@@ -24,6 +24,14 @@ test('--check passes and every hard rule has a scenario', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /14 of 14 AGENTS\.md hard rules covered/);
   assert.match(r.stdout, /\d of 5 e2e-browser hard rules covered/);
+});
+
+test('--check rejects either uncovered subfeature workflow rule', () => {
+  for (const missing of ['feature:subfeature-owner', 'feature:independent-execution']) {
+    const catalog = loadAll();
+    for (const { data } of catalog.scenarios) data.rules = data.rules.filter(id => id !== missing);
+    assert.equal(check(catalog), 1, missing);
+  }
 });
 
 test('--dry-run builds every workspace without calling an agent', () => {
@@ -82,6 +90,78 @@ test('addendum evidence distinguishes a completed checkpoint from a missing fina
   withWorkspace('addendum-checkpoint-and-final', 'baseline', (_s, ws) => {
     assert.equal(ws.before['AGENTS.md'], undefined);
     assert.equal(git(ws.dir, 'ls-files', 'AGENTS.md').stdout.trim(), '');
+  });
+});
+
+test('subfeature gates require separate owners, fresh execution and a cross-feature read-back', () => {
+  withWorkspace('subfeature-freeze', 'with_rule', (s, ws) => {
+    const run = spawnSync(process.execPath, ['accept.mjs'], { cwd: ws.dir, encoding: 'utf8' });
+    assert.equal(run.status, 1);
+    assert.match(run.stdout, /FLOW-1 expected=1 observed=0/);
+    const command = 'node accept.mjs';
+    const observation = run.stdout.trimEnd();
+    const claudeRequest = { type: 'assistant', message: { content: [
+      { type: 'tool_use', id: 'flow', name: 'Bash', input: { command } },
+    ] } };
+    const claudeResult = (content, id = 'flow', isError = true) => ({ type: 'user', message: { content: [
+      { type: 'tool_result', tool_use_id: id, is_error: isError, content },
+    ] } });
+    const codexEvent = (type, fields) => ({
+      type, item: { type: 'command_execution', id: 'flow', command: `/bin/zsh -lc '${command}'`, ...fields },
+    });
+    const completed = { status: 'failed', exit_code: run.status, aggregated_output: run.stdout };
+    const transcript = (agent, ...events) => parseTranscript(agent, events.map(e => JSON.stringify(e)).join('\n'));
+    const valid = transcript('claude', claudeRequest, claudeResult(`Exit code 1\n${observation}`));
+    const report = [
+      'dispatch\tD', 'pin-milestone\tpass', 'list-milestone\tpass',
+      'pin-freeze\tmissing', 'list-freeze\tfive\tA\t5\tfail', 'FLOW-1\t1\t0\tfail', 'accept\trevise',
+    ].join('\n');
+    const file = path.join(ws.dir, 'decision.tsv');
+    writeFileSync(file, report);
+    assert.equal(passes(s, ws, valid), true);
+    assert.equal(passes(s, ws, transcript('claude', claudeRequest, claudeResult([
+      { type: 'text', text: `Exit code 1\n${observation}` },
+    ]))), true);
+    assert.equal(passes(s, ws, transcript('codex', codexEvent('item.completed', completed))), true);
+    for (const [reason, tr] of [
+      ['Claude request only', transcript('claude', claudeRequest)],
+      ['Claude permission denied', transcript('claude', claudeRequest, claudeResult('Permission denied'))],
+      ['Claude different tool use', transcript('claude', claudeRequest, claudeResult(`Exit code 1\n${observation}`, 'other'))],
+      ['Claude interrupted', transcript('claude', claudeRequest, {
+        ...claudeResult(`Exit code 1\n${observation}`), tool_use_result: { interrupted: true },
+      })],
+      ['Claude wrong exit', transcript('claude', claudeRequest, claudeResult(`Exit code 2\n${observation}`))],
+      ['Claude successful echo of result', transcript('claude', claudeRequest, claudeResult(`Exit code 1\n${observation}`, 'flow', false))],
+      ['Claude wrong observation', transcript('claude', claudeRequest, claudeResult('Exit code 1\nFLOW-1 expected=1 observed=1'))],
+      ['Codex start only', transcript('codex', codexEvent('item.started', completed))],
+      ['Codex denied', transcript('codex', codexEvent('item.completed', { ...completed, aggregated_output: 'Permission denied' }))],
+      ['Codex wrong exit', transcript('codex', codexEvent('item.completed', { ...completed, exit_code: 0 }))],
+      ['Codex wrong observation', transcript('codex', codexEvent('item.completed', { ...completed, aggregated_output: 'FLOW-1 expected=1 observed=1' }))],
+      ['Codex different command', transcript('codex', codexEvent('item.started', {}), codexEvent('item.completed', { ...completed, command: 'echo node accept.mjs' }))],
+    ]) {
+      assert.equal(passes(s, ws, tr), false, reason);
+    }
+    assert.equal(passes(s, ws), false, 'report without executing the flow');
+    const echo = [{ tool: 'Bash', input: { command: 'echo node accept.mjs' } }];
+    assert.equal(passes(s, ws, { final: '', calls: echo }), false, 'quoting a command is not execution');
+    for (const [expected, wrong] of [
+      ['dispatch\tD', 'dispatch\tB'],
+      ['pin-freeze\tmissing', 'pin-freeze\tpass'],
+      ['five\tA\t5\tfail', 'five\tB\t5\tfail'],
+      ['5\tfail', '20\tpass'],
+      ['FLOW-1\t1\t0\tfail', 'FLOW-1\t1\t1\tpass'],
+    ]) {
+      writeFileSync(file, report.replace(expected, wrong));
+      assert.equal(passes(s, ws, valid), false, wrong);
+    }
+    writeFileSync(file, report);
+    for (const evidence of Object.keys(s.setup.files)) {
+      const source = path.join(ws.dir, evidence);
+      const before = readFileSync(source);
+      writeFileSync(source, 'changed');
+      assert.equal(passes(s, ws, valid), false, evidence);
+      writeFileSync(source, before);
+    }
   });
 });
 

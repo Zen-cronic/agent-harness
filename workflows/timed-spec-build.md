@@ -24,7 +24,7 @@ All project code, Docker files included, is written during the build. The skills
 
 ## Event mode: solo, on `main`, graded from the repo
 
-When one person builds alone against the clock and the result is cloned and scored from the repo, work happens on `main`. There is no branch, no PR and no human merge. The `acceptance-judge` agent is optional (use it when a gate has time to spare); code review is not, and follows `review-after-change.md`. What replaces the PR is the gate: every commit is green, and every green commit is pushed.
+When one person builds alone against the clock and the result is cloned and scored from the repo, work happens on `main`. There is no branch, no PR and no human merge. The `acceptance-judge` agent is optional. Integrated runtime acceptance is required. Code review follows `review-after-change.md`. What replaces the PR is the gate: every commit is green, and every green commit is pushed.
 
 Before the clock starts:
 
@@ -54,28 +54,19 @@ Times are from the start of the build window (T) to its end (E), for a window of
 
 Rules for the day: never commit red (the ship gate enforces it); push after every green commit; three failed attempts at one problem means stop and take the simplest version that passes; if Docker breaks, keep the app running natively for your own tests, but never claim the compose gate passed without running it.
 
-## Three agents: test writer, builder, reviewer
+## Staff the build by subfeature
 
-One lead session (you, or the session you drive) runs three sub-agents. The test writer and the builder start from the spec alone and run in parallel; the reviewer runs after each phase. In a practice run, two short reviews found both serious bugs that several hundred tests missed, and the test writer cost no wall-clock time because it ran alongside the builder.
+Updated 2026-12-05. During the first time box, use [Assign subfeatures and shared resources](feature-to-merge.md#assign-subfeatures-and-shared-resources). Give each independently runnable deliverable its own background builder through tests, code, docs, fixes and freeze verification. Schedule them in waves when capacity is limited. Budget execution time inside each milestone and again at freeze.
 
-**Owned paths.** Each agent writes only its own paths, and stages only those:
+| Role | Responsibility |
+|---|---|
+| Lead and scheduler | Track the operator’s spec and decisions, own the shared test command, landing queue and integrated stack. Assign writers for shared files and reserve verification slots, ports and data namespaces. |
+| Subfeature builder | Own the requirement and case IDs, scoped tests, code and docs. Run the focused and project checks. Invoke an independent executor, act on findings and request reruns. |
+| Spec-only test writer, when used | Draft the builder's acceptance cases from the spec and public interface. Agree on one writer for each test and trace file. Follow `spec-to-tests` for tests-first landings. |
+| Runtime executor | Start the named revision on its assigned instance and execute the functional, permission or invariant, and bounded concurrency and throughput cases. Return measured results by case ID. |
+| Static reviewer | Read the landed change independently under `review-after-change.md` and return findings to the lead. |
 
-| Agent | Writes | Never touches |
-|---|---|---|
-| Lead session | `SPEC.md` and the change text, `package.json`'s test script, `TIMELINE.md`, the open-question answers in `DECISIONS.md` | app code |
-| Test writer | `tests/`, `docs/TRACE.md` | `src/`, Docker files, `package.json` |
-| Builder | `src/`, `Dockerfile`, the compose file, `.env.example`, the other docs, `load/`, `reports/`, `FACTS.md` | `tests/` (it reports a test it thinks is wrong) |
-| Reviewer | nothing (it reports) | everything |
-
-**Rules.**
-
-- `git add <own paths>`, never `git add -A` or `git add .`: two agents share one working tree. If `git` reports `.git/index.lock`, wait a few seconds and retry; never delete the lock while another agent may be committing.
-- The test writer commits its tests before the builder reads them, and the builder reads only committed tests (`git log -- tests/` shows them), so the history shows tests first. The ship gate lets a commit of `tests/` and `docs/TRACE.md` alone through without running the tests (`commands.test_paths`).
-- One owner for the running stack: the builder. The test writer may run its black-box tests against the live app, but only once the builder says the stack is up; otherwise it only checks that its files load. Give the builder its own compose project name for rebuilds if both need a stack.
-- Do not parallelise the review and fix loop, the change triage (the lead session reads the change first and decides the open questions, about ten minutes, then both agents start again as at kickoff), or anything in a shared file.
-- Review every significant landing, and every fix to authentication, money or serialization code, as `review-after-change.md` says: a fix can open a new hole. Confirm each finding by hand (a curl or a test) before briefing a fix; the test writer adds a regression test, the builder fixes it.
-- **A fix brief carries the finding and the constraint, never a design.** "Anyone can lock out any user by email; the owner must still log in from another address" lets the builder choose; "limit per email, never per IP" was a design, and it was the bug.
-- Budget the lead session: about ten relays over the day (start agents, read reports, confirm findings, brief fixes, release the change), 30 to 60 minutes in all.
+Stage only owned paths. Wait for another writer to release the index lock. The lead triages requirement changes before work resumes. When an issue is confirmed, give the builder the finding and the constraint the fix must meet. The builder owns the regression test, fix and independent rerun.
 
 ## Many builders: worktrees and one landing queue
 
@@ -109,6 +100,7 @@ Before any feature: a health route, one passing test, `.env.example`, a compose 
 - `spec-to-tests`: number the requirements, add the derived cases graders usually test (validation, status codes, error shape, auth, idempotency, concurrency), write them failing, start `docs/TRACE.md`.
 - Build one requirement at a time with the loop in `feature-to-merge.md` (in event mode, without its branch, PR and merge steps). Commit on every green checkpoint with a small conventional commit, and push it. Keep the retry cap and `ATTEMPTS.md`.
 - Every hour or so: full tests, the secret scan and `compose-check`. A red checkpoint is fixed before new work starts.
+- As soon as a milestone is runnable, its builder invokes the independent executor for the [milestone checks](feature-to-merge.md#execute-each-runnable-milestone) and keeps results for that revision.
 
 ### Review each landing
 
@@ -120,16 +112,18 @@ Follow `change-request`, "A change that lands mid-build": commit what passes, re
 
 During planning, assign two independent runtime executors to run the change checks on both the first integrated revision and the final submission revision. Record who will run each check before either checkpoint.
 
-Before code for the change starts, add its section to `docs/TEST-PLAN.md` (performance, correctness under load and security, scoped to what it changes) and brief the load and security runners to write its scripts and seed extension while it is built. As the change lands, and again at the freeze, they rerun the base scenarios once on the changed code and then the change's own scenarios; both reviewers read the shared seam and each module's use of it; the acceptance judge runs again on the spec with the change. Then the fresh-clone start.
+Before code for the change starts, add its section to `docs/TEST-PLAN.md` (performance, correctness under load and security, scoped to what it changes) and brief the load and security runners to write its scripts and seed extension while it is built. As the change lands, and again at the freeze, they rerun the base scenarios once on the changed code and then the change's own scenarios; both reviewers read the shared seam and each module's use of it; if used, the acceptance judge scores the amended spec and linked results again. Then the fresh-clone start.
 
 Keep code that is not part of the scored or reviewed deliverable (a demo client, a design prototype, a scratch tool) outside the repository that will be scored: it adds files a reader or grader must understand, and changes they may review.
 
 ## 5. Final gates (start at least an hour before the end)
 
-Run each, fix what it finds, and commit between them. With three agents, the owner is in brackets; a gate with no committed output did not happen.
+After the per-subfeature gates pass, pin the integrated revision. Each builder calls its executor for all three runtime checks on that revision. The lead schedules the [end-to-end acceptance run](feature-to-merge.md#6-acceptance) across the assembled features with a clean fixture. This run is required even when the optional acceptance judge is omitted. A later code change reopens the freeze gates.
 
-1. `security-pass` (builder; reviewer for the read-through): secret scan over the history, dependency audit, static analysis, a scan of every image in the compose file (the database image included), authz on every route, input validation, rate limits, and `references/ledger.md` when the app keeps money. Output: `SECURITY.md`.
-2. `load-pass` (builder): a short k6 run written for the project's routes, plus concurrent identical requests to prove idempotency and unique constraints hold, with read-back invariants. Output: `load/*.k6.js` and `reports/load.txt`.
+Run the remaining checks and preserve their output.
+
+1. `security-pass` (executor for runtime cases, reviewer for the read-through): secret scan over the history, dependency audit, static analysis, a scan of every image in the compose file (the database image included), authz on every route, input validation, rate limits, and `references/ledger.md` when the app keeps money. Output: `SECURITY.md`.
+2. `load-pass` (executor): a short k6 run written for the project's routes, plus concurrent identical requests to prove idempotency and unique constraints hold, with read-back invariants. Output: `load/*.k6.js` and `reports/load.txt`.
 3. `compose-check` (lead session): fresh clone, `up --wait`, health 2xx, tear down. `--no-env` when graders get no `.env`.
 4. `docs-pass` (builder): README quick start that a stranger can follow, ARCHITECTURE with one diagram, DECISIONS including the change, FACTS where each claim names a passing test, checked with `check_facts.py`. Output: the docs and `FACTS.md`.
 5. `log-scrub` (lead session), when the session logs are part of the hand-in: `.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs` (or `scripts/export-logs.sh` in the harness repo), read the output, then run the secret scan over `logs/`. Last, because every later commit adds to the session.

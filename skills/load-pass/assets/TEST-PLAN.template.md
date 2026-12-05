@@ -8,19 +8,30 @@ Quote what the spec or the scoring notes name, word for word: the latency limit 
 
 ## Who runs what, and when
 
-Each part is run by a different model or tool from the one that wrote the code under test. Black-box parts are run twice, by two model families that do not see each other's scripts.
+Updated 2026-12-05. The lead fills one row per independently deliverable subfeature before dispatch. Each row has its own background builder through fixes and freeze. Reserve separate rows or time slots for the integration stack and any shared writer, port or data store.
+
+| Subfeature and requirement IDs | Builder and owned files | Dependencies and shared writer | Milestone and stable case IDs | Executor and slot | Stack, ports, data namespace and cleanup owner |
+|---|---|---|---|---|---|
+| | | | | | |
+
+Each builder invokes a different harness when available, otherwise a separate agent. Record which actually executed and the reason for a fallback. Schedule two independent black-box runs with different model families whose executors do not see each other's scripts. Credit each executor only for the cases it completes. Keep any required second vendor, model family or independently authored suite pending until its own evidence arrives.
 
 | Run | When | Runner (model, tool) | What |
 |---|---|---|---|
 | Gate | Every landing | `land.sh` or the ship gate | Every test file, including small concurrency tests |
 | Code review | Every significant landing | `review.sh` or the `reviewer` agent | The landed range |
-| Load and stress | After each module that writes data lands | skill `load-pass`, on its own stack and port | Every scenario below whose routes exist |
-| Attack run | After the core modules land, and after all of them | skill `security-pass` | Every security scenario for the routes that exist |
+| Milestone execution | Each runnable milestone, then again at integrated freeze | Builder invokes its executor on an isolated fixture | Functional read-back, defensive permission or invariant check, bounded concurrency and throughput |
 | Independent black-box run | Midway and at the freeze | A second model family, given only the spec and the base URL | Its own contract and concurrency scripts |
-| Acceptance | At the freeze | agent `acceptance-judge` | The spec against the running service |
+| Integrated acceptance | After the individual gates, on the freeze revision | Independent executor, then `acceptance-judge` when used | One caller journey across the subfeatures with final state read-back |
 | Final | At the freeze | All of the above in full, then `compose-check` | The hand-in criteria below |
 
 Scripts live in `load/`. Results go to `reports/`, one file per run with the time, the commit, the numbers and a pass or fail per scenario. Load runs use their own copy of the service on their own port, so they never disturb the stack others test against.
+
+Use the same case ID for a case at milestone, freeze and retry. Append results so the first observation survives a fix. For throughput, set client and work limits and thresholds before execution. Include completions, errors, elapsed time, rate, latency and expected versus observed final state. Mark a missing measurement or blocked run explicitly.
+
+| Case ID and phase | Build and suite revisions | Actual executor and harness | Command, fixture and limits | Expected | Observed | Verdict and output |
+|---|---|---|---|---|---|---|
+| | | | | | | |
 
 ## Performance (P)
 
@@ -68,7 +79,7 @@ Each scenario fires real requests at the same instant, then checks the end state
 
 ## Change request: <title> (one section per change)
 
-A change to the spec gets its own scenarios before its code is written, scoped to what it changes, and the same runners as the base spec: the load and security runners on their own stacks, both reviewers on every landing, and the acceptance judge on the spec with the change. They run as the change lands and again at the freeze. First, the base scenarios run once on the changed code, to show the change did not move them.
+A change to the spec gets its own scenarios before its code is written, scoped to what it changes, and the same runners as the base spec: the load and security runners on their own stacks, both reviewers on every landing, and the acceptance judge when used on the spec with the change. They run as the change lands and again at the freeze. First, the base scenarios run once on the changed code, to show the change did not move them.
 
 Seed: the base seed plus the data the change adds, at a realistic size (for a permissions change: groups nested to the deepest allowed level, users with each new role, some in several groups and some in none, records assigned to groups and to none).
 
@@ -103,6 +114,7 @@ Each runs R rounds; one bad round fails it.
 
 ## Hand-in criteria
 
+- Each subfeature has independent functional, defensive and bounded concurrency results for every runnable milestone and the integrated freeze. The cross-feature journey passes on the same freeze revision.
 - Every P row passes on the seeded data, or is listed in the README's known limitations with its numbers.
 - Every C row passes R rounds in a row.
 - Every S row passes, with no confirmed critical or high finding open, and every medium fixed or listed.

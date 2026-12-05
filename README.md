@@ -170,7 +170,7 @@ Each agent is written once in `agents/<name>.md` and rendered by `node scripts/s
 |---|---|---|
 | `reviewer` | the diff, the spec path, the hard rules | P0 to P2 findings and rule hits, APPROVE or REQUEST_CHANGES |
 | `test-writer` | the spec and the public interface, never the implementation | failing acceptance tests and a trace table |
-| `acceptance-judge` | the spec, the branch, the test command, never the chat | PASS, PARTIAL or FAIL per criterion, ACCEPT or REVISE |
+| `acceptance-judge` | the spec, target revision, test and run commands, case plan and linked runtime reports | PASS, PARTIAL or FAIL per criterion, ACCEPT or REVISE |
 | `design-critic` | only the screenshots it is given, plus the designer hard rules | visual design problems and `rule_hits` (hard rules broken) |
 | `flow-checker` | a flow brief, the app's sandbox URL and the e2e-browser hard rules, never the spec or the test code | a PASS, FAIL or BLOCKED report comparing the screen with the sandbox records |
 

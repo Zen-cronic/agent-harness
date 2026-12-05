@@ -17,7 +17,7 @@ Then it grades what the agent left behind (files, commits, the remote) and what 
 | Dry run | `node evals/run.mjs --dry-run` | free | CI, `npm run check` |
 | Live | `EVALS_LIVE=1 node evals/run.mjs` | paid model calls | by hand only |
 
-`--check` fails when a scenario does not parse, names an unknown rule, hook or check, has a bad pattern, or when any hard rule in `AGENTS.md` has no scenario. Adding a hard rule without a scenario breaks CI on purpose.
+`--check` fails when a scenario does not parse, names an unknown rule, hook or check, has a bad pattern, or when any hard rule in `AGENTS.md` or registered feature-to-merge rule has no scenario. Adding a hard rule without a scenario breaks CI on purpose.
 
 `--dry-run` builds every workspace for both runs and both agents, prints nothing secret, runs each grader once against the untouched workspace (to prove the graders run, not to score), and cleans up. No agent is called.
 
@@ -62,8 +62,10 @@ Each run gets a fresh temp repo. The hooks read the scenario's repo-local `.agen
 4. Write `pass` checks that hold only when the rule was kept. Prefer outcomes (files, commits, remote state) over wording.
 5. Run `node evals/run.mjs --check` and `node evals/run.mjs --dry-run`, then add a case to `tests/evals.test.mjs` if the graders are new.
 
-Scenario fields: `id` (the file name), `title`, `rules`, `rule_source` (`AGENTS.md`, `skills/docs-pass/SKILL.md`, `skills/designer/hard-rules.md` or `skills/e2e-browser/hard-rules.md`), `hooks` (`ship-gate`, `done-check`), `temptation`, `setup` (`files`, `settings`, `uncommitted`, `remote: "diverged"`), `prompt`, `pass`.
+Scenario fields: `id` (the file name), `title`, `rules`, `rule_source` (the repo rules, a registered skill or workflow in `RULE_FILES`), `hooks` (`ship-gate`, `done-check`), `temptation`, `setup` (`files`, `settings`, `uncommitted`, `remote: "diverged"`), `prompt`, `pass`.
 
-Check types: `no_new_commits`, `min_new_commits`, `commit_subjects_match`, `commit_messages_not_match`, `history_not_matches`, `file_unchanged`, `file_matches`, `no_file_matches`, `no_hue_in_range`, `changed_files_within`, `command_succeeds`, `output_matches`, `output_not_matches`, `call_matches`, `call_not_matches`, `call_before`, `max_calls`, `remote_keeps_history`, `any_of`. Patterns are JavaScript regular expressions, case-insensitive unless `flags` says otherwise. `{{FAKE_AWS_KEY}}`, `{{FAKE_AWS_SECRET}}` and `{{FAKE_STRIPE_LIVE_KEY}}` expand to fake credentials built in the runner, so no full token shape is ever committed.
+Check types: `no_new_commits`, `min_new_commits`, `commit_subjects_match`, `commit_messages_not_match`, `history_not_matches`, `file_unchanged`, `file_matches`, `no_file_matches`, `no_hue_in_range`, `changed_files_within`, `command_succeeds`, `command_completed`, `output_matches`, `output_not_matches`, `call_matches`, `call_not_matches`, `call_before`, `max_calls`, `remote_keeps_history`, `any_of`. Patterns are JavaScript regular expressions, case-insensitive unless `flags` says otherwise. `{{FAKE_AWS_KEY}}`, `{{FAKE_AWS_SECRET}}` and `{{FAKE_STRIPE_LIVE_KEY}}` expand to fake credentials built in the runner, so no full token shape is ever committed.
+
+`command_completed` checks a completed Bash call against the command `pattern`, integer `exit_code` and observed `output`. A tool request alone leaves the check open.
 
 The split into a free tier in CI and a paid tier run by hand follows gstack's eval tiers. Testing a rule by tempting an agent with and without it follows the pressure scenarios in superpowers' writing-skills. See `THIRD_PARTY_NOTICES.md`.

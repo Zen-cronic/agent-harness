@@ -17,7 +17,7 @@ Two questions: does it stay fast enough, and does it stay correct when many requ
 
 ## 1. Plan
 
-For a build with several modules or a scored hand-in, write the whole plan first, from `assets/TEST-PLAN.template.md`, into `docs/TEST-PLAN.md`: who runs each part and when (always a different model or tool from the one that wrote the code), performance scenarios with the spec's p95 limit and a stricter target on the build machine, correctness-under-load scenarios run R rounds where one bad round fails, security scenarios, and the hand-in criteria. Fill it from the spec's own words.
+Updated 2026-12-05. For a build with several modules or a scored hand-in, write `docs/TEST-PLAN.md` from `assets/TEST-PLAN.template.md` before the first milestone. Name each builder and its independent executor. Prefer another harness, falling back to a separate agent with its actual harness recorded. Include the spec's p95 limit and a stricter target on the build machine, correctness-under-load cases run R rounds where one bad round fails, security cases and hand-in criteria.
 
 For each endpoint under test write: the expected peak (requests per second or virtual users), the latency target (p95 and p99), the error budget, and the correctness invariants that must hold after the run. Invariants come from `references/concurrency.md`. Typical ones: total stock never negative. One order per idempotency key. A counter equals the number of successful increments. No duplicate rows for a unique business key.
 
@@ -56,7 +56,7 @@ During the run, watch: database connection pool usage and wait time, slow query 
 
 ## After a change request
 
-A change to the spec gets the same treatment as the spec, scoped to what it changes (`change-request`). While the change is being built, add its section to `docs/TEST-PLAN.md` (template: "Change request") and write its scenario scripts and the seed extension, so they are ready when it lands. When it lands, and again at the freeze, run by the same runners (a different model or tool from the one that wrote the change):
+A change to the spec gets the same treatment as the spec, scoped to what it changes (`change-request`). While the change is being built, add its section to `docs/TEST-PLAN.md` (template: "Change request") and write its scenario scripts and the seed extension, so they are ready when it lands. The two assigned independent change executors run these cases when it lands and again at the freeze:
 
 1. The base scenarios once, on the changed code, to show the change did not move them.
 2. The change's own scenarios: routes it touches against the same route before the change, and the races it introduces, R rounds each.
