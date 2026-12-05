@@ -4,7 +4,7 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 
 - **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, stop when an action is blocked instead of routing around it, and the checks to run before "done". It also says how to brief another agent (limits up front, the doc to update, what to report).
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
-- **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop, a team-update loop, a review after every significant change, and a timed spec build (one day, a mid-build requirement change, scored on hidden tests, security, load and docs).
+- **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop, a team-update loop, a review after every significant change, a spec conformance loop on a timer, and a timed spec build (one day, a mid-build requirement change, scored on hidden tests, security, load and docs).
 - **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool and never see the conversation.
 - **Hooks** in `hooks/`: a ship gate blocks `git commit` and `git push` while tests fail or a secret is staged, denies edits that weaken lint, test or CI config, and asks before destructive commands. A done check stops a turn from ending on failing tests or a "done" with no check output. Two more save a checkpoint before a compaction and re-send the hard rules after it.
 - **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. Free checks run in CI and paid runs are opt-in.
@@ -147,6 +147,12 @@ flowchart LR
   fix --> land
   verify --> log[Row in the review log]
 ```
+
+### Spec conformance loop
+
+[workflows/spec-conformance-loop.md](workflows/spec-conformance-loop.md)
+
+While a build runs, one agent is resumed every 20 to 30 minutes. It checks the running service and the docs against the spec, a third of the areas each round plus whatever changed, and acts on what it finds: a docs agent for documentation, a test writer for a test gap, and for a real difference a failing test first and then one fixer that lands through the gate. It never changes a recorded decision. Brief template: `templates/conformance-agent-brief.md`.
 
 ### Many builders on one main branch
 

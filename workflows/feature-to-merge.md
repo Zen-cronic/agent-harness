@@ -129,6 +129,8 @@ When a spec or a change request holds several distinct sub-features (a change wi
 6. Lands through the normal gate; the per-landing review by another model still runs.
 7. Updates the docs and the decision file: they are part of done.
 
+When several owners build at once, run the conformance loop beside them (`spec-conformance-loop.md`): it checks what has landed against the spec and the docs, and sends findings about parts still being built to the lead, not to the owner.
+
 **Cautions.**
 
 - A second tool may decline some kinds of testing brief (attack runs, for example). Do not rephrase the brief to get around a refusal: keep what it accepts and cover the rest with the other verifiers.

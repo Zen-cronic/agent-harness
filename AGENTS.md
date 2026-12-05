@@ -90,6 +90,7 @@ A significant change is not done until an independent review of it has been star
 - `workflows/analytics-to-decision.md`: product analytics and errors become a ranked fix list, and the top item becomes a spec.
 - `workflows/team-update.md`: commits, PR write-up, team message, team brief or standup.
 - `workflows/review-after-change.md`: every significant change is reviewed as it lands by a model that did not write it; findings are reproduced, fixed with a regression test and logged.
+- `workflows/spec-conformance-loop.md`: while a build runs, one agent on a timer checks the service and the docs against the spec and starts docs, test-writer and fixer agents for what it finds.
 - `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs. Its time boxes cover a solo timed event.
 
 **Event mode.** In a solo timed event graded from the repo, work happens on `main`: no branch, no PR, no human merge, the acceptance step is optional, and code review follows `workflows/review-after-change.md`. Every commit is green (the ship gate enforces it) and is pushed once green. Force-pushes and history rewrites stay forbidden.
