@@ -4,8 +4,8 @@
 
 | Tool | Notes |
 |---|---|
-| Claude Code | [claude-code.md](claude-code.md) |
-| Codex | [codex.md](codex.md) |
+| Claude Code | [claude-code.md](claude-code.md) (plan mode, background agents, calling Codex as the second tool) |
+| Codex | [codex.md](codex.md) (calling Claude Code as the second tool) |
 | OpenCode | [opencode.md](opencode.md) |
 
 Add a note when a tool's own behaviour, not a project, caused the cost. Keep it general: no project names, paths or dates.

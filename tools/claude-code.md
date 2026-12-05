@@ -31,3 +31,17 @@ Behaviour specific to Claude Code that changes how to run a session or a team of
 - **What happens:** timers created in a session (a recurring tick that resumes an agent) live only in that session and fire only when it is idle.
 - **What it cost:** a tick that fires late while the session is busy, and never once it has ended.
 - **Instead:** do not rely on a session timer for anything that must happen at an exact time or after the session ends. Use a real scheduler (cron, a CI schedule) for that, and treat session ticks as best effort.
+
+## Calling Codex as the second tool
+
+An owner running in Claude Code calls the Codex CLI for its independent contract and concurrency test (`workflows/feature-to-merge.md`, "One owner per sub-feature"). Flags checked against `codex exec --help` (codex-cli 0.174):
+
+```sh
+codex exec -C <empty working folder> -s workspace-write -o <report file> \
+  "<brief: the spec section, the base URL, the scenarios; nothing else>" \
+  < /dev/null > <log file> 2>&1 &
+```
+
+- `< /dev/null` stops it waiting on input; the log file shows it is alive (check that it grows).
+- `-s workspace-write` lets it write its scripts in the working folder only. Its sandbox may block network access to the stack: if its requests fail to connect, allow network for this run in its config (`sandbox_workspace_write.network_access = true`; check the key against your version) rather than widening the sandbox.
+- Give it a working folder outside the repository, so it cannot read the implementation.
