@@ -53,3 +53,5 @@ Read the runtime shape first. Familiarity with a host is not a reason to choose 
 ## Deploy pipeline
 
 Push-to-main auto-deploy removes redeploy friction, but gate it on a build and health check so a broken commit does not replace a working deployment.
+
+Free hosting tiers often have no one-off job type. A migration helper deployed as a service runs, exits, and is reported as a failed deploy every time. Say so in the deploy runbook so the owner is not alarmed, and suspend or remove the helper once it has run.

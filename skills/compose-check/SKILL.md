@@ -27,7 +27,7 @@ Docs: Compose `up --wait` waits for services to be running and healthy (https://
 
 ## In CI, on the target operating system
 
-When the reader will start the project on another operating system than the build machine (most often Linux), add a small CI job of its own from `assets/ci-fresh-clone.yml`: a fresh clone, `docker compose up` with no `.env`, the health route, one smoke walk, teardown, in about a minute. Keep it apart from the full test suite: a slow hosted runner fails timing assertions that pass locally, and this job must stay green to mean something.
+When the reader will start the project on another operating system than the build machine (most often Linux), add a small CI job of its own from `assets/ci-fresh-clone.yml`: a fresh clone, `docker compose up` with no `.env`, the health route, one smoke walk, teardown, in about a minute. Build the images in their own step, then time readiness from `docker compose up` to the first healthy answer and compare it with the spec's start limit, printing the number: waiting for health alone proves the service starts, not that it starts in time. Keep it apart from the full test suite: a slow hosted runner fails timing assertions that pass locally, and this job must stay green to mean something.
 
 ## Writing the files
 
