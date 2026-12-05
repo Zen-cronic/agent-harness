@@ -67,6 +67,9 @@ A change to the spec gets the same treatment as the spec, scoped to what it chan
 - **Break a slow request into its waits** before naming a cause: getting a connection, each lock, each statement, the commit (including its disk flush). Measure each with the database's own timing or tracing.
 - **Record CPU and disk of the system under test during the run.** "The machine was busy" is a cause only with those numbers next to it.
 - **Compare old and new code back to back on the same machine,** in the same hour, with the same seed. A number from another run or another hour is not a baseline.
+- **Record the state of the stack before each run:** leftover work (unpaid holds that lapse later, queued jobs, rows from earlier runs) and machine load. Leftovers from earlier runs slow later ones; compare only runs on freshly created stacks.
+- **Distrust a rerun that disagrees.** When reruns of the same code differ, find the difference in the stack's state before accepting a cause like "the machine was busy".
+- **A hot lock held across a disk flush.** When the cost under a hot lock is the commit's flush to disk, commit with the flush deferred (the database's asynchronous commit for that transaction) and force the flush before answering the client. The lock is released early and no answered request is lost, but a change is visible to other readers briefly before it is durable: record that as a decision.
 - **Run the hot-key shape as well as the spread shape.** A spec that names a concurrency level does not say whether the clients hit one row (one item, one account) or many. Run both, and report both.
 
 ## 5. Report
