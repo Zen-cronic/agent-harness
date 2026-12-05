@@ -248,7 +248,12 @@ cmd_vendor() {
   for f in "$REPO"/hooks/*.mjs; do plan+=("$f|harness/hooks/$(basename "$f")"); done
   plan+=("$REPO/scripts/compose-check.sh|harness/scripts/compose-check.sh" "$REPO/scripts/check-clean.sh|harness/scripts/check-clean.sh")
   plan+=("$REPO/scripts/review.sh|harness/scripts/review.sh" "$REPO/scripts/land.sh|harness/scripts/land.sh" "$REPO/scripts/new-worktree.sh|harness/scripts/new-worktree.sh")
-  for n in $workflows; do plan+=("$REPO/workflows/$n.md|harness/workflows/$n.md"); done
+  for n in $workflows; do
+    plan+=("$REPO/workflows/$n.md|harness/workflows/$n.md")
+    if [ "$n" = spec-conformance-loop ]; then
+      plan+=("$REPO/templates/conformance-agent-brief.md|harness/templates/conformance-agent-brief.md")
+    fi
+  done
   plan+=("$REPO/templates/harness-README.md|harness/README.md")
   plan+=("$REPO/templates/claude-settings.project.json|.claude/settings.json" "$settings_src|.agent-harness.json")
 
