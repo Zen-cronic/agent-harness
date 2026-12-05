@@ -77,6 +77,8 @@ A background agent reads its brief once. A follow-up message reaches it only bet
 - **Where the result goes:** name the existing doc to update. A brief that only says "write a report" produces a new file.
 - **What comes back:** the outcome, the checks run with their output, and anything unsure. The report is not shown to the human, so it must carry everything that matters.
 
+Who may start which verifier: the lead starts owners, reviewers and the acceptance judge. An owner of a sub-feature may start its own security, load and second-tool verifiers, against its own stack only, on a different model from itself (`workflows/feature-to-merge.md`, "One owner per sub-feature"). No verifier starts another agent.
+
 Behaviour specific to one coding tool (Claude Code's session-wide plan mode, background agents that stop, session timers) is in `tools/<tool>.md` (index: `tools/README.md`). Read your tool's file before running agents in the background.
 
 A significant change is not done until an independent review of it has been started, whoever made it: a sub-agent, a background agent or this session. What counts and who reviews are in `workflows/review-after-change.md`.

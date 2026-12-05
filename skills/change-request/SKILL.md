@@ -44,6 +44,10 @@ When a new or changed requirement arrives partway through a timed piece of work:
 6. **Load, stress and security for the change, planned before its code.** The change gets the same treatment as the original spec, scoped to what it changes. Before a builder starts, add a section for it to `docs/TEST-PLAN.md` (the `load-pass` template's "Change request" section): performance scenarios for the routes it touches or may slow, measured against the same route before the change; correctness-under-load scenarios for the races it introduces (for a permissions change: two writers changing the same membership at once, a right revoked while it is being used, a filtered list read while the filter's inputs change); and security scenarios (an authorization matrix for the new roles including sideways and upward access, object references to the new resources across tenants, mass assignment on the new routes, every way the change could be used to gain access, cost of bad input, isolation of anything it makes per-user). The scripts and the seed extension are written while the change is built, and run as it lands and at the freeze by the same different-model runners (`load-pass` and `security-pass`, "After a change request"). The acceptance judge runs again on the spec with the change.
 7. **Update the docs in the same change:** README, the trace table, `FACTS.md` and the `DECISIONS.md` entry. For each changed rule the entry says the old behaviour, the new behaviour, what happens to data already stored under the old rule, and what is kept from the old rule.
 
+### A change with several distinct parts
+
+When the change holds several sub-features that could each be landed or left out alone, split it and give each its own owner agent, as `workflows/feature-to-merge.md`, "One owner per sub-feature", says. Record the readings they share once, before any owner starts.
+
 ### Reading an ambiguous sentence
 
 - **List the tests a reader could write from it,** then choose the behaviour that passes the most of them. Record the list and the choice in `DECISIONS.md`.

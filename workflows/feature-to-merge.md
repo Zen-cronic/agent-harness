@@ -104,6 +104,37 @@ For each problem solved along the way, skill `attempts-log` picks the strongest 
 
 When a requirement changes at any step, stop and run `change-request`: diff old and new, assess impact, update tests first, and record the change in `DECISIONS.md`. Then re-enter at step 1 for the changed requirements. Earlier review and acceptance results no longer cover the changed parts.
 
+## One owner per sub-feature
+
+When a spec or a change request holds several distinct sub-features (a change with four unrelated parts, say), each sub-feature gets its own owner agent that takes it through this whole workflow, and the owner hands verification to agents on a different model and a different tool.
+
+**The lead** splits the change into sub-features that can each be landed or left out alone, records the readings they share once in `DECISIONS.md`, and gives each owner its own worktree, stack and port (`scripts/new-worktree.sh`). Each owner's first brief, from `templates/sub-feature-owner-brief.md`, states:
+
+- the scope: the spec section, word for word, and the paths it may change;
+- the rule that protects what already works: new settings default to the existing behaviour, and no test that is green on the main branch may go red;
+- dependencies between sub-features and the order they land in; a sub-feature that depends on another one's seam gets that seam's names as soon as they are fixed, not when it lands;
+- a target time, and a cut-off after which the sub-feature stays on its branch and is left out;
+- the limits: what it may commit, push or land, and which verifiers it may start.
+
+**The owner:**
+
+1. Reads the spec section and the recorded readings.
+2. Writes its scenarios into the test plan (`docs/TEST-PLAN.md`: performance, correctness under load, security), before or while building.
+3. Builds against black-box tests written from the spec by a different model (`test-writer`), with the build loop above.
+4. Starts independent verification itself, against its own stack only:
+   - a security run and a load run by an agent on a different model from the owner, with `security-pass` and `load-pass` scoped to the sub-feature;
+   - a second tool from another vendor (an owner in one coding tool calls the other's command line tool; see `tools/<tool>.md`) for an independent contract and concurrency test written only from the spec text.
+   Each verifier gets only the spec section, the base URL and its scenarios, never the owner's reasoning.
+5. Reproduces each finding before fixing it, fixes it with a test that fails first, and reports every finding with its ruling (fix, record as a decision, skip), as in `review-after-change.md`.
+6. Lands through the normal gate; the per-landing review by another model still runs.
+7. Updates the docs and the decision file: they are part of done.
+
+**Cautions.**
+
+- A second tool may decline some kinds of testing brief (attack runs, for example). Do not rephrase the brief to get around a refusal: keep what it accepts and cover the rest with the other verifiers.
+- Start the second tool in the background with input from the null device and output to a file, and check that the file grows; a job that writes nothing for many minutes is stopped and restarted.
+- An owner keeps its work recoverable, so a fresh agent can take over: it commits on its branch often, saves a patch before a risky step, and ends each report with exact resume steps.
+
 ## Resuming
 
 After a break, a crash or a context compaction: the `session-start` hook (when registered) re-sends the hard rules, the checkpoint `pre-compact` saved and the tail of `ATTEMPTS.md`. Read `ATTEMPTS.md` (open blocks), the trace table and the branch's commits, list anything that was running (background agents, dev servers, watchers) and restart it, then continue at the first incomplete step. Say in one line what you resumed.
