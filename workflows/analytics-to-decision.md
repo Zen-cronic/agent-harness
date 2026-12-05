@@ -1,6 +1,6 @@
 # Workflow: analytics to decision
 
-From what users actually do and what breaks for them, to one spec ready for `feature-to-merge`.
+From what users actually do and what breaks for them, to one spec ready for `feature-to-merge`. For the recurring loop over any error, analytics and tracing tools, with removals and approval rules, see `signal-to-change.md`.
 
 ```mermaid
 flowchart LR

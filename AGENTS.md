@@ -90,6 +90,7 @@ A significant change is not done until an independent review of it has been star
 - `workflows/analytics-to-decision.md`: product analytics and errors become a ranked fix list, and the top item becomes a spec.
 - `workflows/team-update.md`: commits, PR write-up, team message, team brief or standup.
 - `workflows/review-after-change.md`: every significant change is reviewed as it lands by a model that did not write it; findings are reproduced, fixed with a regression test and logged.
+- `workflows/signal-to-change.md`: for a product in operation, a read-only agent turns error, analytics and trace signals into change requests (update, new feature, removal) that a person approves; each is then built through the workflows above and measured again after release.
 - `workflows/spec-conformance-loop.md`: while a build runs, one agent on a timer checks the service and the docs against the spec and starts docs, test-writer and fixer agents for what it finds.
 - `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs. Its time boxes cover a solo timed event.
 

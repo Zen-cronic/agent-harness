@@ -18,3 +18,7 @@ cd <empty working folder> && claude -p "<brief: the spec section, the base URL, 
 ## Scheduling the conformance loop's tick
 
 Updated 2026-12-05. In an active session, run the [spec conformance loop](../workflows/spec-conformance-loop.md) now. Record the next due time and lock signal in the private log. Wait in short interruptible intervals and check for lock or operator updates on waking. When due, run one round on the latest snapshot. After a session restart, read the log and coalesce missed ticks into one current pass.
+
+## Reaching signal sources
+
+BLANK, to fill in from a real run: how a Codex session reaches an error tracker, product analytics or a tracing backend (MCP servers in its config, or command line clients), and how to keep that access read-only.

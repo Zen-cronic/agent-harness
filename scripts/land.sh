@@ -21,9 +21,9 @@
 # holder's process id and label; a lock whose process is gone is removed by the next waiter.
 # A lock with no process id is treated as held. The lock is released on every exit, signals
 # included. A waiter waits LAND_LOCK_WAIT_SECONDS (default 2700) and says who holds the lock
-# about once a minute. An --urgent waiter leaves a mark in gate/urgent/, and ordinary waiters
-# do not take a free lock while a live urgent mark is there; the landing in progress is never
-# interrupted. A landing can sit in the queue for many minutes: run it in the background and
+# about once a minute. Waiters are served in order: each takes a numbered ticket in
+# gate/queue/, and only the lowest live ticket may take a free lock. --urgent tickets sort
+# before all others; the landing in progress is never interrupted. A landing can sit in the queue for many minutes: run it in the background and
 # read its output.
 #
 # A landing: take the lock, rebase on main, run the setup command, run each test file on its
@@ -96,7 +96,8 @@ on_signal() {
   say "stopped by a signal"
   exit "$1"
 }
-trap 'release_lock; rm -f "$LAND_COPY" "${gate:-/nonexistent}/urgent/$$"' EXIT
+ticket=""
+trap 'release_lock; rm -f "$LAND_COPY" ${ticket:+"$ticket"}' EXIT
 trap 'on_signal 130' INT
 trap 'on_signal 143' TERM
 trap 'on_signal 129' HUP
@@ -168,27 +169,43 @@ break_stale() {
 }
 
 # acquire_lock <label>: wait for the lock, then record our process id and label
-# urgent_waiting: true when a live process other than this one waits with --urgent
-urgent_waiting() {
-  local m p
-  for m in "$gate/urgent"/*; do
-    [ -e "$m" ] || continue
-    p="$(basename "$m")"
-    [ "$p" = "$$" ] && continue
-    if kill -0 "$p" 2>/dev/null; then return 0; fi
-    rm -f "$m"
+# take_ticket <label>: a numbered place in the queue; urgent tickets sort first
+take_ticket() {
+  local mutex="$gate/queue.mutex" n tries=0
+  mkdir -p "$gate/queue"
+  until mkdir "$mutex" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 100 ]; then rmdir "$mutex" 2>/dev/null || true; tries=0; fi
+    sleep 0.1
+  done
+  n="$(cat "$gate/queue.next" 2>/dev/null || echo 0)"
+  n=$((n + 1))
+  printf '%s\n' "$n" > "$gate/queue.next"
+  rmdir "$mutex"
+  ticket="$gate/queue/$([ "$urgent" = 1 ] && echo 0 || echo 1)-$(printf '%010d' "$n").$$"
+  printf '%s\n' "$1" > "$ticket"
+}
+
+# my_turn: true when this process holds the lowest ticket of a live process
+my_turn() {
+  local t p
+  for t in "$gate/queue"/*; do
+    [ -e "$t" ] || continue
+    p="${t##*.}"
+    if kill -0 "$p" 2>/dev/null; then
+      [ "$t" = "$ticket" ]
+      return
+    fi
+    rm -f "$t"
   done
   return 1
 }
 
 acquire_lock() {
   local deadline=$((SECONDS + wait_limit)) next=$SECONDS pid
-  mkdir -p "$gate/urgent"
-  if [ "$urgent" = 1 ]; then
-    printf '%s\n' "$1" > "$gate/urgent/$$"
-    say "waiting at the front of the queue (--urgent)"
-  fi
-  until { [ "$urgent" = 1 ] || ! urgent_waiting; } && mkdir "$lock" 2>/dev/null; do
+  take_ticket "$1"
+  [ "$urgent" = 1 ] && say "waiting at the front of the queue (--urgent)"
+  until my_turn && mkdir "$lock" 2>/dev/null; do
     pid="$(cat "$lock/pid" 2>/dev/null || true)"
     if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && break_stale "$pid"; then continue; fi
     [ "$SECONDS" -lt "$deadline" ] || die "waited ${wait_limit}s for the landing lock, held by $(lock_holder); if nothing is landing, remove $lock"
@@ -199,7 +216,7 @@ acquire_lock() {
     sleep 1 & wait $!
   done
   have_lock=1
-  rm -f "$gate/urgent/$$"
+  rm -f "$ticket"; ticket=""
   printf '%s\n' "$1" > "$lock/label"
   printf '%s\n' "$$" > "$lock/pid.tmp"
   mv "$lock/pid.tmp" "$lock/pid"
