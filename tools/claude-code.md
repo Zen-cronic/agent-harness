@@ -32,6 +32,10 @@ Behaviour specific to Claude Code that changes how to run a session or a team of
 - **What it cost:** a tick that fires late while the session is busy, and never once it has ended.
 - **Instead:** do not rely on a session timer for anything that must happen at an exact time or after the session ends. Use a real scheduler (cron, a CI schedule) for that, and treat session ticks as best effort.
 
+## Scheduling the conformance loop's tick
+
+The lead session runs the recurring tick with the bundled `/loop` skill, for example `/loop 25m resume the conformance agent if it is idle, tell it what landed and any rulings, and relay its report`. The tick lives in the session, so the notes above apply: it fires when the session is idle, and it ends with the session. Stop it at the freeze.
+
 ## Calling Codex as the second tool
 
 An owner running in Claude Code calls the Codex CLI for its independent contract and concurrency test (`workflows/feature-to-merge.md`, "One owner per sub-feature"). Flags checked against `codex exec --help` (codex-cli 0.174):

@@ -4,7 +4,7 @@
 
 | Tool | Notes |
 |---|---|
-| Claude Code | [claude-code.md](claude-code.md) (plan mode, background agents, calling Codex as the second tool) |
+| Claude Code | [claude-code.md](claude-code.md) (plan mode, background agents, the recurring tick, calling Codex as the second tool) |
 | Codex | [codex.md](codex.md) (calling Claude Code as the second tool) |
 | OpenCode | [opencode.md](opencode.md) |
 
