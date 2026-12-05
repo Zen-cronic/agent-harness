@@ -1,6 +1,6 @@
 # Security tools: install and run
 
-Checked 2026-11-29. Prefer a project's pinned versions or CI images when they exist.
+Checked 2026-11-29. Updated 2026-12-05: scanner pinning, API fuzzing, replays and outside services. Prefer a project's pinned versions or CI images when they exist.
 
 | Tool | Install | Run | Docs |
 |---|---|---|---|
@@ -12,7 +12,14 @@ Checked 2026-11-29. Prefer a project's pinned versions or CI images when they ex
 
 ## Without installing: the official Docker images
 
-When a scanner is not on the machine (or installing it would cost time), run its image. Pull them ahead of a timed build: `docker pull zricethezav/gitleaks:latest aquasec/trivy:latest`. Run from the repo root.
+When a scanner is not on the machine (or installing it would cost time), run its image. Pull them ahead of a timed build, by a version tag you chose, then run them by digest. Never pull a scanner as `latest` on the day: scanner releases and images have themselves been compromised, and a moving tag runs whatever was published last. Pin once, record the digest, and reuse it:
+
+```sh
+docker pull aquasec/trivy:<version>
+docker image inspect --format '{{index .RepoDigests 0}}' aquasec/trivy:<version>   # aquasec/trivy@sha256:...
+```
+
+The commands below show `latest` for brevity; replace it with the pinned digest. Run from the repo root.
 
 ```sh
 # Secrets in the history, and in the files as they are now
@@ -33,6 +40,21 @@ done
 ```
 
 Record the image tag or digest you ran next to each result, since `latest` moves.
+
+## API fuzzing and cross-tenant checks
+
+Use a well-known fuzzer for input handling and contract drift, and a small script of the project's own for object-level authorization across tenants, which no general tool covers well.
+
+- **Fuzzer driven by an OpenAPI description:** Schemathesis (https://schemathesis.readthedocs.io). Write or generate the OpenAPI file from the spec first, then run it once per tenant, each with its own token, so it explores both as peers: `schemathesis run docs/openapi.yaml --url http://localhost:8080 -H "Authorization: Bearer $TOKEN_A" --checks all`. Every 5xx, schema mismatch or stack trace it reports is a finding to replay.
+- **Two-tenant matrix:** a script that creates two tenants, each with every role, creates one object of each kind in each tenant, then calls every write and read route as each role of tenant A against tenant B's objects, and as no one. Every cell must match the spec's answer (usually 404 across tenants), and a read-back afterwards shows nothing in tenant B changed. Keep it in the repo (`load/` or `tests/security/`) so it runs again after every fix.
+
+## Before reporting a finding
+
+Replay each finding twice from a clean start (a fresh tenant, a fresh token) and report it only when both replays show it. Report the exact request sequence, not the tool's summary. A finding that shows once in several runs is reported as intermittent, with the count.
+
+## Outside services
+
+A tool that sends source code, requests or responses to a paid or hosted outside service (a hosted scanner, an LLM-based security tool, a registry that receives the project URL) runs only after the owner says yes for that run. Ask each time, name what would leave the machine, and default to the local tools above.
 
 ## Python environments
 
