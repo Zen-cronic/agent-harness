@@ -22,3 +22,7 @@ Updated 2026-12-05. In an active session, run the [spec conformance loop](../wor
 ## Reaching signal sources
 
 BLANK, to fill in from a real run: how a Codex session reaches an error tracker, product analytics or a tracing backend (MCP servers in its config, or command line clients), and how to keep that access read-only.
+
+## Scheduling the docs-keeper tick
+
+BLANK, to fill in from a real run: how a Codex session resumes the docs keeper every 15 to 20 minutes.
