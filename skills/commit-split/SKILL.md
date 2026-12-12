@@ -56,11 +56,12 @@ Stop and reconcile unexpected staged or remaining files before continuing.
 - Summarize with `git log --oneline -<count>`.
 - **Standing push, once per session.** The first time the user says "commit and push", ask once whether later splits in this session should push the same branches. If yes, push after each split (`git pull --rebase` first). A branch that deploys production on push still needs its own approval each time.
 - **Queue behind running agents.** When asked to commit "once the agents are done", record it as pending and run it when the last one reports, without a second request.
+- **Keep `main` current in a product repo.** With a release branch, fast-forward `main` to it after tests pass, unless `main` deploys production on push, and report the `main` commit.
 
 ## Message rules
 
 - `<type>(scope): subject`, mirroring the repo's history.
-- Types: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`.
+- Types: `feat`, `fix`, `update`, `refactor`, `docs`, `chore`, `test`, `perf`, `build`, `ci`.
 - Imperative mood, no trailing period, usually a subject line only.
 - Plain product language: what changed for a user or maintainer. No internal ticket jargon or session links.
-- Add exactly one co-author trailer naming the authoring agent. If the harness mandates a trailer, use it verbatim.
+- Add exactly one co-author trailer naming the authoring agent. If the harness mandates a trailer, use it verbatim, except in a repo that outside reviewers grade (a submission repo whose rules say so): there, follow that workspace's scrub rules, drop the session-link trailer, keep `Co-Authored-By:`, and keep messages in plain product language with no internal planning talk.
