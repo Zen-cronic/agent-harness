@@ -48,6 +48,9 @@
       "findings_prefix": "- **[P",
       "max_rounds": 5
     },
+    "_paths_comment": "Optional regexes (case-insensitive) for review-lgtm's pre-merge report: paths that need human review, and paths whose change needs fresh screenshots.",
+    "sensitive_paths": "(auth|permission|privacy|migration|payment|\\.github/workflows/)",
+    "ui_paths": "(\\.(tsx|css)$|/components/)",
     "ci_workflows": [
       { "file": "ci.yml", "name": "CI", "start": "push", "role": "merge gate" },
       { "file": "slow.yml", "name": "Slow checks", "start": "manual", "role": "optional" }
@@ -58,6 +61,7 @@
     "resources_data_source": "collection://00000000-0000-0000-0000-000000000000",
     "category": ["Doc"],
     "pr_link_property": "PR",
+    "summary_property": "Memo",
     "reference_page": "00000000000000000000000000000000"
   },
 
@@ -66,6 +70,13 @@
     "team_channel_id": "C0000000000",
     "draft_channel_id": "D0000000000",
     "author_user_id": "U0000000000"
+  },
+
+  "notes": {
+    "_comment": "Optional. Per-skill notes for this one project: a Markdown file each skill reads first (local gate, CI layout and known flakes, how to take screenshots, template rules). Keep the files outside every repo, next to this one.",
+    "pr-brief": "~/.config/agent-harness/notes/your-repo/pr-brief.md",
+    "review-lgtm": "~/.config/agent-harness/notes/your-repo/review-lgtm.md",
+    "team-brief": "~/.config/agent-harness/notes/your-repo/team-brief.md"
   },
 
   "discord": {
