@@ -1,0 +1,22 @@
+# Skills, agents, workflows and scripts linked into a work repo by
+# ./install.sh project <repo> work. The links are hidden with .git/info/exclude, so they are never
+# committed. A skill or agent already installed globally from this clone is skipped.
+# "agent:<name>", "workflow:<name>" and "script:<file>" lines pick the agents, workflows (linked
+# into harness/workflows/) and scripts (linked into harness/scripts/).
+spec-to-tests
+attempts-log
+change-request
+security-pass
+load-pass
+compose-check
+commit-split
+pr-brief
+review-lgtm
+agent:test-writer
+agent:reviewer
+agent:acceptance-judge
+workflow:feature-to-merge
+workflow:review-after-change
+script:land.sh
+script:new-worktree.sh
+script:review.sh

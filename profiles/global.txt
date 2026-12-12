@@ -1,10 +1,12 @@
 # Skills linked into ~/.agents/skills and ~/.claude/skills by ./install.sh global.
 # One name per line; "*" means every skill in skills/.
+# "agent:<name>" lines pick the agents linked into ~/.claude/agents and ~/.codex/agents (all when none).
+# designer and design-critic are left out, so they never collide with another designer installed
+# on the machine. Link them per project with ./install.sh project <repo> <profile> when wanted.
 attempts-log
 change-request
 commit-split
 compose-check
-designer
 disk-cleanup
 docs-pass
 e2e-browser
@@ -15,7 +17,12 @@ product-signals
 prompt-scars
 review-lgtm
 security-pass
+slack-format
 spec-to-tests
 team-brief
 team-message
 weekly-standup
+agent:reviewer
+agent:test-writer
+agent:acceptance-judge
+agent:flow-checker

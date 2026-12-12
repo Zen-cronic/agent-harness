@@ -1,0 +1,96 @@
+// install.sh global, project, unproject and list: links into a temp home and a temp repo, never the real ones.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync } from 'node:fs';
+import path from 'node:path';
+import { ROOT, fixture, sh } from './helpers.mjs';
+
+const script = path.join(ROOT, 'install.sh');
+
+function install(base, ...args) {
+  const home = path.join(base, 'home');
+  mkdirSync(home, { recursive: true });
+  const r = spawnSync('bash', [script, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home } });
+  return { ...r, home };
+}
+
+const isLinkTo = (p, target) => lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink() && readlinkSync(p) === target;
+
+test('global links the profile skills and only the agents it names', () => {
+  const t = fixture();
+  try {
+    const r = install(t.base, 'global');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    for (const skill of ['commit-split', 'pr-brief', 'review-lgtm', 'disk-cleanup', 'slack-format', 'team-brief', 'weekly-standup']) {
+      assert.ok(isLinkTo(path.join(r.home, '.claude/skills', skill), path.join(ROOT, 'skills', skill)), `${skill} not linked for Claude`);
+      assert.ok(isLinkTo(path.join(r.home, '.agents/skills', skill), path.join(ROOT, 'skills', skill)), `${skill} not linked for Codex`);
+    }
+    assert.ok(!existsSync(path.join(r.home, '.claude/skills/designer')), 'designer is out of the global profile');
+    assert.ok(isLinkTo(path.join(r.home, '.claude/agents/reviewer.md'), path.join(ROOT, '.claude/agents/reviewer.md')));
+    assert.ok(isLinkTo(path.join(r.home, '.codex/agents/reviewer.toml'), path.join(ROOT, '.codex/agents/reviewer.toml')));
+    assert.ok(!existsSync(path.join(r.home, '.claude/agents/design-critic.md')), 'design-critic is out of the global profile');
+    assert.ok(!existsSync(path.join(r.home, '.codex/agents/design-critic.toml')), 'design-critic is out of the global profile');
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('list prints what a profile links, and agrees with global', () => {
+  const t = fixture();
+  try {
+    const list = install(t.base, 'list', 'global');
+    assert.equal(list.status, 0, list.stderr);
+    const lines = list.stdout.trim().split('\n');
+    assert.ok(lines.includes('skill review-lgtm'));
+    assert.ok(lines.includes('agent reviewer.md') && lines.includes('agent reviewer.toml'));
+    assert.ok(!lines.some(l => /designer|design-critic/.test(l)), 'list shows the designer pair');
+    assert.ok(lines.every(l => /^(skill|agent) \S+$/.test(l)), `unexpected line in ${list.stdout}`);
+    const missing = install(t.base, 'list', 'no-such-profile');
+    assert.notEqual(missing.status, 0);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('project work links skills, agents, workflows and scripts, hidden from git', () => {
+  const t = fixture();
+  try {
+    const r = install(t.base, 'project', t.repo, 'work');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    for (const rel of ['.agents/skills/spec-to-tests', '.claude/skills/review-lgtm', '.claude/agents/test-writer.md',
+      '.codex/agents/reviewer.toml', 'harness/workflows/feature-to-merge.md', 'harness/workflows/review-after-change.md',
+      'harness/scripts/land.sh', 'harness/scripts/new-worktree.sh', 'harness/scripts/review.sh']) {
+      assert.ok(lstatSync(path.join(t.repo, rel), { throwIfNoEntry: false })?.isSymbolicLink(), `${rel} is not linked`);
+    }
+    assert.ok(!existsSync(path.join(t.repo, '.claude/agents/design-critic.md')), 'an agent outside the work profile was linked');
+    assert.ok(!existsSync(path.join(t.repo, '.claude/skills/designer')), 'a skill outside the work profile was linked');
+    assert.equal(sh(t.repo, 'status', '--porcelain', '--untracked-files=all'), '', 'links show up in git status');
+    const exclude = readFileSync(path.join(t.repo, '.git/info/exclude'), 'utf8');
+    assert.match(exclude, /^\/harness\/scripts\/land\.sh$/m);
+
+    const un = install(t.base, 'unproject', t.repo);
+    assert.equal(un.status, 0, un.stdout + un.stderr);
+    for (const rel of ['harness/scripts/land.sh', 'harness/workflows/feature-to-merge.md', '.claude/agents/test-writer.md']) {
+      assert.ok(!existsSync(path.join(t.repo, rel)), `${rel} was not removed`);
+    }
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('project skips skills and agents already linked globally, so no tool sees them twice', () => {
+  const t = fixture();
+  try {
+    assert.equal(install(t.base, 'global').status, 0);
+    const r = install(t.base, 'project', t.repo, 'work');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /skill review-lgtm: skipped, already installed globally/);
+    assert.match(r.stdout, /agent reviewer\.md: skipped, already installed globally/);
+    assert.ok(!existsSync(path.join(t.repo, '.claude/skills/review-lgtm')));
+    assert.ok(!existsSync(path.join(t.repo, '.claude/agents/reviewer.md')));
+    assert.ok(existsSync(path.join(t.repo, 'harness/scripts/land.sh')), 'scripts are still linked');
+  } finally {
+    t.cleanup();
+  }
+});
