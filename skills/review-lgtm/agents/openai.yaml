@@ -1,4 +1,4 @@
 interface:
   display_name: "Review LGTM Loop"
-  short_description: "Fix review-bot findings in batches until LGTM, then report what still blocks merge"
-  default_prompt: "Use $review-lgtm to get the current branch's PR to LGTM from the review bot."
+  short_description: "Fix review findings from a reviewer on another harness and model (Codex for Claude's code, Claude for Codex's) in batches until LGTM, answer reviewer threads (routine replies directly, substantial ones as drafts for the owner), then report what still blocks merge"
+  default_prompt: "Use $review-lgtm to get the current branch's PR to LGTM from a reviewer on a different harness and model than the author, answer the human reviewers' threads, and report what still blocks merge."
