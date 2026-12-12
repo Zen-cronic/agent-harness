@@ -1,0 +1,166 @@
+---
+name: slack-format
+description: Format text for Slack. Covers mrkdwn (Slack's own syntax, not Markdown), code-block tables, and Block Kit table blocks. Use when writing or drafting a Slack message, converting Markdown to mrkdwn, making a Slack-friendly version of a table, stats or result, writing a stand-up or report summary for a channel, preparing anything to post or paste into Slack, or editing code that builds Slack message payloads (chat.postMessage, Block Kit).
+---
+
+# Slack-friendly formatting
+
+**Brief by default.** Lead with the finding and the formatted message; keep prose to a line or
+two. Skip the rationale, the alternatives you rejected, and formatting-choice explanations unless
+the user explicitly asks (e.g. "explain", "walk me through it", "verbose"). Deliver the message,
+not an essay about it.
+
+Slack does not render Markdown. It renders **mrkdwn**, a different and smaller syntax with
+**no table support at all**. A Markdown table pasted into Slack collapses into a wall of pipes.
+
+Two destinations, and they behave differently. Establish which one before formatting:
+
+| Destination | How it gets there | What to produce |
+|---|---|---|
+| **Human pastes it** | User copies your output into the composer | mrkdwn text + a fenced code block for tabular data |
+| **Code posts it** | `chat.postMessage` from a bot, script or Slack app | Block Kit `blocks=[...]`, with `text=` as fallback |
+
+When the user asks for "a Slack version" of something in chat, they mean the first. Default to it
+unless they are editing posting code.
+
+## mrkdwn — only the parts that differ
+
+| Want | mrkdwn | Not |
+|---|---|---|
+| Bold | `*bold*` | `**bold**` (renders literal asterisks) |
+| Italic | `_italic_` | `*italic*` |
+| Strike | `~struck~` | `~~struck~~` |
+| Link **†** | `<https://url\|label>` | `[label](url)` |
+| Bullet | literal `• ` | `- ` or `* ` |
+| Heading | `*Bold line*` | `## Heading` |
+| Mention **†** | `<@U123ABC>`, `<!here>` | `@name` |
+
+Inline code, fenced code blocks and `>` blockquotes work as expected. Emoji use shortcodes:
+`:white_check_mark:`, `:chart_with_upwards_trend:`.
+
+### † The angle-bracket forms are API-only
+
+**The two marked rows break when a human pastes them.** They are `chat.postMessage`
+syntax. Slack's composer converts `*bold*`, `_italic_`, `~strike~`, backticks, `>` quotes
+and `:emoji:` on paste, but has no equivalent for the angle-bracket forms and renders them
+as literal text — `<https://example.com|Docs>` appears on screen exactly like that,
+brackets and pipe included.
+
+This is the easiest mistake in this skill to make and the hardest to notice, because
+**the bold still works**. The message looks almost right, and only the links are visibly
+broken — after it has been pinned.
+
+For the paste destination:
+
+| Want | Paste this | Not |
+|---|---|---|
+| Link | a bare URL, on its own line — Slack auto-links it | `<url\|label>` |
+| Labelled link | paste, select the text, Cmd/Ctrl+Shift+U | — |
+| Mention | type `@name`, pick from autocomplete | `<@U123ABC>` |
+| @here / @channel | type `@here` | `<!here>` |
+
+A bare URL also unfurls. Behind auth (an `/admin/…` page) the preview is empty or
+generic, so say to remove it before posting.
+
+If a labelled link genuinely matters — a pinned message, a runbook — that is a reason to
+switch destinations and post it through the API (`chat.postMessage`) rather than hand it over
+to be pasted.
+
+There are no headings — a bold line followed by bullets is the house substitute.
+
+## Tables
+
+### Pasted by a human — fenced code block
+
+The only reliable option. Monospace renders identically on desktop, mobile and email digests.
+
+```
+Channel                 Sent   Conv    Rate
+-------------------------------------------
+1. Email, new users    8,462     39   0.46%
+2. Email, returning      642     86  13.40%
+3. Push                2,039     56   2.75%
+-------------------------------------------
+All channels          11,143    181   1.62%
+```
+
+Rules that make it survive contact:
+
+- **Keep total width at or under ~60 characters.** Slack code blocks scroll horizontally on mobile
+  rather than wrap, so anything wider gets clipped mid-number on a phone.
+- Left-align labels, right-align every number. Pad with spaces, never tabs — tab width is not stable
+  across clients.
+- Plain `-` for rules. Box-drawing characters (`─ ┼ │`) are a font-fallback risk on mobile.
+- Abbreviate headers to fit (`Conv`, `Δ`) before you widen the table.
+- Six or so rows is the comfortable ceiling. Past that, offer a bullet list or a CSV file upload
+  (the Slack SDK's `files_upload_v2`).
+
+Narrow alternative when it is mostly read on mobile — one bullet per row, metric bolded:
+
+```
+*Campaign conversion by channel* — sent Nov 24, 4pm EST
+
+• *Email, new users* — 39 / 8,462 = *0.46%*
+• *Email, returning* — 86 / 642 = *13.40%*
+```
+
+### Posted by code — Block Kit `table` block
+
+Slack has a real table block. Its shape:
+
+```python
+{
+    "type": "table",
+    "column_settings": [{"is_wrapped": True}] + [{"align": "right"}] * 3,
+    "rows": rows,   # rows[0] is the header
+}
+```
+
+Four things that cost time if rediscovered:
+
+- **Slack does not auto-style the first row as a header.** Bold it yourself.
+- **A cell is `raw_text` unless it needs styling**, in which case it must be `rich_text` with a
+  nested `rich_text_section` — `raw_text` accepts no style:
+
+  ```python
+  plain = {"type": "raw_text", "text": "8,462"}
+  bold = {
+      "type": "rich_text",
+      "elements": [{
+          "type": "rich_text_section",
+          "elements": [{"type": "text", "text": "Sent", "style": {"bold": True}}],
+      }],
+  }
+  ```
+
+- **Avoid `raw_number`.** Its formatting behaviour is undocumented; format the string yourself and
+  set `align: right`.
+- Limits: 100 rows, 20 cells per row, 10k characters. A `section` block's text caps at 3000.
+
+Always pass `text=` alongside `blocks=` — it is the notification preview and the fallback for
+clients that cannot render blocks. `chat.postMessage` takes both.
+
+## Numbers and separators
+
+Thousands separators collide with comma-delimited prose: `(+120, 110 verified` reads as the single
+number `120,110`. Nest distinct separators instead:
+
+- `|` splits a value from its breakdown
+- `·` splits a count from its rate
+- `/` splits two paths within the breakdown
+
+Giving: `(+120 | 110 verified · 91.7%: 80 path A / 30 path B)`.
+
+Signed deltas use an explicit sign (`{delta:+,}`) so `+0` and `-12` are visually distinct from
+absolute values.
+
+## Before handing it over
+
+- **Grep your own output for `<` before sending it.** If it is going to be pasted, every
+  `<https://…|…>`, `<@U…>` and `<!here>` is a bug — see the † section. This is the last
+  check that catches it, because the rest of the message renders fine.
+- State which destination it is for if the user might paste code output into the composer.
+- Lead with the finding, not the table. A table answers "what are the numbers"; one line above it
+  should answer "so what".
+- Carry the caveat that changes the reading (stale data, no control group, a still-open round) into
+  the message itself — it will be forwarded without you.

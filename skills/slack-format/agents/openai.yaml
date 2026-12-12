@@ -1,0 +1,4 @@
+interface:
+  display_name: "Slack Format"
+  short_description: "Format messages, tables and reports for Slack mrkdwn, for pasting or posting via the API"
+  default_prompt: "Use $slack-format to turn this into a Slack message I can paste into the composer."
