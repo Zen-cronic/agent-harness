@@ -33,9 +33,11 @@ for (const skill of skills) {
 for (const profile of readdirSync(path.join(ROOT, 'profiles')).filter(f => f.endsWith('.txt'))) {
   for (const raw of readFileSync(path.join(ROOT, 'profiles', profile), 'utf8').split('\n')) {
     const line = raw.replace(/#.*/, '').trim();
-    const tagged = line.match(/^(workflow|agent):(.+)$/);
+    const tagged = line.match(/^(workflow|agent|script):(.+)$/);
     if (tagged) {
-      const file = path.join(ROOT, tagged[1] === 'workflow' ? 'workflows' : 'agents', `${tagged[2]}.md`);
+      const file = tagged[1] === 'script'
+        ? path.join(ROOT, 'scripts', tagged[2])
+        : path.join(ROOT, tagged[1] === 'workflow' ? 'workflows' : 'agents', `${tagged[2]}.md`);
       if (!existsSync(file)) problems.push(`profiles/${profile}: ${tagged[1]} "${tagged[2]}" does not exist`);
     } else if (line && line !== '*' && !skills.includes(line)) problems.push(`profiles/${profile}: "${line}" is not a skill`);
   }

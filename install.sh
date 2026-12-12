@@ -3,14 +3,17 @@
 #
 #   ./install.sh global [--dry-run]
 #       Link every skill named in profiles/global.txt into ~/.agents/skills (Codex,
-#       OpenCode) and ~/.claude/skills (Claude Code, OpenCode), and every rendered agent
-#       into ~/.claude/agents and ~/.codex/agents. Removes duplicate skill copies from
+#       OpenCode) and ~/.claude/skills (Claude Code, OpenCode), and the rendered agents it
+#       names ("agent:<name>", every agent when it names none) into ~/.claude/agents and
+#       ~/.codex/agents. Removes duplicate skill copies from
 #       ~/.codex/skills, which Codex also scans.
 #   ./install.sh project <repo-path> [profile] [--dry-run]
 #       Link the skills named in profiles/<profile>.txt (default: global) into
-#       <repo-path>/.agents/skills and <repo-path>/.claude/skills, and the agents into
-#       <repo-path>/.claude/agents and <repo-path>/.codex/agents. Hides every link from
-#       git with .git/info/exclude. Skips a skill already installed globally from here.
+#       <repo-path>/.agents/skills and <repo-path>/.claude/skills, the profile's agents into
+#       <repo-path>/.claude/agents and <repo-path>/.codex/agents, and the workflows and
+#       scripts it names ("workflow:<name>", "script:<file>") into <repo-path>/harness/.
+#       Hides every link from git with .git/info/exclude. Skips a skill or agent already
+#       installed globally from here.
 #   ./install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run] [--commit <sha>]
 #       Copy (not link) the harness into <repo-path> so it is committed with the code and a
 #       clone shows it: the skills in profiles/<profile>.txt (default: event) into
@@ -26,6 +29,9 @@
 #       Remove this repo's links from <repo-path> (links only; nothing else is touched).
 #   ./install.sh status
 #       Show where each skill and agent is linked.
+#   ./install.sh list [profile]
+#       Print the skills and agents a profile links (default: global), one "skill <name>" or
+#       "agent <file>" per line. Another installer uses it to check for duplicate names.
 #
 # global and project: existing real files or folders are moved to
 # ~/.agents/skills-backup/<time>/ before linking. Symlinks are replaced. Nothing is
@@ -55,7 +61,7 @@ names_in() {
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
     [ -z "$line" ] && continue
-    case "$line" in workflow:*|agent:*) continue ;; esac
+    case "$line" in workflow:*|agent:*|script:*) continue ;; esac
     if [ "$line" = "*" ]; then
       for d in "$SKILLS"/*/; do basename "$d"; done
     else
@@ -65,11 +71,38 @@ names_in() {
   done < "$file" | sort -u
 }
 
-# Rendered agents: "<source path>|<link name>|<tool>" per line.
+# Rendered agents: "<source path>|<link name>|<tool>" per line. With a profile file, only the
+# agents it names ("agent:<name>"), or every agent when it names none.
 agent_files() {
-  local f
-  for f in "$REPO"/.claude/agents/*.md; do [ -f "$f" ] && say "$f|$(basename "$f")|claude"; done
-  for f in "$REPO"/.codex/agents/*.toml; do [ -f "$f" ] && say "$f|$(basename "$f")|codex"; done
+  local plist="${1:-}" f n names=""
+  if [ -n "$plist" ]; then names="$(tagged_in "$plist" agent "$REPO/agents" .md)"; fi
+  for f in "$REPO"/.claude/agents/*.md; do
+    [ -f "$f" ] || continue
+    n="$(basename "$f" .md)"
+    [ -z "$plist" ] || grep -qxF "$n" <<< "$names" || continue
+    say "$f|$(basename "$f")|claude"
+  done
+  for f in "$REPO"/.codex/agents/*.toml; do
+    [ -f "$f" ] || continue
+    n="$(basename "$f" .toml)"
+    [ -z "$plist" ] || grep -qxF "$n" <<< "$names" || continue
+    say "$f|$(basename "$f")|codex"
+  done
+  return 0
+}
+
+# Print only the "<tag>:<name>" entries a profile names (none when it names none).
+named_in() {
+  local file="$1" tag="$2" dir="$3" ext="${4:-}" line
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
+    case "$line" in
+      "$tag":*)
+        line="${line#"$tag":}"
+        [ -f "$dir/$line$ext" ] || { say "error: profile names $tag \"$line\", but ${dir#"$REPO"/}/$line$ext does not exist." >&2; exit 1; }
+        say "$line" ;;
+    esac
+  done < "$file"
   return 0
 }
 
@@ -107,6 +140,7 @@ drop_codex_dup() {
 }
 
 is_global() { [ "$(readlink "$HOME/.agents/skills/$1" 2>/dev/null)" = "$SKILLS/$1" ]; }
+is_global_agent() { [ "$(readlink "$HOME/.$2/agents/$(basename "$1")" 2>/dev/null)" = "$1" ]; }
 
 cmd_global() {
   say "Installing global skills and agents from $(tilde "$REPO")$([ "$DRY" = 1 ] && printf ' (dry run)')"
@@ -121,7 +155,7 @@ cmd_global() {
     [ -n "$src" ] || continue
     say "agent $name"
     link_one "$src" "$HOME/.$tool/agents" "$name" "$tool-agents"
-  done < <(agent_files)
+  done < <(agent_files "$REPO/profiles/global.txt")
 }
 
 project_dirs() {
@@ -152,9 +186,11 @@ cmd_project() {
   root="$(cd "$root" && pwd -P)"
   git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || { say "error: $(tilde "$root") is not a git repository." >&2; exit 1; }
   local excl; excl="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
+  local plist="$REPO/profiles/$profile.txt"
+  [ -f "$plist" ] || { say "error: no profile file $(tilde "$plist"). Create it with one skill name per line." >&2; exit 1; }
   say "Installing profile \"$profile\" into $(tilde "$root")$([ "$DRY" = 1 ] && printf ' (dry run)')"
   local n d src name tool
-  for n in $(names_in "$REPO/profiles/$profile.txt"); do
+  for n in $(names_in "$plist"); do
     if is_global "$n"; then say "skill $n: skipped, already installed globally"; continue; fi
     say "skill $n"
     while IFS= read -r d; do
@@ -164,17 +200,28 @@ cmd_project() {
   done
   while IFS='|' read -r src name tool; do
     [ -n "$src" ] || continue
+    if is_global_agent "$src" "$tool"; then say "agent $name: skipped, already installed globally"; continue; fi
     say "agent $name"
     link_one "$src" "$root/.$tool/agents" "$name" "project-$(basename "$root")"
     exclude_line "$excl" ".$tool/agents/$name"
-  done < <(agent_files)
+  done < <(agent_files "$plist")
+  for n in $(named_in "$plist" workflow "$REPO/workflows" .md); do
+    say "workflow $n"
+    link_one "$REPO/workflows/$n.md" "$root/harness/workflows" "$n.md" "project-$(basename "$root")"
+    exclude_line "$excl" "harness/workflows/$n.md"
+  done
+  for n in $(named_in "$plist" script "$REPO/scripts"); do
+    say "script $n"
+    link_one "$REPO/scripts/$n" "$root/harness/scripts" "$n" "project-$(basename "$root")"
+    exclude_line "$excl" "harness/scripts/$n"
+  done
 }
 
 cmd_unproject() {
   local root="${1:?usage: install.sh unproject <repo-path>}"
   root="$(cd "$root" && pwd -P)"
   local d l
-  for d in "$root/.agents/skills" "$root/.claude/skills" "$root/.claude/agents" "$root/.codex/agents"; do
+  for d in "$root/.agents/skills" "$root/.claude/skills" "$root/.claude/agents" "$root/.codex/agents" "$root/harness/workflows" "$root/harness/scripts"; do
     [ -d "$d" ] || continue
     for l in "$d"/*; do
       [ -L "$l" ] || continue
@@ -317,6 +364,16 @@ cmd_status() {
   done < <(agent_files)
 }
 
+cmd_list() {
+  local plist="$REPO/profiles/${1:-global}.txt" n src name tool
+  [ -f "$plist" ] || { say "error: no profile file $(tilde "$plist")." >&2; exit 1; }
+  for n in $(names_in "$plist"); do say "skill $n"; done
+  while IFS='|' read -r src name tool; do
+    [ -n "$src" ] && say "agent $name"
+  done < <(agent_files "$plist")
+  return 0
+}
+
 args=()
 COMMIT=""
 while [ $# -gt 0 ]; do
@@ -338,5 +395,6 @@ case "${1:-}" in
   unproject) shift; cmd_unproject "$@" ;;
   vendor)    shift; cmd_vendor "$@" ;;
   status)    cmd_status ;;
-  *) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  list)      shift; cmd_list "$@" ;;
+  *) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

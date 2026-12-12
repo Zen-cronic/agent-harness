@@ -39,9 +39,10 @@ out="$common/agent-harness/reviews"
 # The first file that exists, from a list of candidates
 first() { local f; for f in "$@"; do [ -n "$f" ] && [ -f "$f" ] && { printf '%s' "$f"; return 0; }; done; return 1; }
 
-# Reviewer instructions: the project's rendered agent, else the harness clone this script is in.
+# Reviewer instructions: the project's rendered agent, else the harness clone this script is in,
+# else the agent installed globally by install.sh global.
 reviewer="$(first "$top/.claude/agents/reviewer.md" "$top/agents/reviewer.md" \
-  "$here/../.claude/agents/reviewer.md" "$here/../agents/reviewer.md")" || {
+  "$here/../.claude/agents/reviewer.md" "$here/../agents/reviewer.md" "$HOME/.claude/agents/reviewer.md")" || {
   echo "review: no reviewer instructions found (.claude/agents/reviewer.md). Vendor or link the harness agents first." >&2
   exit 2
 }
