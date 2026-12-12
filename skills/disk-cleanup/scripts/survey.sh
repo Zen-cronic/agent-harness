@@ -35,10 +35,15 @@ section "Agent sessions and builds, with working folders"
 ps -axo pid=,comm= 2>/dev/null | while read -r pid comm; do
   name=${comm##*/}
   case "$name" in
-    claude|codex|Codex|opencode|cargo|rustc|clippy-driver|xcodebuild|swift-build|swift-test|gradle|java|go|npm|pnpm|node|python|python3|docker|dockerd)
+    claude|codex|Codex|opencode|cargo|rustc|clippy-driver|xcodebuild|swift-build|swift-test|just|gradle|java|go|npm|pnpm|node|python|python3|docker|dockerd)
       printf '%s\t%s\tcwd=%s\n' "$pid" "$name" "$(cwd_of "$pid")" ;;
   esac
 done | sort -k2 | head -40
+for pid in $(pgrep -x claude 2>/dev/null); do
+  if [ "$OS" = Linux ]; then readlink "/proc/$pid/exe" 2>/dev/null
+  else lsof -a -d txt -p "$pid" -Fn 2>/dev/null | sed -n 's/^n//p'; fi | grep 'claude/versions' |
+    sed "s/^/claude version in use (pid $pid): /"
+done
 
 section "Largest folders in the home directory (2 levels)"
 du -xh -d 2 "$HOME" 2>/dev/null | sort -h | tail -30
@@ -89,6 +94,7 @@ done
 [ -d "$HOME/.cache" ] && du -sh "$HOME/.cache"/* 2>/dev/null | sort -h | tail -12 | sed 's/^/  ~\/.cache: /'
 ls "$HOME/.rustup/toolchains" 2>/dev/null | sed 's/^/  toolchain: /'
 ls "$HOME/.pyenv/versions" 2>/dev/null | sed 's/^/  pyenv version: /'
+ls "$HOME/.local/share/claude/versions" 2>/dev/null | sed 's/^/  claude version: /'
 
 section "Docker"
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
@@ -98,6 +104,7 @@ else
   echo "docker not running or not installed"
 fi
 for p in "$HOME/.docker" "$HOME/.colima" "$HOME/.lima" "$HOME/.orbstack" "$HOME/.local/share/containers"; do show "$p"; done
+command -v colima >/dev/null 2>&1 && colima list 2>/dev/null | sed 's/^/  colima: /'
 
 if [ "$OS" = Darwin ]; then
   section "macOS: Homebrew"
