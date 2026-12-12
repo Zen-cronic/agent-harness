@@ -28,6 +28,8 @@ It does not require that skill or its personal-activity collector.
 - Default sources come from settings: the team channel (`slack.team_channel_id` and
   `slack.team_channel_name`) and the meeting folders (`meetings.dirs`). Verify the channel
   identity from the live response. If settings are missing, ask for the channel and folder.
+- When settings have `notes.team-brief`, read that file first. It holds this project's
+  default sources and transcript formats, and it wins where it differs from this file.
 
 ## Collect both primary sources
 
