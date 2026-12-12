@@ -42,11 +42,11 @@ Times are from the start of the build window (T) to its end (E), for a window of
 |---|---|---|
 | T to T+30m | Copy the spec in as `SPEC.md`. `spec-to-tests`: numbered requirements, `DERIVED` and `ASSUMED` rows, open questions. The stack choice and one alternative in `DECISIONS.md`. Take the open questions to whoever decides now. | `docs/TRACE.md` and `DECISIONS.md` committed |
 | T+30m to T+1h15 | Acceptance tests from the spec only, run, seen failing for the right reason, committed as expected failures (`spec-to-tests`, "Committing tests before the code"). The test script has its force-exit and timeout flags from the first commit. | Tests committed, tree green |
-| T+1h15 to T+1h45 | Skeleton: health route, Dockerfile and compose file written for this project, `.env.example`. First compose gate: `compose-check.sh --no-env`. | Healthy from a fresh clone with no `.env`, pushed |
+| T+1h15 to T+1h45 | Skeleton: health route, Dockerfile and compose file written for this project, `.env.example`. First compose gate: `compose-check.sh --no-env`, then `recovery-timing.mjs` for the start-up time. | Healthy from a fresh clone with no `.env`, pushed |
 | T+1h45 to the change | Build by requirement group, the riskiest write last. Commit and push at every green group, and at least every 45 minutes. Write each `DECISIONS.md` entry when the call is made, and the README quick start as soon as there is one command to run. | Each group green and pushed |
 | The change (often around the middle) | Stop at the last green commit. Copy the new text in. `change-request`: the old and new table and the impact (stored data, defaults for existing rows) in `DECISIONS.md`, then tests, then code. Box it at 90 minutes: past that, ship the parts that pass and list the rest as known gaps. | Change tests green, pushed |
 | E-2h30 | **Feature freeze.** After this only fixes for failing tests or gates. | |
-| E-2h30 to E-1h45 | `security-pass` with the scanners in Docker (gitleaks, trivy on the files and the image), fix what is fixable, write `SECURITY.md`. `load-pass` with k6 in Docker, including the concurrent-write scenario and the read-back invariants. | `SECURITY.md` and load results committed |
+| E-2h30 to E-1h45 | `security-pass` with the scanners in Docker (gitleaks, trivy on the files and the image), fix what is fixable, write `SECURITY.md`. `load-pass` with k6 in Docker: the ladder on both patterns (mix and rush), the concurrent-write scenario and the read-back invariants. `recovery-timing.mjs` for the database-restart and app-kill timings. | `SECURITY.md` and load results committed |
 | E-1h45 to E-1h | `docs-pass`: finish what was written during the build. README quick start (one command), ARCHITECTURE with the diagrams and the concurrency design, DECISIONS including how the change was handled, FACTS with `check_facts.py` passing. | Docs pushed |
 | E-1h to E-40m | `log-scrub`: export every session with its sub-agents as Markdown (`.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs`), read the output, run the secret scan over `logs/`, commit it. This is the last content commit. | Logs committed |
 | E-40m to E-20m | Final compose gate on a fresh clone of the pushed repo: `compose-check.sh --no-env --repo <pushed url>`, health 2xx, own tests against it. Then hand in the link. | Handed in |
@@ -126,6 +126,17 @@ Before code for the change starts, add its section to `docs/TEST-PLAN.md` (perfo
 
 Keep code that is not part of the scored or reviewed deliverable (a demo client, a design prototype, a scratch tool) outside the repository that will be scored: it adds files a reader or grader must understand, and changes they may review.
 
+### Score what the sheet scores
+
+Updated 2026-12-12, from the results of a scored one-day build (15 entries; the build that used this workflow placed 5th, 4th with the bonus, and lost its points on load, recovery time and tenant fairness, not on functional tests):
+
+- **Functional tests saturate.** 13 of 15 entries passed every spec and change-request test. The ranking came from the parts the spec names only loosely: performance under rising load, recovery time and security. Once the functional tests are green, put the next hours there.
+- **Run the load ladder early, not only at the end.** `load-pass`'s ladder, both patterns, once the main routes land and after every requirement change. Fix the first failing level before polish.
+- **Time start-up and recovery** with `compose-check`'s `recovery-timing.mjs` after the skeleton starts and at the final gate: under 2 s to start, under 1 s to the first successful write after a database restart or an app kill.
+- **Walk the security pass's fairness, size-limit, burst-limiter and public-response checks** on every shared resource and public route. The review found the same three faults across the field: no cap on items per order, two-step login limiters and one global webhook queue.
+- **Keep what worked:** tests from the spec first, builders in lanes with one landing gate, independent review by another model, the scored spec before any bonus, small pushed commits, secrets encrypted at rest.
+- **Spend nothing on what the scoring sheet doesn't name.** A hosted demo, a web client or docs beyond what a reviewer needs earn nothing when machines score the repo; build them only when the rules score them, and only after the ladder passes. This does not hold for events scored on a demo or pitch, where the demo is the product.
+
 ## 5. Final gates (start at least an hour before the end)
 
 After the per-subfeature gates pass, pin the integrated revision. Each builder calls its executor for all three runtime checks on that revision. The lead schedules the [end-to-end acceptance run](feature-to-merge.md#6-acceptance) across the assembled features with a clean fixture. This run is required even when the optional acceptance judge is omitted. A later code change reopens the freeze gates.
@@ -133,7 +144,7 @@ After the per-subfeature gates pass, pin the integrated revision. Each builder c
 Run the remaining checks and preserve their output.
 
 1. `security-pass` (executor for runtime cases, reviewer for the read-through): secret scan over the history, dependency audit, static analysis, a scan of every image in the compose file (the database image included), authz on every route, input validation, rate limits, and `references/ledger.md` when the app keeps money. Output: `SECURITY.md`.
-2. `load-pass` (executor): a short k6 run written for the project's routes, plus concurrent identical requests to prove idempotency and unique constraints hold, with read-back invariants. Output: `load/*.k6.js` and `reports/load.txt`.
+2. `load-pass` (executor): the rising-load ladder on both patterns (the first failing level is the result to report), plus concurrent identical requests to prove idempotency and unique constraints hold, with read-back invariants. Output: `load/*.k6.js` and `reports/load.txt`.
 3. `compose-check` (lead session): fresh clone, `up --wait`, health 2xx, tear down. `--no-env` when graders get no `.env`.
 4. `docs-pass` (builder): README quick start that a stranger can follow, ARCHITECTURE with one diagram, DECISIONS including the change, FACTS where each claim names a passing test, checked with `check_facts.py`. Output: the docs and `FACTS.md`.
 5. `log-scrub` (lead session), when the session logs are part of the hand-in: `.claude/skills/log-scrub/scripts/export-logs.sh export --tool all --session all --include-subagents --out logs` (or `scripts/export-logs.sh` in the harness repo), read the output, then run the secret scan over `logs/`. Last, because every later commit adds to the session.
