@@ -96,9 +96,9 @@ A significant change is not done until an independent review of it has been star
 - `workflows/coverage-audit.md`: a read-only agent maps every part of the product to every harness stage, each cell a verified path or GAP, with the gaps ordered by what they could cost.
 - `workflows/signal-to-change.md`: for a product in operation, a read-only agent turns error, analytics and trace signals into change requests (update, new feature, removal) that a person approves; each is then built through the workflows above and measured again after release.
 - `workflows/spec-conformance-loop.md`: while a build runs, one agent on a timer checks the service and the docs against the spec and starts docs, test-writer and fixer agents for what it finds.
-- `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs. Its time boxes cover a solo timed event.
+- `workflows/timed-spec-build.md`: a one-day build to a written spec, with a requirement change partway through and scoring on hidden tests, security, load and docs. Its time boxes cover a solo timed build.
 
-**Event mode.** In a solo timed event graded from the repo, work happens on `main`: no branch, no PR, no human merge, the acceptance judge is optional, the independent milestone and integrated freeze runs (including the cross-feature journey) are required, and code review follows `workflows/review-after-change.md`. Every commit is green (the ship gate enforces it) and is pushed once green. Force-pushes and history rewrites stay forbidden.
+**Solo mode.** In a solo timed build scored from the repo, work happens on `main`: no branch, no PR, no human merge, the acceptance judge is optional, the independent milestone and integrated freeze runs (including the cross-feature journey) are required, and code review follows `workflows/review-after-change.md`. Every commit is green (the ship gate enforces it) and is pushed once green. Force-pushes and history rewrites stay forbidden.
 
 ## Agents
 
@@ -121,7 +121,7 @@ Project-specific values (check commands, the review bot, chat channels, a Notion
 
 `<project>` is the repository name (the folder name of the main checkout). The shape is in `config.example.json`. A skill that needs a value reads it from there at run time and says which key is missing when it is not set. Never copy real channel ids, page ids, bot names or tokens into a skill, a commit or a doc. Tokens stay in environment variables. Settings only name the variable.
 
-When that file is missing, the hooks and scripts read a repo-local `.agent-harness.json` with the same shape. For a public or graded repo, prefer the repo-local file, so a reader cloning it sees the test command the hooks enforce. It holds commands only (test, timeouts, compose file, health URL), never tokens, ids or channel names. The ship gate guards it: only the human edits it.
+When that file is missing, the hooks and scripts read a repo-local `.agent-harness.json` with the same shape. For a public repo, or one scored from a fresh clone, prefer the repo-local file, so a reader cloning it sees the test command the hooks enforce. It holds commands only (test, timeouts, compose file, health URL), never tokens, ids or channel names. The ship gate guards it: only the human edits it.
 
 ## Keeping this repo clean
 

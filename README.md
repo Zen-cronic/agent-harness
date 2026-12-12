@@ -62,14 +62,14 @@ Every skill and agent has exactly one home. A machine can add an optional privat
 2. Add the name to `profiles/global.txt`, or to the profile of the projects that need it.
 3. Run `npm run check` (skill format, tests, the private-term scan), then `./install.sh global` or `./install.sh project <repo> <profile>`.
 
-To commit the harness with a project, so a clone of that repo contains it (a graded build, a hand-in, a repo others will audit), copy it in instead of linking:
+To commit the harness with a project, so a clone of that repo contains it (a take-home build, a hand-in, a repo others will audit), copy it in instead of linking:
 
 ```sh
 ./install.sh vendor <repo-path> [profile] --dry-run   # see what it would copy
-./install.sh vendor <repo-path> [profile]              # profile defaults to "event"
+./install.sh vendor <repo-path> [profile]              # profile defaults to "timed"
 ```
 
-It copies real files, never links: the profile's skills into `.claude/skills` (and `.agents/skills` with `--codex`), its agents into `.claude/agents`, `AGENTS.md` and `CLAUDE.md`, the hooks, `compose-check.sh`, `recovery-timing.mjs`, `check-clean.sh`, `review.sh`, `land.sh`, `new-worktree.sh`, `check-doc-links.mjs` and the profile's workflows into `harness/`, a `.claude/settings.json` that registers the hooks by `$CLAUDE_PROJECT_DIR` paths, a repo-local `.agent-harness.json` with the check commands, and `harness/HARNESS_VERSION` with the commit they came from (from git, or `--commit <sha>` when copying from an archive). It writes nothing if any of those already exist (`--force` replaces them), never writes outside the repo, and never copies app files: Dockerfiles, compose files and app code are written for each project. The `event` profile (`profiles/event.txt`) picks the skills for a timed build scored from the repo, sets a 180-second test timeout, starts the compose stack before each test run (`test_setup`), lets a commit of only `tests/` and `docs/TRACE.md` through while those tests fail (`test_paths`), and starts `compose-check` without a `.env`.
+It copies real files, never links: the profile's skills into `.claude/skills` (and `.agents/skills` with `--codex`), its agents into `.claude/agents`, `AGENTS.md` and `CLAUDE.md`, the hooks, `compose-check.sh`, `recovery-timing.mjs`, `check-clean.sh`, `review.sh`, `land.sh`, `new-worktree.sh`, `check-doc-links.mjs` and the profile's workflows into `harness/`, a `.claude/settings.json` that registers the hooks by `$CLAUDE_PROJECT_DIR` paths, a repo-local `.agent-harness.json` with the check commands, and `harness/HARNESS_VERSION` with the commit they came from (from git, or `--commit <sha>` when copying from an archive). It writes nothing if any of those already exist (`--force` replaces them), never writes outside the repo, and never copies app files: Dockerfiles, compose files and app code are written for each project. The `timed` profile (`profiles/timed.txt`) picks the skills for a timed build scored from the repo, sets a 180-second test timeout, starts the compose stack before each test run (`test_setup`), lets a commit of only `tests/` and `docs/TRACE.md` through while those tests fail (`test_paths`), and starts `compose-check` without a `.env`.
 
 Or copy only `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it the same rules.
 
@@ -79,7 +79,7 @@ Project values live outside every repo, in `~/.config/agent-harness/<project>.js
 
 The `notes` block points each skill at a Markdown file of rules for that one project (its local gate, CI layout and known flakes, how to take its screenshots). `pr-brief`, `review-lgtm` and `team-brief` read it first and follow it where it differs from the generic skill.
 
-When the file is missing, the hooks and `compose-check.sh` read a repo-local `.agent-harness.json` with the same shape. Prefer it for a public or graded repo, so a reader can see the test command the hooks enforce. It holds commands only, never tokens, ids or channel names.
+When the file is missing, the hooks and `compose-check.sh` read a repo-local `.agent-harness.json` with the same shape. Prefer it for a public repo, or one scored from a fresh clone, so a reader can see the test command the hooks enforce. It holds commands only, never tokens, ids or channel names.
 
 ## Skills
 
@@ -211,7 +211,7 @@ Updated 2026-12-05. Run the first round immediately, then every 15 to 20 minutes
 
 ### Timed spec build
 
-One written spec, a requirement change partway through, and scoring on hidden tests, security, correctness under load and docs. Read and ask in the first half hour, build a skeleton that starts from a fresh clone, write tests first, commit on every green checkpoint, handle the change through `change-request`, and leave an hour for the final gates: `security-pass`, `load-pass`, `compose-check`, `docs-pass` and, when logs are handed in, `log-scrub`. For a solo timed event graded from the repo, it adds time boxes from spec to hand-in, works on `main` without PRs, and starts from `./install.sh vendor <repo> event`, so the harness is committed with the code. Full steps in [workflows/timed-spec-build.md](workflows/timed-spec-build.md).
+One written spec, a requirement change partway through, and scoring on hidden tests, security, correctness under load and docs. Read and ask in the first half hour, build a skeleton that starts from a fresh clone, write tests first, commit on every green checkpoint, handle the change through `change-request`, and leave an hour for the final gates: `security-pass`, `load-pass`, `compose-check`, `docs-pass` and, when logs are handed in, `log-scrub`. For a solo timed build scored from the repo, it adds time boxes from spec to hand-in, works on `main` without PRs, and starts from `./install.sh vendor <repo> timed`, so the harness is committed with the code. Full steps in [workflows/timed-spec-build.md](workflows/timed-spec-build.md).
 
 ## Agents
 

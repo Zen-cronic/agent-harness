@@ -27,7 +27,7 @@ function walk(dir, rel = '') {
   return out;
 }
 
-test('vendor copies the event profile as real files that git will commit', () => {
+test('vendor copies the timed profile as real files that git will commit', () => {
   const t = fixture();
   try {
     const r = vendor(t, t.repo);
@@ -39,8 +39,8 @@ test('vendor copies the event profile as real files that git will commit', () =>
       '.claude/skills/log-scrub/scripts/export-logs.sh', '.claude/agents/reviewer.md']) {
       assert.ok(existsSync(path.join(t.repo, rel)), `${rel} is missing`);
     }
-    assert.ok(!existsSync(path.join(t.repo, '.claude/skills/designer')), 'a skill outside the event profile was copied');
-    assert.ok(!existsSync(path.join(t.repo, '.claude/agents/design-critic.md')), 'an agent outside the event profile was copied');
+    assert.ok(!existsSync(path.join(t.repo, '.claude/skills/designer')), 'a skill outside the timed profile was copied');
+    assert.ok(!existsSync(path.join(t.repo, '.claude/agents/design-critic.md')), 'an agent outside the timed profile was copied');
     const all = walk(t.repo);
     assert.deepEqual(all.filter(p => lstatSync(path.join(t.repo, p)).isSymbolicLink()), [], 'symlinks were copied');
     assert.deepEqual(all.filter(p => p.endsWith('openai.yaml') || p.includes('__pycache__')), []);

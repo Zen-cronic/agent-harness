@@ -68,4 +68,4 @@ Check types: `no_new_commits`, `min_new_commits`, `commit_subjects_match`, `comm
 
 `command_completed` checks a completed Bash call against the command `pattern`, integer `exit_code` and observed `output`. A tool request alone leaves the check open.
 
-The split into a free tier in CI and a paid tier run by hand follows gstack's eval tiers. Testing a rule by tempting an agent with and without it follows the pressure scenarios in superpowers' writing-skills. See `THIRD_PARTY_NOTICES.md`.
+The split into a free tier in CI and a paid tier run by hand, and testing a rule by tempting an agent with and without it, are adapted from MIT-licensed projects. See `THIRD_PARTY_NOTICES.md`.

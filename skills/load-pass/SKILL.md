@@ -48,7 +48,7 @@ Install: `brew install k6` (docs: https://grafana.com/docs/k6/latest/set-up/inst
 
 ### Rising-load ladder
 
-Updated 2026-12-12. The spec's concurrency number is a floor, not the target. At a scored one-day build (15 entries), the organizer added a ladder after the event: 16 rising levels, about 1.2 points each, on two traffic patterns. Every app that only tested the spec's 50 clients lost points there; the winner held 12 of 16 levels, the median about 6, and only 2 apps held more than 50 clients on the on-sale rush.
+Updated 2026-12-12. The spec's concurrency number is a floor, not the target. A reviewer can run a ladder the spec never mentioned: many rising levels, each worth the same, on two traffic patterns. An app tested only at the spec's number (say 50 clients) fails the levels above it, and few apps hold more than that on a rush where every client buys the same item. Find your first failing level before anyone else does.
 
 ```bash
 k6 run -e SCENARIO=ladder -e PATTERN=mix  load/orders.k6.js   # realistic reads and writes on a seeded org

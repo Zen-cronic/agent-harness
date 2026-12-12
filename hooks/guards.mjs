@@ -17,9 +17,9 @@
 //               "config_protection": true, "destructive": true }
 //
 // This is best-effort text matching, not a security boundary. CI stays the real gate.
-// The idea of protecting lint config (and its ignore files) from edits while allowing first-time creation
-// comes from ECC's config-protection hook. Asking before destructive commands, with exceptions for scratch
-// folders, comes from gstack's careful check. Both are MIT; see THIRD_PARTY_NOTICES.md.
+// Protecting lint config (and its ignore files) from edits while allowing first-time creation, and asking
+// before destructive commands with exceptions for scratch folders, are adapted from MIT-licensed projects;
+// see THIRD_PARTY_NOTICES.md.
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';

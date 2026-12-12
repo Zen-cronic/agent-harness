@@ -16,7 +16,7 @@
 #       installed globally from here.
 #   ./install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run] [--commit <sha>]
 #       Copy (not link) the harness into <repo-path> so it is committed with the code and a
-#       clone shows it: the skills in profiles/<profile>.txt (default: event) into
+#       clone shows it: the skills in profiles/<profile>.txt (default: timed) into
 #       .claude/skills, the profile's agents into .claude/agents, AGENTS.md and CLAUDE.md, the
 #       hooks, compose-check.sh, recovery-timing.mjs, check-clean.sh, review.sh, land.sh, new-worktree.sh, check-doc-links.mjs and the profile's workflows into harness/, a
 #       .claude/settings.json that registers the hooks by $CLAUDE_PROJECT_DIR paths, a
@@ -263,7 +263,7 @@ copy_in() {
 }
 
 cmd_vendor() {
-  local root="${1:?usage: install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run]}" profile="${2:-event}"
+  local root="${1:?usage: install.sh vendor <repo-path> [profile] [--codex] [--force] [--dry-run]}" profile="${2:-timed}"
   [ -d "$root" ] || { say "error: $root is not a folder." >&2; exit 1; }
   root="$(cd "$root" && pwd -P)"
   git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || { say "error: $(tilde "$root") is not a git repository. Run git init there first." >&2; exit 1; }

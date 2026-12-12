@@ -32,7 +32,7 @@ docker run --rm -v "$PWD:/repo" aquasec/trivy:latest fs --scanners vuln,secret,m
 # The image you ship (build it first); the socket lets trivy read the local image
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed <image>
 
-# Every image the compose file names, the database and cache images included (graders may scan them all)
+# Every image the compose file names, the database and cache images included (reviewers may scan them all)
 docker compose config --images | while read -r image; do
   echo "== $image"
   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --quiet "$image"

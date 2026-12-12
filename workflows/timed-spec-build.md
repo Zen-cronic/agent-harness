@@ -22,14 +22,14 @@ flowchart LR
 
 All project code, Docker files included, is written during the build. The skills' templates and references are read, then the project's own files are written from them. Nothing is copied in.
 
-## Event mode: solo, on `main`, graded from the repo
+## Solo mode: on `main`, scored from the repo
 
 When one person builds alone against the clock and the result is cloned and scored from the repo, work happens on `main`. There is no branch, no PR and no human merge. The `acceptance-judge` agent is optional. Integrated runtime acceptance is required. Code review follows `review-after-change.md`. What replaces the PR is the gate: every commit is green, and every green commit is pushed.
 
 Before the clock starts:
 
-- Create the empty event repo, then copy the harness in: `install.sh vendor <repo> event`. It writes real files (skills, agents, hooks, `AGENTS.md`, a `.claude/settings.json` with project-relative hook paths, and an `.agent-harness.json` with a 180-second test timeout and `compose_env: "none"`). Read the diff, commit it as `chore(harness): add the agent harness`, and push if the rules allow it. If the stack will not be Node, the human edits the test command in `.agent-harness.json` (the agent cannot).
-- Start the coding agent with the event repo as its working folder. Claude Code files a session's transcript under the folder it started in, and a sub-agent's transcript under the session that spawned it, so a session started elsewhere cannot be exported with the repo's logs. With sub-agents, this is the lead session.
+- Create the empty build repo, then copy the harness in: `install.sh vendor <repo> timed`. It writes real files (skills, agents, hooks, `AGENTS.md`, a `.claude/settings.json` with project-relative hook paths, and an `.agent-harness.json` with a 180-second test timeout and `compose_env: "none"`). Read the diff, commit it as `chore(harness): add the agent harness`, and push if the rules allow it. If the stack will not be Node, the human edits the test command in `.agent-harness.json` (the agent cannot).
+- Start the coding agent with the build repo as its working folder. Claude Code files a session's transcript under the folder it started in, and a sub-agent's transcript under the session that spawned it, so a session started elsewhere cannot be exported with the repo's logs. With sub-agents, this is the lead session.
 - Keep the session clean: default output style (the vendored settings set it), and see `log-scrub`, "A session whose logs will be handed in". Put private words in the private term list before the export.
 - For node:test, write the test script with a quoted glob, `node --test --test-force-exit --test-timeout=60000 "tests/**/*.test.mjs"`, and run it once on this machine: a bare `tests/` folder fails on Node 22 and later.
 - Check that Docker runs and that the scanner and load images are pulled (`zricethezav/gitleaks`, `aquasec/trivy`, `grafana/k6`), so no install eats build time.
@@ -103,12 +103,12 @@ When the spec splits into modules and several builders work at once, each builde
 
 ## 2. Skeleton that starts clean
 
-Before any feature: a health route, one passing test, `.env.example`, a compose file written from `skills/compose-check/references/compose-reference.md`, and a README quick start. Run `scripts/compose-check.sh`, with `--no-env` when the reader will run `docker compose up` and nothing else (the event profile sets this by default). A skeleton that starts from a fresh clone is the floor everything else builds on.
+Before any feature: a health route, one passing test, `.env.example`, a compose file written from `skills/compose-check/references/compose-reference.md`, and a README quick start. Run `scripts/compose-check.sh`, with `--no-env` when the reader will run `docker compose up` and nothing else (the timed profile sets this by default). A skeleton that starts from a fresh clone is the floor everything else builds on.
 
 ## 3. Tests first, then the build loop
 
 - `spec-to-tests`: number the requirements, add the derived cases graders usually test (validation, status codes, error shape, auth, idempotency, concurrency), write them failing, start `docs/TRACE.md`.
-- Build one requirement at a time with the loop in `feature-to-merge.md` (in event mode, without its branch, PR and merge steps). Commit on every green checkpoint with a small conventional commit, and push it. Keep the retry cap and `ATTEMPTS.md`.
+- Build one requirement at a time with the loop in `feature-to-merge.md` (in solo mode, without its branch, PR and merge steps). Commit on every green checkpoint with a small conventional commit, and push it. Keep the retry cap and `ATTEMPTS.md`.
 - Every hour or so: full tests, the secret scan and `compose-check`. A red checkpoint is fixed before new work starts.
 - As soon as a milestone is runnable, its builder invokes the independent executor for the [milestone checks](feature-to-merge.md#execute-each-runnable-milestone) and keeps results for that revision.
 
@@ -120,7 +120,7 @@ Each green commit that is a significant change starts an independent review as i
 
 Follow `change-request`, "A change that lands mid-build": commit what passes, re-read the whole spec, triage for ten minutes, ask about anything unclear, keep old behaviour that may still be checked behind config, tests first, then code. Record it in `DECISIONS.md`.
 
-During planning, assign two independent runtime executors to run the change checks on both the first integrated revision and the final submission revision. Record who will run each check before either checkpoint.
+During planning, assign two independent runtime executors to run the change checks on both the first integrated revision and the final hand-in revision. Record who will run each check before either checkpoint.
 
 Before code for the change starts, add its section to `docs/TEST-PLAN.md` (performance, correctness under load and security, scoped to what it changes) and brief the load and security runners to write its scripts and seed extension while it is built. As the change lands, and again at the freeze, they rerun the base scenarios once on the changed code and then the change's own scenarios; both reviewers read the shared seam and each module's use of it; if used, the acceptance judge scores the amended spec and linked results again. Then the fresh-clone start.
 
@@ -128,14 +128,14 @@ Keep code that is not part of the scored or reviewed deliverable (a demo client,
 
 ### Score what the sheet scores
 
-Updated 2026-12-12, from the results of a scored one-day build (15 entries; the build that used this workflow placed 5th, 4th with the bonus, and lost its points on load, recovery time and tenant fairness, not on functional tests):
+Updated 2026-12-12. When the functional tests are scored alongside load, recovery and security, the functional tests stop telling builds apart, and the loosely named parts decide the result:
 
-- **Functional tests saturate.** 13 of 15 entries passed every spec and change-request test. The ranking came from the parts the spec names only loosely: performance under rising load, recovery time and security. Once the functional tests are green, put the next hours there.
+- **Functional tests saturate.** Most careful builds pass every spec and change-request test. The ranking comes from the parts the spec names only loosely: performance under rising load, recovery time and security. Once the functional tests are green, put the next hours there.
 - **Run the load ladder early, not only at the end.** `load-pass`'s ladder, both patterns, once the main routes land and after every requirement change. Fix the first failing level before polish.
 - **Time start-up and recovery** with `compose-check`'s `recovery-timing.mjs` after the skeleton starts and at the final gate: under 2 s to start, under 1 s to the first successful write after a database restart or an app kill.
-- **Walk the security pass's fairness, size-limit, burst-limiter and public-response checks** on every shared resource and public route. The review found the same three faults across the field: no cap on items per order, two-step login limiters and one global webhook queue.
-- **Keep what worked:** tests from the spec first, builders in lanes with one landing gate, independent review by another model, the scored spec before any bonus, small pushed commits, secrets encrypted at rest.
-- **Spend nothing on what the scoring sheet doesn't name.** A hosted demo, a web client or docs beyond what a reviewer needs earn nothing when machines score the repo; build them only when the rules score them, and only after the ladder passes. This does not hold for events scored on a demo or pitch, where the demo is the product.
+- **Walk the security pass's fairness, size-limit, burst-limiter and public-response checks** on every shared resource and public route. Three faults are common: no cap on items per order, login limiters that count only one of the two steps, and one global webhook queue shared by every tenant.
+- **Keep what works:** tests from the spec first, builders in lanes with one landing gate, independent review by another model, the scored spec before any bonus, small pushed commits, secrets encrypted at rest.
+- **Spend nothing on what the scoring sheet doesn't name.** A hosted preview, a web client or docs beyond what a reviewer needs earn nothing when machines score the repo; build them only when the scoring names them, and only after the ladder passes. This does not hold when people score a live walkthrough, where the walkthrough is the product.
 
 ## 5. Final gates (start at least an hour before the end)
 

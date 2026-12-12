@@ -2,7 +2,7 @@
 
 Every significant change is reviewed by a model that did not write it and never saw the conversation that produced it. The review starts when the change lands, whoever made it: a builder sub-agent, a background agent, or the main session itself. Nobody has to remember to ask for it, and a significant change is not done until its review has started.
 
-A change lands when it is committed where others build on it: `main` in event mode, the working branch in `feature-to-merge.md`.
+A change lands when it is committed where others build on it: `main` in solo mode, the working branch in `feature-to-merge.md`.
 
 Updated 2026-12-05. Record the reviewer, range and findings as static review. The subfeature builder separately invokes an executor for the [milestone runs](feature-to-merge.md#execute-each-runnable-milestone) and [integrated freeze](feature-to-merge.md#6-acceptance). Only commands that the named executor ran on the target revision count toward runtime acceptance. Reproducing one review finding supplies evidence for that case. The other planned cases still need their own observations.
 

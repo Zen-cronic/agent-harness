@@ -10,7 +10,7 @@ A fresh clone catches what a warm checkout hides: files that were never committe
 ## Rules that always hold
 
 - **Use a fresh clone, never the working tree.** Only committed files count. Uncommitted work is not tested.
-- **Start it the way the reader will.** When someone else runs the repo with `docker compose up` and nothing else (a grader, a reviewer, a timed event), the clone gets no `.env`: use `--no-env`, or set `commands.compose_env` to `"none"`. That mode creates no `.env`, gives Docker a clean environment so a variable exported in your shell cannot hide a missing one, and fails when `docker compose config` warns that a variable is not set. Give every variable a default in the compose file (`${NAME:-value}`).
+- **Start it the way the reader will.** When someone else runs the repo with `docker compose up` and nothing else (a reviewer, an automated scorer, a timed build), the clone gets no `.env`: use `--no-env`, or set `commands.compose_env` to `"none"`. That mode creates no `.env`, gives Docker a clean environment so a variable exported in your shell cannot hide a missing one, and fails when `docker compose config` warns that a variable is not set. Give every variable a default in the compose file (`${NAME:-value}`).
 - **Placeholders only.** Without `--no-env` the script copies `.env.example` to `.env`. Never copy a real `.env` into the clone, and never commit real values to `.env.example`.
 - **Always tear down,** including volumes, unless the user asks to keep the stack (`--keep`). Use a unique compose project name so nothing collides with the user's running stack.
 - **A failing check is reported with logs,** not retried silently. Retries count toward the retry cap in `AGENTS.md`.
@@ -27,7 +27,7 @@ Docs: Compose `up --wait` waits for services to be running and healthy (https://
 
 ## Start-up and recovery timings
 
-Updated 2026-12-12. "It came back" is not a result; the time it took is. A scored one-day build (15 entries) timed every app's start-up and its first successful write after a database restart and after a kill of the app, mid-traffic. The fastest recovered in 0.4 to 0.9 s, and slow recovery cost points even though every app recovered in the end.
+Updated 2026-12-12. "It came back" is not a result; the time it took is. A reviewer who scores recovery times the app's start-up and its first successful write after a database restart and after a kill of the app, mid-traffic. A well-built app recovers in under a second, and slow recovery counts against a build even when it recovers in the end.
 
 ```bash
 <skill>/scripts/recovery-timing.mjs --app <app service> --db <database service> \

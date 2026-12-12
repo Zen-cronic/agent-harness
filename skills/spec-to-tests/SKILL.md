@@ -39,10 +39,10 @@ Then close what each test opens in an `after`/`afterEach` (or a fixture's teardo
 
 The ship gate blocks a commit while the test command fails. Two ways through, both honest:
 
-- **A commit of test files only.** When the settings list `commands.test_paths` (the event profile sets `["tests/", "docs/TRACE.md"]`), a commit whose files all sit under those paths skips the test run; the secret scan still runs. Stage only your own paths (`git add tests/ docs/TRACE.md`, never `git add -A`), so the commit holds tests and the trace table and nothing else. This is what lets a test writer commit before the builder starts, so the history shows tests first.
+- **A commit of test files only.** When the settings list `commands.test_paths` (the timed profile sets `["tests/", "docs/TRACE.md"]`), a commit whose files all sit under those paths skips the test run; the secret scan still runs. Stage only your own paths (`git add tests/ docs/TRACE.md`, never `git add -A`), so the commit holds tests and the trace table and nothing else. This is what lets a test writer commit before the builder starts, so the history shows tests first.
 - **Expected failures.** Mark each new failing test as expected to fail, and remove the marker in the commit that makes it pass: node:test `test('R3 ...', { todo: 'R3 not built yet' }, fn)`, pytest `@pytest.mark.xfail(strict=True, reason="R3 not built yet")`, jest `test.failing`, vitest `test.fails`. The marker names the requirement, and the trace table shows the row as `failing`. Never mark a test that used to pass. Use this when one session writes both tests and code, so later commits stay green.
 
-**Black-box tests against a running stack** fail with "connection refused" whenever the stack is down, which blocks every commit. Set `commands.test_setup` (the event profile sets `docker compose up -d --wait --build`, skipped until a compose file exists): the hooks run it before the test command, and report a failed setup as such, not as failing tests.
+**Black-box tests against a running stack** fail with "connection refused" whenever the stack is down, which blocks every commit. Set `commands.test_setup` (the timed profile sets `docker compose up -d --wait --build`, skipped until a compose file exists): the hooks run it before the test command, and report a failed setup as such, not as failing tests.
 
 ## Before the first test: what will be checked
 

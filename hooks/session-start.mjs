@@ -11,8 +11,8 @@
 // Output is {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":...}}, which Claude
 // Code and Codex both read. It never fails the session: on any error it writes one line to stderr and exits 0.
 //
-// Re-injecting context at SessionStart with a compact matcher follows superpowers' hooks.json; the text
-// here is plain statements, not its tone. See THIRD_PARTY_NOTICES.md.
+// Re-injecting context at SessionStart with a compact matcher is adapted from an MIT-licensed project; the
+// text here is our own. See THIRD_PARTY_NOTICES.md.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

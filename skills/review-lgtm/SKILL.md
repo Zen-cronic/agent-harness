@@ -144,7 +144,7 @@ Start every round with section 3's step 1: collect the human, CODEOWNER and exte
 
 ## 3. Reviewer comments (humans, CODEOWNERS, external reviewers)
 
-Fixing a reviewer's comment in code is half the job. The reviewer also needs an answer on that comment's own thread. On one PR (2026-12-09) a CODEOWNER's review had two inline comments: a wording nit was fixed in code and an upgrade test was deferred to the reviewer's decision, and a top-level summary comment covered both, but neither thread got a reply until the owner noticed. A summary comment never replaces the in-thread reply.
+Fixing a reviewer's comment in code is half the job. The reviewer also needs an answer on that comment's own thread. A common miss: a code owner leaves two inline comments, one is fixed in code and the other is deferred to their decision, and a top-level summary covers both, but neither thread gets a reply, so the reviewer has to ask. A summary comment never replaces the in-thread reply.
 
 1. **Collect them every round.** Run:
 

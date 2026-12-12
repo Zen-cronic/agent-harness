@@ -18,8 +18,8 @@
 // Off switches: AGENT_HARNESS_DONE_CHECK=off in the agent's environment, or "done_check": false in the
 // settings. AGENT_HARNESS_STATE_DIR moves the marker folder (used by the tests).
 //
-// Blocking once and failing open follow gstack's skill-contract Stop hook; skipping during a merge follows
-// HumanLayer's stop-checks.sh. Both ideas are re-implemented here; see THIRD_PARTY_NOTICES.md.
+// Blocking once, failing open and skipping during a merge are ideas adapted from open-source projects and
+// re-implemented here; see THIRD_PARTY_NOTICES.md.
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
