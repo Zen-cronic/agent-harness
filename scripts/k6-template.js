@@ -8,6 +8,10 @@
 //   load      ramps to the expected peak and holds it: latency and error rate
 //   burst     many virtual users send the SAME idempotency key at once: one effect only
 //   oversell  more users than there is capacity claim at once: never more than the capacity
+//   ladder    rising load in steps (50, 100, 150 ... 800 clients by default), run alone with
+//             SCENARIO=ladder. PATTERN=mix is a realistic mix of reads and writes; PATTERN=rush
+//             sends every client to buy the same item, the hot-row shape of an on-sale moment.
+//             Each level has its own thresholds, so the summary shows the first level that fails.
 //
 // setup() creates the users and the limited resource through the API, once, before any scenario.
 // teardown() reads the data back and counts every broken invariant in invariant_failures, whose
@@ -17,6 +21,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
+import exec from 'k6/execution';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const TOKEN = __ENV.API_TOKEN || '';
@@ -24,6 +29,19 @@ const PEAK_VUS = Number(__ENV.PEAK_VUS || 50);
 const BURST_KEY = __ENV.BURST_KEY || `burst-${Date.now()}`;
 const USERS = Number(__ENV.USERS || 60);
 const CAPACITY = Number(__ENV.CAPACITY || 10); // keep well below USERS so the oversell run competes
+
+// Ladder settings. The pass rule is set before the run: p95 under LADDER_P95_MS and errors under
+// LADDER_ERR at every level. The spec's own concurrency number is a floor, not the target.
+const IS_LADDER = __ENV.SCENARIO === 'ladder';
+const LADDER = (__ENV.LADDER || '50,100,150,200,300,400,600,800').split(',').map(Number);
+const STEP_RAMP_S = Number(__ENV.STEP_RAMP_S || 2);
+const STEP_HOLD_S = Number(__ENV.STEP_HOLD_S || 10);
+const PATTERN = __ENV.PATTERN || 'mix'; // mix | rush
+const THINK_S = Number(__ENV.THINK_S || (PATTERN === 'rush' ? 0 : 0.5));
+const LADDER_P95_MS = Number(__ENV.LADDER_P95_MS || 500);
+const LADDER_ERR = Number(__ENV.LADDER_ERR || 0.01);
+// The rush must measure contention, not sell out: give the item far more units than the run can buy.
+const CAP = IS_LADDER ? Number(__ENV.RUSH_CAPACITY || 1000000) : CAPACITY;
 
 const created = new Counter('created');
 const duplicates = new Counter('duplicate_responses');
@@ -60,10 +78,30 @@ const all = {
     startTime: __ENV.SCENARIO ? '0s' : '6m',
     tags: { scenario: 'oversell' },
   },
+  ladder: {
+    executor: 'ramping-vus',
+    startVUs: 0,
+    stages: LADDER.flatMap(n => [
+      { duration: `${STEP_RAMP_S}s`, target: n },
+      { duration: `${STEP_HOLD_S}s`, target: n },
+    ]),
+    gracefulRampDown: '5s',
+    exec: 'ladderStep',
+    tags: { scenario: 'ladder' },
+  },
 };
+const { ladder: _ladder, ...defaultRun } = all; // the ladder is heavy: it runs only when asked for
+
+// One p95 and one error-rate threshold per ladder level, counted only while the level is held.
+const ladderThresholds = IS_LADDER
+  ? Object.fromEntries(LADDER.flatMap(n => [
+      [`http_req_duration{scenario:ladder,level:${n}}`, [`p(95)<${LADDER_P95_MS}`]],
+      [`http_req_failed{scenario:ladder,level:${n}}`, [`rate<${LADDER_ERR}`]],
+    ]))
+  : {};
 
 export const options = {
-  scenarios: __ENV.SCENARIO ? { [__ENV.SCENARIO]: { ...all[__ENV.SCENARIO], startTime: '0s' } } : all,
+  scenarios: __ENV.SCENARIO ? { [__ENV.SCENARIO]: { ...all[__ENV.SCENARIO], startTime: '0s' } } : defaultRun,
   thresholds: {
     // TODO: set from the plan, before running
     'http_req_failed{scenario:load}': ['rate<0.01'],
@@ -72,8 +110,9 @@ export const options = {
     // Exactly one create for the shared key; the rest must be replays or 409
     created: ['count<=' + (__ENV.SCENARIO === 'burst' ? 1 : 1000000)],
     // Never more successful claims than the capacity, and every read-back check holds
-    claimed: [`count<=${CAPACITY}`],
+    claimed: [`count<=${CAP}`],
     invariant_failures: ['count==0'],
+    ...ladderThresholds,
   },
 };
 
@@ -118,7 +157,9 @@ export function setup() {
     tokens.push(res.json('token'));
   }
   // TODO: the limited resource (stock, seats, slots) with CAPACITY units
-  const res = http.post(`${BASE_URL}/api/items`, JSON.stringify({ name: `load-${run}`, capacity: CAPACITY }), headers(null, tokens[0]));
+  // For the ladder, seed a realistic org first (TODO: for example 150 events and about 500 paid orders),
+  // so reads and the lock run against real table sizes, not an empty database.
+  const res = http.post(`${BASE_URL}/api/items`, JSON.stringify({ name: `load-${run}`, capacity: CAP }), headers(null, tokens[0]));
   if (!check(res, { 'setup: resource created': r => r.status === 201 })) throw new Error(`setup: create returned ${res.status}`);
   return { tokens, itemId: res.json('id') };
 }
@@ -131,6 +172,33 @@ export function claim(data) {
   if (res.status === 201) claimed.add(1);
 }
 
+// The ladder level being held right now, or 'ramp' between levels, so each level is measured alone.
+function ladderLevel() {
+  const step = STEP_RAMP_S + STEP_HOLD_S;
+  const elapsed = (Date.now() - exec.scenario.startTime) / 1000;
+  const i = Math.floor(elapsed / step);
+  return i < LADDER.length && elapsed - i * step >= STEP_RAMP_S ? String(LADDER[i]) : 'ramp';
+}
+
+// One iteration of the ladder. Clients loop until the scenario ends.
+export function ladderStep(data) {
+  const token = data.tokens[(__VU - 1) % data.tokens.length];
+  const params = headers(`ladder-${__VU}-${__ITER}`, token);
+  params.tags = { level: ladderLevel() };
+  let res;
+  if (PATTERN === 'rush' || Math.random() < 0.2) {
+    // rush: every client buys the same item. mix: about one request in five is a purchase.
+    res = http.post(`${BASE_URL}/api/items/${data.itemId}/claims`, JSON.stringify({ quantity: 1 }), params); // TODO: endpoint
+    if (res.status === 201) claimed.add(1);
+    check(res, { 'ladder: bought, or refused as sold out': r => [201, 409].includes(r.status) });
+  } else {
+    // TODO: the reads a real client makes (lists, details, the public page), weighted like real traffic
+    res = http.get(`${BASE_URL}/api/items/${data.itemId}`, params);
+    check(res, { 'ladder: read ok': r => r.status === 200 });
+  }
+  if (THINK_S) sleep(THINK_S);
+}
+
 // Read the data back after every scenario and count each invariant that does not hold.
 export function teardown(data) {
   invariantFailures.add(0); // a sample even when nothing fails, so the threshold always has data
@@ -139,9 +207,9 @@ export function teardown(data) {
   fail('the resource reads back', res.status === 200);
   if (res.status !== 200) return;
   const item = res.json();
-  fail('never more claimed than the capacity', item.claimed <= CAPACITY);
+  fail('never more claimed than the capacity', item.claimed <= CAP);
   fail('remaining is never negative', item.remaining >= 0);
-  fail('claimed plus remaining equals the capacity', item.claimed + item.remaining === CAPACITY);
+  fail('claimed plus remaining equals the capacity', item.claimed + item.remaining === CAP);
   // TODO: one check per invariant from the plan: one row per idempotency key, no duplicate business
   // keys, each user's own list matches what the server counted.
 }

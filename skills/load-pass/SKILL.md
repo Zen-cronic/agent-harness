@@ -46,6 +46,25 @@ k6 run --scenario burst ...    # one scenario only, when the script supports it
 
 Install: `brew install k6` (docs: https://grafana.com/docs/k6/latest/set-up/install-k6/). Or run the official image with no install, the script on stdin: `docker run --rm -i --network host grafana/k6 run -e BASE_URL=http://localhost:8080 - < load/orders.k6.js`. `--network host` reaches a port published on the host on Linux and in recent Docker Desktop and OrbStack; where it does not, use `BASE_URL=http://host.docker.internal:8080`. Run: https://grafana.com/docs/k6/latest/get-started/running-k6/.
 
+### Rising-load ladder
+
+Updated 2026-12-12. The spec's concurrency number is a floor, not the target. At a scored one-day build (15 entries), the organizer added a ladder after the event: 16 rising levels, about 1.2 points each, on two traffic patterns. Every app that only tested the spec's 50 clients lost points there; the winner held 12 of 16 levels, the median about 6, and only 2 apps held more than 50 clients on the on-sale rush.
+
+```bash
+k6 run -e SCENARIO=ladder -e PATTERN=mix  load/orders.k6.js   # realistic reads and writes on a seeded org
+k6 run -e SCENARIO=ladder -e PATTERN=rush load/orders.k6.js   # every client buys the same item
+```
+
+- Levels default to 50, 100, 150, 200, 300, 400, 600 and 800 clients, 10 s held per level (`LADDER`, `STEP_HOLD_S`). Each level has its own thresholds, so the summary lists every level with a pass or a fail; the first fail is the ceiling.
+- The pass rule is written before the run: p95 under 500 ms and under 1% errors at a level (`LADDER_P95_MS`, `LADDER_ERR`). Use the spec's limit when it is stricter.
+- Seed a realistic data set first (for an events app, about 150 events and 500 paid orders). An empty database hides slow queries and missing indexes.
+- Run both patterns once the main routes land, again after every requirement change, and at the final gate. The plan fixes the first failing level before any polish.
+- Run k6 on a different machine or container from the app when you can, and report the machine: a ladder that saturates the load generator measures the generator.
+
+### The hot-row write path
+
+When many clients write one row (one ticket type, one account, one counter), the time spent holding that row's lock caps throughput for everyone. Keep the locked section to one statement: a conditional update such as `UPDATE ticket_types SET sold = sold + $n WHERE id = $id AND capacity - sold >= $n RETURNING sold`, with validation, price lookups and the order insert before or after it, not between `SELECT … FOR UPDATE` and the commit. Measure the rush pattern at 100 and 150 clients before and after the change, back to back.
+
 ## 3. Check correctness after the run
 
 Query the database (or the API's read endpoints) and assert each invariant. Write the check as a small script or test so it can be re-run: counts, sums, duplicates by business key, orphan rows, stuck states. Record the queries in the report.
