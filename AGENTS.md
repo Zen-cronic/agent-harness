@@ -131,6 +131,6 @@ This repo is meant to be public. Before every commit:
 scripts/check-clean.sh --history
 ```
 
-It scans for emails, home paths, tokens and keys, plus every term in the private list at `~/.config/agent-harness/private-terms.txt` when that file exists. The list itself is never committed.
+It scans for emails, home paths, tokens and keys, contest wording (write "a deadline", "a reviewer", "a spec"), plus every term in the private list at `~/.config/agent-harness/private-terms.txt` when that file exists. The list itself is never committed.
 
 Before every push, run `npm run ci` (every step of the CI workflow). Local checks pin the CI runner's tool versions (a linter, a runtime): a newer local tool can pass what the runner fails. After every push, check the CI run for that commit and fix a red run before starting the next piece of work.
