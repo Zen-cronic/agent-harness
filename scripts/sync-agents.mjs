@@ -12,7 +12,9 @@
 // Agent source format: a small frontmatter of `key: value` lines, then the body.
 //   name, description                     required
 //   claude_tools, claude_model            optional, for the Claude Code file
-//   codex_model, codex_model_reasoning_effort   optional, for the Codex file
+//   claude_skills                         optional, skills the Claude Code agent preloads
+//   claude_hook_pretool_bash              optional, a command run as a PreToolUse hook on every Bash call
+//   codex_model, codex_model_reasoning_effort, codex_sandbox_mode   optional, for the Codex file
 //   rules                                 AGENTS.md (its hard-rules block) or a path to a rules file
 // The rules text is appended to the body, between hard-rules markers, in every rendered file.
 // Plain Node, no dependencies.
@@ -68,6 +70,11 @@ function claudeFile(meta, body) {
   const lines = ['---', `name: ${meta.name}`, `description: ${yamlString(meta.description)}`];
   if (meta.claude_tools) lines.push(`tools: ${meta.claude_tools}`);
   if (meta.claude_model) lines.push(`model: ${meta.claude_model}`);
+  if (meta.claude_skills) lines.push(`skills: ${meta.claude_skills}`);
+  if (meta.claude_hook_pretool_bash) {
+    lines.push('hooks:', '  PreToolUse:', '    - matcher: "Bash"', '      hooks:', '        - type: command',
+      `          command: ${yamlString(meta.claude_hook_pretool_bash)}`);
+  }
   lines.push('---', `<!-- Generated from agents/${meta.name}.md by scripts/sync-agents.mjs. Edit the source, then run it. -->`, '', body, '');
   return lines.join('\n');
 }
@@ -86,6 +93,7 @@ function codexFile(meta, body) {
     `name = ${tomlString(meta.name)}`, `description = ${tomlString(meta.description)}`];
   if (meta.codex_model) lines.push(`model = ${tomlString(meta.codex_model)}`);
   if (meta.codex_model_reasoning_effort) lines.push(`model_reasoning_effort = ${tomlString(meta.codex_model_reasoning_effort)}`);
+  if (meta.codex_sandbox_mode) lines.push(`sandbox_mode = ${tomlString(meta.codex_sandbox_mode)}`);
   lines.push(`developer_instructions = ${tomlMultiline(body)}`, '');
   return lines.join('\n');
 }

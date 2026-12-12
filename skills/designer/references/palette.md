@@ -14,14 +14,16 @@ Do not propose these as a starting point:
 - **Rainbow or mesh gradient blobs** as the hero background.
 - **Inter or system sans for everything** with no type decision behind it.
 - **A near-black page whose only colour is one bright button.**
+- **An olive or oak green-brown as the main field.**
+- **Arrow glyphs (→) as decoration** on links and buttons. Draw a chevron in the product's own stroke instead (`motifs.md`), or let the link text say where it goes.
 
-Image models drift to purple and neon too, so screen generated images, textures and backgrounds for these colours as well as the tokens. After implementation, `banned-defaults.md` checks the built interface.
+Image models drift to purple and neon too, so screen generated images, textures and backgrounds for these colours as well as the tokens. The recipe for generated art that holds a palette (hex-locked endpoints, a style reference, a measured hue check, then snapping to the tokens) is in `generated-art-off-default.md`. After implementation, `banned-defaults.md` checks the built interface.
 
-These are presumed defaults, not banned colours. An option may use one of these hues when the product's own domain calls for it (a real brand colour, a material, an industry convention), it differs clearly in use and pairing, and the reason is written down. If the user picks one knowingly, record it and do not argue again. A user's explicit request ("pastel nudes and beige") counts the same way. Build it as asked, with AA contrast checked on every text pair.
+These are presumed defaults, not banned colours. An option may use one of these hues when the product's own domain calls for it (a real brand colour, a material, an industry convention), it differs clearly in use and pairing, and the reason is written down. If the user picks one knowingly, record it and do not argue again. A user's explicit request ("pastel nudes and beige") counts the same way. Build it as asked, with AA contrast checked on every text pair. A client's AI-generated draft is not such a request: audit its palette like any other.
 
 ## Derive from the domain
 
-1. **Collect colour evidence** from the product's world before choosing: the customer's or the product's own brand, physical artefacts the users handle (forms, instruments, signage, packaging, maps, uniforms, paper stock, tools), and the environment where the task happens. Name each source.
+1. **Collect colour evidence** from the product's world before choosing: the customer's or the product's own brand, physical artefacts the users handle (forms, instruments, signage, packaging, maps, uniforms, paper stock, tools), the environment where the task happens, and inspected references from `discovery.md`. Name each source.
 2. **Pull candidate colours** from that evidence, then build a full semantic set: background, surface (two or three steps), text, muted text, border, primary action, focus, success, warning, danger, plus a dark variant only when the product needs one.
 3. **Give each hue one meaning.** Status hues mark status. The accent marks the one thing to act on, not every button. Budget the accent to a handful of elements per screen.
 4. **Pair type with the same world:** a display or heading face, a body face, and a mono or numeric face when data matters. Say why the type fits, beyond its name. Never copy another site's exact family. Borrow the role.

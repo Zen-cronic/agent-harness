@@ -21,8 +21,10 @@ For any pass wider than one screen, decide the vocabulary table before editing: 
 
 1. Inspect the final rendered text in the relevant states, including expanded FAQ answers and error copy. Mark states you did not see as unreviewed.
 2. Without the brief, paraphrase what a new reader would understand: what is this for, what can I do here, what happens next, what limit applies. Flag any answer that needs private context.
-3. Record the confusing phrase, why it is unclear, the replacement and a short first-time-reader paraphrase.
-4. Recheck the revised text in the current render. Accept it when the questions can be answered from the visible surface.
+3. Record the confusing phrase, why it is unclear, the replacement and a short first-time-reader paraphrase. Also record any intentional term, its visible explanation and who approved it. A regex finds candidates. It does not prove the copy is understandable.
+4. Recheck the revised text in the current render. Accept it when the questions can be answered from the visible surface and no material ambiguity remains. Otherwise return the phrase and the missing explanation. Do not compensate with extra features.
+
+For a product video, run the check per channel as well: muted (on-screen text and picture only), audio only (the transcript only) and both, and note when the purpose first becomes clear in each. When the two single-channel readings land within a few seconds of each other, the captions were written from the script. A wide gap means they were not.
 
 | Surface/state | Exact phrase, then revision | First-time-reader paraphrase | Result / remaining ambiguity |
 |---|---|---|---|
@@ -36,4 +38,4 @@ Give a separate agent only the final visible text or screenshots and a neutral t
 
 > You are seeing this product surface for the first time. Use only the supplied text or screenshots. In plain words, explain what it is for, what you can do, what happens next, and any important limit. Quote phrases you cannot understand without guessing and say what is missing. Return CLEAR or NEEDS CLARIFICATION with evidence. Do not score the product or propose features.
 
-If no such agent is available, record "independent check unavailable".
+For a routine string edit, the recorded self-review is enough unless an independent test was asked for. Do not start a new orchestration only to rename a label. If no such agent is available, record "independent check unavailable" and never call a self-review independent.

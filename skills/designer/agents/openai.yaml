@@ -1,4 +1,4 @@
 interface:
   display_name: "Designer"
-  short_description: "Brief, domain-derived identity, concept art, build, fresh critique, polish"
-  default_prompt: "Use $designer to design this interface after a short interview, with a palette from the product's own domain."
+  short_description: "Interview, references, domain identity, build, fresh critique, polish"
+  default_prompt: "Use $designer to design this interface: a short interview, inspected references, a palette and type from the product's own domain, then build it and refine it with fresh screenshot critiques."

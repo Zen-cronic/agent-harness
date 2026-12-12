@@ -33,29 +33,77 @@ Patterns that pass a font and colour grep and still make a page read as generate
 | A finished state still showing test controls and ids | Reads as cluttered or contradictory | After the outcome, the card shows the outcome only. Detail goes on the detail page |
 | A failure state with no reason ("Payment declined.") | The user cannot act | Every failure says why in one plain clause and what to do next |
 | A footer that is one long row of bold route names | Reads as a sitemap dump | A real product footer: wordmark and tagline, link columns under clear headings, a short "Built with" line in plain text, a copyright line. Columns on desktop, a stacked list on phone |
+| An olive or oak green-brown as the primary field or theme colour | Reads as a muddy default theme | A palette from the domain (`palette.md`) |
+| A screen that is a message someone receives (a notice, an approval request, an email, a text) drawn as a narrow column in the middle of the page | A bare narrow column reads as a broken or mobile-only layout | Frame it as the message: a clear container (an email or phone frame) with the sender, the recipient, the subject or purpose and the action button. Keep the sender's evidence (logs, receipts) on its own view |
+| A request to approve or act that only appears as a page in the app | The reader asks how the person learns there is something to do | Deliver it on a real channel (an email or a text through the product's own messaging service) and show it arriving in a product video |
+| A person named without a role ("Odette approves") | The reader meets the name cold on every page | Introduce every person with their role at first mention on each page and in a video: "Odette, who approves changes at the hardware shop" |
+| A time that needs decoding: "one second past two", a mix of 24-hour and am/pm times, no time zone | The reader has to work out when it is | One clock convention per product. Spoken and captioned times use am/pm ("2:00 pm"), and the time zone is stated once per page or scene |
+| Public URLs ending in `.html` (`/start.html` in links, the README or a video end card) | A file extension reads as a prototype | The bare domain opens the start view, and links read `/start`. A CDN or host rewrite is enough. `design-lint` warns on a relative `.html` link (`html-link`) |
+| A status badge that contradicts its row ("Contract rules allow the step" with a "Denied" badge) | The reader can't tell which is true and reads it as a bug | Derive the row's title and its badge from one status field, and add a unit test that renders every status and checks the title's verb against the badge |
+| Infrastructure detail as the explanation ("the policy engine keeps its own clock", "default parameter group and logical replication") | A lay reader cannot follow it | Say what it does for the user ("refuses the step outside the customer's change window"). Keep the term of art in the README or the architecture notes |
+
+## Plain terms: example mappings
+
+Name each state or object the way the industry already does. These pairs show the shape of a fix. Choose the words that fit the product in hand.
+
+| Coined term | Standard term |
+|---|---|
+| Stale | Outdated |
+| Confirm | Needs review |
+| Held | Not stated |
+| Still true | Verified |
+| "stamps" | statuses |
+| "the catch" | the finding |
+| "pack" | buyer report |
+| "slip" (the list a person approves) | this week's order |
+| "line" (one entry on it) | item, or the product's name |
+| price guard | price protection |
+| "twin" (an item you already own that does the same job) | one that does the same job |
+| hedges (a measured speech category) | unsure words ("I think", "maybe"), chip "1 unsure word" |
 
 ## How to check
 
-`design-lint.mjs` covers arrows, middle dots, zero padding, filler lines, stock names, tilt and underline (the last two as warnings). Also, from the front-end root:
+`design-lint.mjs` covers arrows, middle dots, zero padding, filler lines, stock names, `.html` links, tilt and underline (the last two as warnings). Also, from the front-end root:
 
 ```bash
+# tilt: any rotation or skew on a badge, stamp, label or tag (spinners and disclosure chevrons are exempt)
+grep -rnE "rotate\(|(^|[\s\"'])-?rotate-[0-9]|skew\(|skew-[xy]-" src
+# underlined actions: every hit must be an inline link inside a sentence
+grep -rnE "text-decoration(-line)?:\s*underline|(^|[\s\"'])underline([\s\"']|$)" src
+# arrows: no ↗ ↘ ⤴ → › » glyph (literal, HTML entity or CSS/JS escape) on a link, button or cue
+grep -rnE '↗|↘|⤴|→|›|»|&#8599;|&#x2197;|\\2197|\\u2197|&rarr;|&#8594;|&#x2192;|\\2192|\\u2192|&rsaquo;|&raquo;' src
+# reference fonts: no family the brief records as a reference site's face (fill in the brief's list)
+grep -rnE "font-family:[^;]*(<ref family 1>|<ref family 2>)" src
 # raw API output and endpoint-path labels in the default view
 grep -rnE "JSON\.stringify\(|<pre[ >]|href=[\"']/api/" src
+# filler, limits, test-tag, access, provenance and dates lines on pages, app screens and video frames
+# (one "made up" disclosure per page or header, and one early in a video, is allowed. A second one is a hit)
+grep -rniE "fictional|illustrative|made-up|sandbox|no login|no key needed|not legal advice|honest limits|>\s*limits\s*<|text only|test answer|read-only|doesn.t prove|updated (on |at )?[a-z]{3} [0-9]" src
+# middle-dot separators (U+00B7, the HTML entity and the CSS/JS escape)
+grep -rnE '·|&middot;|&#183;|&#xB7;|\\00B7|\\u00B7' src
 # semicolons in visible copy and captions (code punctuation is exempt)
 grep -rnE '[A-Za-z)]; [A-Za-z(]' src <caption files>
 # evaluation jargon in visible copy
 grep -rniE 'held[- ]out|\bF1\b|precision|recall\b|baseline|adjudicat' src
-# the same terms over every user-facing system prompt and recorded model outputs
+# the same terms over every user-facing system prompt and recorded model outputs.
+# A hit inside a prompt's own "never say" list is expected. A hit in a sample output is a failure.
 grep -rniE "held[- ]out|\bF1\b|·" <prompt files> <recorded outputs>
 ```
 
 Then check the screenshots by eye:
 
-- Every standalone action looks like a button.
-- No near-black page with one bright button. No section of three same-size cards.
-- No label at an angle. No arrow glyph on any link or cue.
+- Every standalone action (primary call to action, card action, header action) looks like a button, filled or outlined.
+- No near-black page with one bright button. No section of three same-size cards with the same structure.
+- No label at an angle. No arrow glyph on any link or cue. Its text says where it goes.
+- The footer has headed link columns (a stacked list on phone), a plain "Built with ..." line and a copyright line, and the start-here route is a button in the footer and the top nav.
 - No wall of text. Status cards carry their status colour.
 - Every result appears in a component, not as raw JSON or an endpoint.
-- No filler, sample-data, sandbox, read-only or dates line on any page or frame.
+- No filler, sample-data, sandbox, read-only or dates line on any page or frame, outside the one allowed disclosure.
 - One live model output uses the same words, separators and length as the UI.
-- Copy inventory: every heading, label, status, tab and button is a standard word a first-time reader in that industry would know, and every measured-category label has an example next to it.
+- No sample person or company uses a stock AI-default name.
+- The first screen has one message and one action. Identical rows are collapsed, no row repeats its time column, and hashes and method sit behind an expand.
+- Every person is introduced with their role. Every time uses the product's one clock convention, with the zone stated once.
+- A message screen is framed as a message, and the request also arrives on a real channel.
+- Every status badge agrees with its row. Nav, footer and button labels are standard product words. No public link ends in `.html`.
+- All visible copy in scope passes the recorded cold-reader check (`cold-reader.md`), including FAQ answers, controls, settings and error states. A self-review is not an independent test.
+- Copy inventory: every heading, label, status, tab and button is a standard word a first-time reader in that industry would know, unless the author asked for the coined term, and every measured-category label has an example next to it. Rename an invented term in the UI, the README and the captions together, so the product says one thing everywhere.

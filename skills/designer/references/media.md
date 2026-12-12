@@ -8,18 +8,18 @@ Before building, one or two concept frames of the representative screen settle d
 
 ## Image pass
 
-Define the asset's purpose, placement, crop, aspect ratio, palette, transparency and mobile treatment before generating. Ground the prompt in the brief's domain artefacts and palette. Inspect the generated image, then inspect it **in the layout**: a good standalone image can still fail the composition. Keep readable text and controls in the interface, not in artwork.
+Define the asset's purpose, placement, crop, aspect ratio, palette, transparency and mobile treatment before generating. Ground the prompt in the brief's domain artefacts and palette. Lock the palette and the style before generating: `generated-art-off-default.md`. For photoreal product imagery use `generated-product-imagery.md` instead. Inspect the generated image, then inspect it **in the layout**: a good standalone image can still fail the composition. Keep readable text and controls in the interface, not in artwork.
 
-Do not replace meaningful imagery with generic blobs because they are easy to code, and do not add art to a dense task screen to show off a tool.
+Combine imagery with shaders, CSS or 3D only when each adds something the product needs. Do not replace meaningful imagery with generic blobs because they are easy to code, and do not add art to a dense task screen to show off a tool.
 
 ## Optional video pass
 
 Before any paid job, check the model's current inputs and outputs, duration and resolution, price, output rights and queue handling, and get the user's approval for the budget. Keys stay in environment variables, never in prompts, artifacts, front-end code or commits.
 
-- **Layered loop:** generate a looping subject over a controlled solid background, then key it out or use a matting model. Check edges, shadows and the loop seam. The loop must not show a rectangle or a jump.
+- **Layered loop:** generate a looping subject over a controlled solid background, then key it out or use a matting model. For translucent or refractive effects, render against the intended page colours first so their influence survives compositing. Check edges, shadows and the loop seam. The loop must not show a rectangle or a jump.
 - **State transition:** start from an approved still, generate the move to the next state, extract the actual last frame, and use it to seed the next clip. Check continuity. Bind playback to the intended click or scroll with fixed endpoints, and keep navigation working without the video.
 
-Inspect first, middle, last and seam frames, then real playback in the browser. Cap retries and reuse accepted media.
+Inspect first, middle, last and seam frames, then real playback in the browser: snapshots alone do not prove smooth motion. Check scroll scrubbing, buffering, seeking and touch input at the relevant viewports. Cap retries and reuse accepted media.
 
 ## Asset manifest
 

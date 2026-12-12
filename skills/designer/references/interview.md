@@ -15,15 +15,15 @@ The user can change depth at any time. "Stop" ends the interview and you proceed
 ## How to ask
 
 - Reuse first. Read the checkpoint, brief, state, and prior conversation. Do not re-ask anything already answered or approved. Show what you are carrying forward in one line.
-- Ask in rounds of about 4 to 7 questions, grouped, each with 2 to 4 concrete options plus "other" or "you choose". Show quick sketches, screenshots the user supplied, or palette options next to the question whenever a picture answers faster than words.
+- Ask in rounds of about 4 to 7 questions, grouped, each with 2 to 4 concrete options plus "other" or "you choose". Show inspected references (screens, sites, motion clips), quick sketches, screenshots the user supplied, or palette options next to the question whenever a picture answers faster than words.
 - Translate vague answers into visible choices and read them back ("calm, not sleepy" becomes generous spacing, low-saturation surfaces, one strong accent, 150 to 200 ms transitions).
-- Keep working on the domain evidence (artefacts, real brand colours, the task's environment) while answers are pending.
+- Keep working on reference inspection and the domain evidence (artefacts, real brand colours, the task's environment) while answers are pending.
 
 ## Medium round: the overall app
 
 1. Mood and feeling: three words it should feel like, and one it must not.
 2. Density: spacious and editorial, balanced, or dense and tool-like.
-3. Likes and dislikes: products the user already uses and what exactly they like or dislike about each (a quality to aim for, not a site to copy).
+3. Likes, dislikes and references: products or sites the user likes or dislikes, and what exactly about each (a quality to aim for, not a site to copy).
 4. Colour temperature and value: warm, cool, or neutral. Light, dark, or both. Quiet or saturated. Hand off to `palette.md` for options.
 5. Type character: geometric, humanist, grotesk, serif, mono, or mixed. Formal or casual.
 6. Motion appetite: none or minimal, functional (feedback and state changes only), or expressive (signature transitions, scroll choreography).

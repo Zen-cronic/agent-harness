@@ -21,6 +21,12 @@ Caps: time, cost, critic calls used and remaining; target score (coordinator onl
 Depth; rounds done; stop, skip or deeper requests:
 Answers by topic, each marked user / delegated / assumed:
 
+## Discover
+Exact references and local captures; what each contributes; inaccessible sources:
+User-named references: URL, borrow note, what not to copy (kept out of the product repo):
+Territories explored; seeds; prompt versions; the user's reactions; selection:
+Failed experiments kept, with the reason:
+
 ## Identity
 Domain evidence (artefacts, brand colours, environment), with sources:
 Palette options shown (hex, contrast, why not an AI default); the user's pick:
@@ -33,6 +39,7 @@ Vocabulary table:
 
 ## Concept art and assets
 Asset manifest path; generator and model; fallback:
+Fixed critic prompt version:
 
 ## Evidence ledger
 | Captures (ids or hashes), build, viewport and state | Critic isolation and model | Score and gaps | Revision and check receipts |
@@ -50,4 +57,4 @@ Subtraction and polish changes; is the last critique still valid:
 Remaining gaps and the next action; accepted caveats and who accepted them:
 ```
 
-Record every user pick and change request as it happens, in their words. A later worker reads the pick from here instead of reopening it. Never pass this record to the critic. To resume, inspect the real workspace and artifacts, check the current revision against the last captures, and continue at the first incomplete phase. A stale screenshot or earlier score cannot certify changed code.
+Record every user pick and change request as it happens, in their words. A later worker reads the pick from here instead of reopening it. Never pass this record to the critic. To resume, inspect the real workspace and artifacts, check the current revision against the last captures, and continue at the first incomplete phase. A file that says a worker is running does not prove a live worker: check its handle before waiting. A stale screenshot or earlier score cannot certify changed code. Keep failed attempts and costs visible, and honour the existing caps across resumed sessions.

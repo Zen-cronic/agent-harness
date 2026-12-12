@@ -119,7 +119,7 @@ Project-specific values (check commands, the review bot, chat channels, a Notion
 ~/.config/agent-harness/<project>.json
 ```
 
-`<project>` is the repository name (the folder name of the main checkout). The shape is in `config.example.json`. A skill that needs a value reads it from there at run time and says which key is missing when it is not set. Never copy real channel ids, page ids, bot names or tokens into a skill, a commit or a doc. Tokens stay in environment variables. Settings only name the variable.
+`<project>` is the repository name (the folder name of the main checkout). The shape is in `config.example.json`. A skill that needs a value reads it from there at run time and says which key is missing when it is not set. Notes that hold in every project (taste, reference lists) live in `~/.config/agent-harness/notes/global/<skill>/`; a skill that reads them says so, and they never loosen a hard rule. Never copy real channel ids, page ids, bot names or tokens into a skill, a commit or a doc. Tokens stay in environment variables. Settings only name the variable.
 
 When that file is missing, the hooks and scripts read a repo-local `.agent-harness.json` with the same shape. For a public repo, or one scored from a fresh clone, prefer the repo-local file, so a reader cloning it sees the test command the hooks enforce. It holds commands only (test, timeouts, compose file, health URL), never tokens, ids or channel names. The ship gate guards it: only the human edits it.
 

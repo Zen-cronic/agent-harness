@@ -79,6 +79,8 @@ Project values live outside every repo, in `~/.config/agent-harness/<project>.js
 
 The `notes` block points each skill at a Markdown file of rules for that one project (its local gate, CI layout and known flakes, how to take its screenshots). `pr-brief`, `review-lgtm` and `team-brief` read it first and follow it where it differs from the generic skill.
 
+Notes that hold in every project go in `~/.config/agent-harness/notes/global/<skill>/`, one or more Markdown files. `designer` reads that folder first when it exists (taste, reference lists, studies of products the user admires), then the project's `notes.designer`. Notes add references and stricter rules; they never loosen a hard rule. Keep them outside every repo, like the settings.
+
 When the file is missing, the hooks and `compose-check.sh` read a repo-local `.agent-harness.json` with the same shape. Prefer it for a public repo, or one scored from a fresh clone, so a reader can see the test command the hooks enforce. It holds commands only, never tokens, ids or channel names.
 
 ## Skills
@@ -101,7 +103,7 @@ When the file is missing, the hooks and `compose-check.sh` read a repo-local `.a
 | `team-brief` | Write a periodic team recap from chat, meetings, GitHub and Notion |
 | `weekly-standup` | Write a personal weekly brief from agent transcripts, git, PRs, meetings and chat |
 | `product-signals` | Read PostHog and Sentry and return a ranked, evidence-backed fix list as JSON |
-| `designer` | Design or redesign an interface: brief, palette and typography from the product's industry, concept art, build, critique by `design-critic`, polish, lint and commit gate. Not in the global profile |
+| `designer` | Design or redesign an interface, or a printed or PDF report: brief, palette and typography from the product's industry, concept art, build, critique by `design-critic`, polish, lint and commit gate. Reads optional private taste notes (below) |
 | `log-scrub` | Export Claude Code and Codex transcripts and strip secrets, emails and home paths before sharing |
 | `prompt-scars` | Keep prompt rules that exist because a model failed once, with the failure and provenance |
 | `disk-cleanup` | Free disk space on macOS or Linux (Windows best effort) with a read-only survey, then approved deletions |
@@ -222,6 +224,7 @@ Each agent is written once in `agents/<name>.md` and rendered by `node scripts/s
 | `reviewer` | the diff, the spec path, the hard rules | P0 to P2 findings and rule hits, APPROVE or REQUEST_CHANGES |
 | `test-writer` | the spec and the public interface, never the implementation | failing acceptance tests and a trace table |
 | `acceptance-judge` | the spec, target revision, test and run commands, case plan and linked runtime reports | PASS, PARTIAL or FAIL per criterion, ACCEPT or REVISE |
+| `designer` | a bounded design packet: the paths it may change, the accepted brief, the references | changed files, rendered screenshots, lint output and pending human decisions |
 | `design-critic` | only the screenshots it is given, plus the designer hard rules | visual design problems and `rule_hits` (hard rules broken) |
 | `flow-checker` | a flow brief, the app's sandbox URL and the e2e-browser hard rules, never the spec or the test code | a PASS, FAIL or BLOCKED report comparing the screen with the sandbox records |
 

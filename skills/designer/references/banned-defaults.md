@@ -4,9 +4,9 @@
 
 **Who runs it:** the implementing worker before returning screenshots. The coordinator again before any critic call and before `DESIGN_VERIFIED`. `design-lint.mjs` automates the lines a script can check. The rest are eye checks.
 
-**Companion check:** `ai-default-avoid.md` covers layout, component and wording patterns these greps miss.
+**Companion checks:** `ai-default-avoid.md` covers layout, component and wording patterns these greps miss. `slop-patterns.md` lists the stock habits of AI-made pages (ping dots, coloured left stripes, bento grids, logo marquees, fake testimonials and counters). Read it at the start of every designer run and run its eye checks at the same points.
 
-**Exception rule:** an item is allowed only when the accepted brief names it with a reason (for example, the customer's brand font). Record each exception in the run record and in `.design-lint.json`.
+**Exception rule:** an item is allowed only when the accepted brief names it with a reason (for example, the customer's brand font). Record each exception in the run record and in `.design-lint.json`, and don't argue an exception the user chose.
 
 ## The list
 

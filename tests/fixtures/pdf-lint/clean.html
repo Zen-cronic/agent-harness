@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<title>Pothole repair requests, first quarter</title>
+<style>
+  @page {
+    size: Letter;
+    margin: 0.75in 0.75in 0.9in;
+    @top-left { content: "Pothole repair requests, first quarter"; font: 9pt "Lato"; color: #3b3b3b; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt "Lato"; color: #3b3b3b; }
+  }
+  body { font: 10.5pt/1.4 "Lato"; color: #1d1d1b; font-variant-numeric: tabular-nums lining-nums; }
+  h1, h2 { font-family: "Noto Serif"; font-weight: 700; color: #1d1d1b; }
+  h1 { font-size: 22pt; margin: 0 0 6pt; }
+  h2 { font-size: 14pt; margin: 18pt 0 6pt; break-after: avoid; }
+  p { max-width: 34em; margin: 0 0 8pt; }
+  a { color: #0b4f6c; text-decoration: underline; }
+  table { border-collapse: collapse; font-size: 9.5pt; width: 100%; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { text-align: left; border-bottom: 1pt solid #1d1d1b; padding: 4pt 6pt; }
+  td { border-bottom: 0.5pt solid #9a9a9a; padding: 3pt 6pt; }
+  .num { text-align: right; }
+  figure { margin: 12pt 0; break-inside: avoid; }
+  figcaption { font-size: 9pt; max-width: 50em; }
+  .page-break { break-before: page; }
+</style>
+</head>
+<body>
+<h1>Pothole repair requests, first quarter</h1>
+<p>This report counts the requests residents made to fix potholes between January 1 and March 31. A request is one report made by phone, by app or online. The rows behind every figure are in the open data file listed at the end.</p>
+<h2>What changed</h2>
+<p>Residents made 1,240 requests this quarter, 180 more than in the last quarter. Most of the rise came in March, after the thaw.</p>
+<figure>
+  <svg role="img" aria-label="Bar chart: requests by month. January 310, February 390, March 540." width="360" height="120" viewBox="0 0 360 120">
+    <rect x="20" y="62" width="80" height="38" fill="#0b4f6c"/>
+    <rect x="140" y="52" width="80" height="48" fill="#0b4f6c"/>
+    <rect x="260" y="33" width="80" height="67" fill="#0b4f6c"/>
+    <text x="60" y="56" text-anchor="middle" font-family="Lato" font-size="9pt">310</text>
+    <text x="180" y="46" text-anchor="middle" font-family="Lato" font-size="9pt">390</text>
+    <text x="300" y="27" text-anchor="middle" font-family="Lato" font-size="9pt">540</text>
+    <text x="60" y="114" text-anchor="middle" font-family="Lato" font-size="9pt">January</text>
+    <text x="180" y="114" text-anchor="middle" font-family="Lato" font-size="9pt">February</text>
+    <text x="300" y="114" text-anchor="middle" font-family="Lato" font-size="9pt">March</text>
+  </svg>
+  <figcaption>Requests by month. Each bar is labelled with its count.</figcaption>
+</figure>
+<h2 class="page-break">Requests by area</h2>
+<table>
+  <thead><tr><th scope="col">Area</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Fixed within 7 days (per cent)</th></tr></thead>
+  <tbody>
+    <tr><td>North</td><td class="num">402</td><td class="num">71</td></tr>
+    <tr><td>East</td><td class="num">318</td><td class="num">64</td></tr>
+    <tr><td>South</td><td class="num">296</td><td class="num">69</td></tr>
+    <tr><td>West</td><td class="num">224</td><td class="num">77</td></tr>
+  </tbody>
+</table>
+<h2>Sources</h2>
+<p>Open data file: <a href="https://example.org/data/pothole-requests.csv">example.org/data/pothole-requests.csv</a></p>
+</body>
+</html>
