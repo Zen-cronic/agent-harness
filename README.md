@@ -30,7 +30,37 @@ Notes on behaviour specific to one tool, such as Claude Code's session-wide plan
 
 Links point into this clone, so `git pull` updates every tool. Hooks are registered by hand, below. A real folder (not a link) already in the way is moved to `~/.agents/skills-backup/<time>/`, never deleted.
 
-For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the agents into `.claude/agents` and `.codex/agents`, and hides the links with `.git/info/exclude`. `./install.sh unproject <repo-path>` removes them.
+`profiles/global.txt` lists what `global` links: one skill name per line, and `agent:<name>` lines for the agents (every agent when it names none). `designer` and its `design-critic` agent are left out of it, so they never collide with another designer installed on the machine; link them per project when wanted. `./install.sh list [profile]` prints the skills and agents a profile links, one `skill <name>` or `agent <file>` per line.
+
+For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the profile's agents into `.claude/agents` and `.codex/agents`, the workflows and scripts it names (`workflow:<name>`, `script:<file>`) into `harness/workflows/` and `harness/scripts/`, and hides every link with `.git/info/exclude`, so nothing is committed. A skill or agent already linked globally from this clone is skipped, so no tool sees it twice. `./install.sh unproject <repo-path>` removes the links.
+
+### A work repo
+
+For a team repo where you work through PRs, the `work` profile (`profiles/work.txt`) links the feature-to-merge kit:
+
+```sh
+./install.sh project <work-repo> work --dry-run
+./install.sh project <work-repo> work
+```
+
+| Kind | Linked |
+|---|---|
+| Skills | `spec-to-tests`, `attempts-log`, `change-request`, `security-pass`, `load-pass`, `compose-check`, `commit-split`, `pr-brief`, `review-lgtm` |
+| Agents | `test-writer`, `reviewer`, `acceptance-judge` |
+| Workflows, in `harness/workflows/` | `feature-to-merge`, `review-after-change` |
+| Scripts, in `harness/scripts/` | `land.sh`, `new-worktree.sh`, `review.sh` (`land.sh` starts it after each landing) |
+
+The repo's own values (its review bot, CI workflows, Notion and chat ids, and the per-skill notes) go in `~/.config/agent-harness/<repo>.json`, below.
+
+### One home per skill, and an optional private layer
+
+Every skill and agent has exactly one home. A machine can add an optional private layer of its own skills and settings on top of this clone. Whatever installs it should read `./install.sh list global`, refuse to link anything when a name comes from two sources, and keep private values (ids, channels, names) in the settings files below rather than in a copy of a skill. To change a skill that lives here, change it here.
+
+### Add a skill
+
+1. Create `skills/<name>/SKILL.md` with `name` and `description` front matter, plus `agents/openai.yaml` for Codex display metadata if wanted. Keep project values out of it: read them from settings.
+2. Add the name to `profiles/global.txt`, or to the profile of the projects that need it.
+3. Run `npm run check` (skill format, tests, the private-term scan), then `./install.sh global` or `./install.sh project <repo> <profile>`.
 
 To commit the harness with a project, so a clone of that repo contains it (a graded build, a hand-in, a repo others will audit), copy it in instead of linking:
 
@@ -47,6 +77,8 @@ Or copy only `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to
 
 Project values live outside every repo, in `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name. Copy [config.example.json](config.example.json) and fill only the blocks you use: check commands, the AI review bot, Slack and Discord, Notion, meeting transcripts, PostHog, Sentry and the e2e sandbox. Tokens stay in environment variables, which settings name.
 
+The `notes` block points each skill at a Markdown file of rules for that one project (its local gate, CI layout and known flakes, how to take its screenshots). `pr-brief`, `review-lgtm` and `team-brief` read it first and follow it where it differs from the generic skill.
+
 When the file is missing, the hooks and `compose-check.sh` read a repo-local `.agent-harness.json` with the same shape. Prefer it for a public or graded repo, so a reader can see the test command the hooks enforce. It holds commands only, never tokens, ids or channel names.
 
 ## Skills
@@ -62,13 +94,14 @@ When the file is missing, the hooks and `compose-check.sh` read a repo-local `.a
 | `compose-check` | Start the project from a fresh clone with Docker Compose, wait for health, tear down, and review Docker gotchas |
 | `docs-pass` | Write README, ARCHITECTURE (Mermaid), DECISIONS and FACTS (each claim names the test that proves it) |
 | `commit-split` | Split a dirty tree into small conventional commits |
-| `pr-brief` | Open or update a PR with its CI and review results, plus an optional Notion write-up and a team-chat draft |
-| `review-lgtm` | Drive a PR to LGTM from an AI review bot, then report what still blocks merge |
+| `pr-brief` | Open or update a PR with its CI and review results and light and dark screenshots, plus an optional Notion write-up with an explainer embed and a team-chat draft |
+| `review-lgtm` | Drive a PR to LGTM from a reviewer on another harness and model (a review bot is an extra signal), answer reviewer threads, then report what still blocks merge |
 | `team-message` | Write a Slack or Discord message in the right format and tone, drafted or posted only with approval |
+| `slack-format` | Format text for Slack: mrkdwn, code-block tables and Block Kit table blocks |
 | `team-brief` | Write a periodic team recap from chat, meetings, GitHub and Notion |
 | `weekly-standup` | Write a personal weekly brief from agent transcripts, git, PRs, meetings and chat |
 | `product-signals` | Read PostHog and Sentry and return a ranked, evidence-backed fix list as JSON |
-| `designer` | Design or redesign an interface: brief, palette and typography from the product's industry, concept art, build, critique by `design-critic`, polish, lint and commit gate |
+| `designer` | Design or redesign an interface: brief, palette and typography from the product's industry, concept art, build, critique by `design-critic`, polish, lint and commit gate. Not in the global profile |
 | `log-scrub` | Export Claude Code and Codex transcripts and strip secrets, emails and home paths before sharing |
 | `prompt-scars` | Keep prompt rules that exist because a model failed once, with the failure and provenance |
 | `disk-cleanup` | Free disk space on macOS or Linux (Windows best effort) with a read-only survey, then approved deletions |
