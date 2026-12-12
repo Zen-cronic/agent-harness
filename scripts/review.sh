@@ -12,7 +12,7 @@
 # review-focus.md). The report goes to <git common dir>/agent-harness/reviews/<range>.md,
 # one row is added to log.tsv in the same folder, and the report path is printed last.
 #
-# Environment: REVIEW_MODEL (default gpt-6.2-astra), REVIEW_EFFORT (default xhigh),
+# Environment: REVIEW_MODEL (default gpt-6.3-astra), REVIEW_EFFORT (default xhigh),
 # REVIEW_FOCUS (path to the risk list), REVIEW_SPEC (path to the spec, default SPEC.md).
 # Exit codes: 0 report written, 1 review failed, 2 setup problem (no codex CLI, not a repo).
 # See workflows/review-after-change.md for when to run it and what to do with a finding.
@@ -32,7 +32,7 @@ command -v codex >/dev/null 2>&1 || {
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "review: run inside the git repository to review" >&2; exit 2; }
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
-model="${REVIEW_MODEL:-gpt-6.2-astra}"
+model="${REVIEW_MODEL:-gpt-6.3-astra}"
 effort="${REVIEW_EFFORT:-xhigh}"
 out="$common/agent-harness/reviews"
 
