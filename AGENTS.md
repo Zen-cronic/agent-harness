@@ -47,6 +47,7 @@ Every project defines these in its settings file under `commands`. Run the ones 
 | Secret scan | `gitleaks git` | `security-pass` |
 | Dependency audit | `npm audit`, `pip-audit` | `security-pass` |
 | Fresh-clone compose run | `scripts/compose-check.sh` | `compose-check` |
+| Start-up and recovery timings | `scripts/recovery-timing.mjs` | `compose-check` |
 | Load and concurrency | `k6 run` | `load-pass` |
 | Docs and facts | every claim in `FACTS.md` names a passing test | `docs-pass` |
 | End-to-end flow (optional) | `E2E_SANDBOX=1 npx playwright test`, then the `flow-checker` agent | `e2e-browser` |

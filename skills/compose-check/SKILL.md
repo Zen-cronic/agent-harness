@@ -25,6 +25,20 @@ A fresh clone catches what a warm checkout hides: files that were never committe
 
 Docs: Compose `up --wait` waits for services to be running and healthy (https://docs.docker.com/reference/cli/docker/compose/up/). Healthchecks are defined per service (https://docs.docker.com/reference/compose-file/services/#healthcheck).
 
+## Start-up and recovery timings
+
+Updated 2026-12-12. "It came back" is not a result; the time it took is. A scored one-day build (15 entries) timed every app's start-up and its first successful write after a database restart and after a kill of the app, mid-traffic. The fastest recovered in 0.4 to 0.9 s, and slow recovery cost points even though every app recovered in the end.
+
+```bash
+<skill>/scripts/recovery-timing.mjs --app <app service> --db <database service> \
+  --check 'curl -fsS -X POST http://localhost:8080/api/orders -H "content-type: application/json" -d @load/order.json' \
+  [--file compose.yaml] [--project name] [--startup-ms 2000] [--recovery-ms 1000]
+```
+
+Run it against a stack that is already up (`compose-check.sh --keep`, or `docker compose up -d --wait`). For each step it causes the failure (a clean stop, a stopped database, a SIGKILL of the app), confirms the check now fails, then times from the start command to the first passing check. Use a `--check` that writes: a health route can answer while the pool is still broken, and the script says so when the check never failed. Targets default to under 2 s start-up and under 1 s for each recovery.
+
+What usually makes it slow, with the fix: a start-up that waits for migrations or a long database poll interval (poll every 100 ms, run migrations as their own step), a pool with a long connect timeout (keep it to a second or two, and let a failed query fail fast and retry on the next request), and a process with no restart policy (`restart: unless-stopped`). Run it after the skeleton starts, after every change to start-up, pool or migration code, and at the final gate.
+
 ## In CI, on the target operating system
 
 When the reader will start the project on another operating system than the build machine (most often Linux), add a small CI job of its own from `assets/ci-fresh-clone.yml`: a fresh clone, `docker compose up` with no `.env`, the health route, one smoke walk, teardown, in about a minute. Build the images in their own step, then time readiness from `docker compose up` to the first healthy answer and compare it with the spec's start limit, printing the number: waiting for health alone proves the service starts, not that it starts in time. Keep it apart from the full test suite: a slow hosted runner fails timing assertions that pass locally, and this job must stay green to mean something.
@@ -48,4 +62,4 @@ Read the compose file and Dockerfiles against the list below (detail in `referen
 
 ## Report
 
-Pass or fail, the commit checked, time to healthy, the health response code, and the issues found with fixes. A failure includes the failing service and its last log lines.
+Pass or fail, the commit checked, time to healthy, the health response code, the three recovery timings when they ran, and the issues found with fixes. A failure includes the failing service and its last log lines.
