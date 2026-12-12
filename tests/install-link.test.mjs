@@ -26,11 +26,13 @@ test('global links the profile skills and only the agents it names', () => {
       assert.ok(isLinkTo(path.join(r.home, '.claude/skills', skill), path.join(ROOT, 'skills', skill)), `${skill} not linked for Claude`);
       assert.ok(isLinkTo(path.join(r.home, '.agents/skills', skill), path.join(ROOT, 'skills', skill)), `${skill} not linked for Codex`);
     }
-    assert.ok(!existsSync(path.join(r.home, '.claude/skills/designer')), 'designer is out of the global profile');
+    assert.ok(isLinkTo(path.join(r.home, '.claude/skills/designer'), path.join(ROOT, 'skills/designer')), 'designer not linked');
     assert.ok(isLinkTo(path.join(r.home, '.claude/agents/reviewer.md'), path.join(ROOT, '.claude/agents/reviewer.md')));
     assert.ok(isLinkTo(path.join(r.home, '.codex/agents/reviewer.toml'), path.join(ROOT, '.codex/agents/reviewer.toml')));
-    assert.ok(!existsSync(path.join(r.home, '.claude/agents/design-critic.md')), 'design-critic is out of the global profile');
-    assert.ok(!existsSync(path.join(r.home, '.codex/agents/design-critic.toml')), 'design-critic is out of the global profile');
+    for (const agent of ['designer', 'design-critic']) {
+      assert.ok(isLinkTo(path.join(r.home, `.claude/agents/${agent}.md`), path.join(ROOT, `.claude/agents/${agent}.md`)), `${agent} not linked for Claude`);
+      assert.ok(isLinkTo(path.join(r.home, `.codex/agents/${agent}.toml`), path.join(ROOT, `.codex/agents/${agent}.toml`)), `${agent} not linked for Codex`);
+    }
   } finally {
     t.cleanup();
   }
@@ -44,7 +46,7 @@ test('list prints what a profile links, and agrees with global', () => {
     const lines = list.stdout.trim().split('\n');
     assert.ok(lines.includes('skill review-lgtm'));
     assert.ok(lines.includes('agent reviewer.md') && lines.includes('agent reviewer.toml'));
-    assert.ok(!lines.some(l => /designer|design-critic/.test(l)), 'list shows the designer pair');
+    assert.ok(lines.includes('skill designer') && lines.includes('agent design-critic.md'), 'list leaves out the designer pair');
     assert.ok(lines.every(l => /^(skill|agent) \S+$/.test(l)), `unexpected line in ${list.stdout}`);
     const missing = install(t.base, 'list', 'no-such-profile');
     assert.notEqual(missing.status, 0);

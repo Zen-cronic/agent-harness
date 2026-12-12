@@ -30,7 +30,7 @@ Notes on behaviour specific to one tool, such as Claude Code's session-wide plan
 
 Links point into this clone, so `git pull` updates every tool. Hooks are registered by hand, below. A real folder (not a link) already in the way is moved to `~/.agents/skills-backup/<time>/`, never deleted.
 
-`profiles/global.txt` lists what `global` links: one skill name per line, and `agent:<name>` lines for the agents (every agent when it names none). `designer` and its `design-critic` agent are left out of it, so they never collide with another designer installed on the machine; link them per project when wanted. `./install.sh list [profile]` prints the skills and agents a profile links, one `skill <name>` or `agent <file>` per line.
+`profiles/global.txt` lists what `global` links: one skill name per line, and `agent:<name>` lines for the agents (every agent when it names none). `./install.sh list [profile]` prints the skills and agents a profile links, one `skill <name>` or `agent <file>` per line.
 
 For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the profile's agents into `.claude/agents` and `.codex/agents`, the workflows and scripts it names (`workflow:<name>`, `script:<file>`) into `harness/workflows/` and `harness/scripts/`, and hides every link with `.git/info/exclude`, so nothing is committed. A skill or agent already linked globally from this clone is skipped, so no tool sees it twice. `./install.sh unproject <repo-path>` removes the links.
 
