@@ -9,6 +9,8 @@ An optional scope may limit the work to a path or glob. Without it, consider the
 
 Follow the current repository's own commit rules first (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, recent `git log`). The rules below fill the gaps.
 
+Then read the user's notes: every Markdown file in `~/.config/agent-harness/notes/global/commit-split/` when that folder exists, then `notes.commit-split` from `~/.config/agent-harness/<project>.json` when it is set. Notes add stricter rules (for example, which repos drop the session-link trailer); they never loosen a rule here.
+
 ## Rules that always hold
 
 - Never push unless the user asked for it in this session.

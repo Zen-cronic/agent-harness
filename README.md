@@ -79,7 +79,7 @@ Project values live outside every repo, in `~/.config/agent-harness/<project>.js
 
 The `notes` block points each skill at a Markdown file of rules for that one project (its local gate, CI layout and known flakes, how to take its screenshots). `pr-brief`, `review-lgtm` and `team-brief` read it first and follow it where it differs from the generic skill.
 
-Notes that hold in every project go in `~/.config/agent-harness/notes/global/<skill>/`, one or more Markdown files. `designer` reads that folder first when it exists (taste, reference lists, studies of products the user admires), then the project's `notes.designer`. Notes add references and stricter rules; they never loosen a hard rule. Keep them outside every repo, like the settings.
+Notes that hold in every project go in `~/.config/agent-harness/notes/global/<skill>/`, one or more Markdown files. `designer` and `commit-split` read that folder first when it exists (taste, reference lists, studies of products the user admires), then the project's `notes.designer`. Notes add references and stricter rules; they never loosen a hard rule. Keep them outside every repo, like the settings.
 
 When the file is missing, the hooks and `compose-check.sh` read a repo-local `.agent-harness.json` with the same shape. Prefer it for a public repo, or one scored from a fresh clone, so a reader can see the test command the hooks enforce. It holds commands only, never tokens, ids or channel names.
 
