@@ -263,7 +263,7 @@ Confirm a run started on the current head with `gh run list --workflow <file> --
 Stop the loop, cancel any monitor, background review and wakeup, and report when any of these happens:
 
 - **LGTM from the cross-harness reviewer on the current head, with a clean tree.** This is the goal. Go to section 7.
-- **`github.review_bot.max_rounds` (default five) review rounds without LGTM**, or the **same finding returns after a fix**. Report what's going in circles.
+- **`github.review_bot.max_rounds` (default two) review rounds without LGTM**, or the **same finding returns after a fix**. Report what's going in circles. After the last round's findings are fixed in one batch, stop and write the pre-merge report; don't run another round just to check the fixes. One extra round runs only when the last round found something critical: a P0 or P1 that loses, deletes or exposes user data, a break in consent or privacy gates, leaked credentials, or a broken merge-gate build. Run it for that finding alone and tell the owner why it ran. Findings left unfixed go in the pre-merge report as known limits or follow-ups.
 - **A finding or reviewer comment needs a product, privacy or contract decision** before the code can change. (A substantial reply waiting for the owner's OK alone doesn't stop the loop, see section 3.)
 - **No allowed reviewer can run:** the other harness is missing, logged out, or refuses the model, and the owner hasn't named another. The loop's own session never stands in for it. (A silent bot is not a stop, see section 4.)
 - **A CI failure unrelated to the PR persists after one rerun.**
