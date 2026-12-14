@@ -25,7 +25,7 @@ Not significant: a commit that only adds or changes tests, only changes docs, or
 | Reviewer | Default model and effort | How it starts |
 |---|---|---|
 | Fresh-context Claude | The `reviewer` agent (`agents/reviewer.md`; vendored at `.claude/agents/reviewer.md`) on the strongest Claude model available, Claude Fable 5.2 by default, at high effort | The main session starts it with the commit range, the spec path and the test command. |
-| Second model family | The Codex CLI, `gpt-6.3-astra` at `xhigh` effort, in a read-only sandbox | `scripts/review.sh <base> [<head>]` (vendored at `harness/scripts/review.sh`). |
+| Second model family | The Codex CLI, `gpt-6.3-astra` at `high` effort (`xhigh` for critical changes), in a read-only sandbox | `scripts/review.sh <base> [<head>]` (vendored at `harness/scripts/review.sh`). |
 
 The model names are defaults. A project overrides the Codex model and effort with `REVIEW_MODEL` and `REVIEW_EFFORT` in the environment that runs `review.sh` (for example `REVIEW_MODEL=<model> scripts/review.sh <base>`), and the Claude model with the model the main session picks when it starts the `reviewer` agent, or with `claude_model` in `agents/reviewer.md`. Write the project's choice in `DECISIONS.md`, so every session uses the same one.
 

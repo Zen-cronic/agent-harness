@@ -1,6 +1,6 @@
 ---
 name: review-lgtm
-description: Iterate on a GitHub pull request until a reviewer on another harness and model (Codex gpt-6.3-astra xhigh for Claude's code, Claude for Codex's, never the author's) returns LGTM on the current head, verifying and fixing its findings in batches (the project's AI review bot, when it posts, is only an extra signal). Every round, also answer human, CODEOWNER and external reviewer comments on their own threads (routine "Done in <sha>" replies posted directly, substantial ones drafted for the owner first). Read how each CI workflow starts (on push, by label, or by hand) and start optional CI only when needed, then report everything else that still blocks merge (CI, human and privacy review, unanswered reviewer threads, screenshots, PR body, conflicts, tabled tasks). Works from the main checkout or any worktree, in Claude Code or Codex. Use when the user asks to run the LGTM loop, get a PR to LGTM, keep addressing the review bot or reviewer comments, or babysit a PR review.
+description: Iterate on a GitHub pull request until a reviewer on another harness and model (Codex gpt-6.3-astra for Claude's code, Claude for Codex's, never the author's; high effort, xhigh for critical changes) returns LGTM on the current head, verifying and fixing its findings in batches (the project's AI review bot, when it posts, is only an extra signal). Every round, also answer human, CODEOWNER and external reviewer comments on their own threads (routine "Done in <sha>" replies posted directly, substantial ones drafted for the owner first). Read how each CI workflow starts (on push, by label, or by hand) and start optional CI only when needed, then report everything else that still blocks merge (CI, human and privacy review, unanswered reviewer threads, screenshots, PR body, conflicts, tabled tasks). Works from the main checkout or any worktree, in Claude Code or Codex. Use when the user asks to run the LGTM loop, get a PR to LGTM, keep addressing the review bot or reviewer comments, or babysit a PR review.
 ---
 
 # Review LGTM loop
@@ -15,13 +15,14 @@ The reviewer must be a different harness **and** a different model family from t
 
 | Code written in | Review with |
 | --- | --- |
-| Claude Code (any Claude model) | Codex CLI, `gpt-6.3-astra`, reasoning `xhigh` |
-| Codex (any GPT model) | Claude Code CLI, the strongest Claude model, effort `xhigh`, read-only |
+| Claude Code (any Claude model) | Codex CLI, `gpt-6.3-astra`, reasoning `high` (`xhigh` if critical) |
+| Codex (any GPT model) | Claude Code CLI, the strongest Claude model, effort `high` (`xhigh` if critical), read-only |
 | Any other harness (OpenCode, Cursor, Gemini CLI, a tool a human ran) | Codex if its model was a Claude model, Claude Code if it was a GPT model. Otherwise whichever of the two is installed and isn't the author's |
 
 - **Never review with the harness or the model family that wrote the code.** A fresh session of the same model doesn't count as a different reviewer, and neither does the same model family in another harness (for example a Claude model in OpenCode reviewing Claude Code's work).
 - **The session running this loop never reviews.** It's usually the author, so it runs the other harness's CLI as a separate process and works from that output. If the only harness that can run is the author's, stop and report it to the owner. Don't review the code yourself instead.
-- **Models.** Codex reviews with `gpt-6.3-astra` at `model_reasoning_effort="xhigh"`, the default since 2026-12-12 (Codex CLI 0.177.3 accepts it). Claude reviews with the strongest Claude model (`--model opus`) at effort `xhigh`, in `plan` permission mode. The owner may name a different model or effort for a run, and their choice wins. If it breaks the rule above, say so once, then use it, and log it with the round.
+- **Models.** Codex reviews with `gpt-6.3-astra`; Claude reviews with the strongest Claude model (`--model opus`) in `plan` permission mode.
+- **Effort: `high` by default, `xhigh` only for critical changes** (owner, 2026-12-14). Critical means the change touches captured or personal data, privacy or consent gates, auth or access control, encryption or keys, deletion or retention, migrations, money or payments, or a production deploy path. UI, copy, demos, docs, tests and tooling get `high`. Log the effort and the reason with the round. This applies to Codex test writing (`codex exec`) too. The owner may name a different model or effort for a run, and their choice wins. If it breaks the rule above, say so once, then use it, and log it with the round.
 
 ### Who wrote the code
 
@@ -46,12 +47,12 @@ Run it from the PR's checkout or worktree, against the PR's base, as one plain c
 
 ```bash
 # Claude wrote it: review with Codex. A custom prompt can't be combined with --base.
-codex review --base origin/<base> -c model="gpt-6.3-astra" -c model_reasoning_effort="xhigh" < /dev/null
+codex review --base origin/<base> -c model="gpt-6.3-astra" -c model_reasoning_effort="high" < /dev/null   # "xhigh" if critical
 ```
 
 ```bash
-# Codex wrote it: review with Claude Code, read-only.
-claude -p --model opus --effort xhigh --permission-mode plan \
+# Codex wrote it: review with Claude Code, read-only. Use --effort xhigh if critical.
+claude -p --model opus --effort high --permission-mode plan \
   "Review the diff of this branch against origin/<base> for correctness, privacy, data loss and \
 contract bugs. Report each finding as - **[P1|P2] Title** - path:lines. Explanation. Report \
 LGTM! if there are none. Do not edit files." < /dev/null

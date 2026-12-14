@@ -170,7 +170,7 @@ flowchart LR
 
 [workflows/review-after-change.md](workflows/review-after-change.md)
 
-Every significant change (app code, schema, Docker, auth, money, a gate script) is reviewed as it lands by a model that did not write it and never saw the conversation: the `reviewer` agent on the strongest Claude model at high effort, or the Codex CLI through `scripts/review.sh <base> [<head>]` (default `gpt-6.3-astra` at `xhigh`, read-only; `REVIEW_MODEL` and `REVIEW_EFFORT` override). Security-relevant changes get both. A project may add a short risk list in `harness/review-focus.md` that every review reads.
+Every significant change (app code, schema, Docker, auth, money, a gate script) is reviewed as it lands by a model that did not write it and never saw the conversation: the `reviewer` agent on the strongest Claude model at high effort, or the Codex CLI through `scripts/review.sh <base> [<head>]` (default `gpt-6.3-astra` at `high`, `xhigh` for critical changes such as privacy, auth, money, migrations or deletion; read-only; `REVIEW_MODEL` and `REVIEW_EFFORT` override). Security-relevant changes get both. A project may add a short risk list in `harness/review-focus.md` that every review reads.
 
 ```mermaid
 flowchart LR
