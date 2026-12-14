@@ -186,28 +186,26 @@ edit that showed it:
 
 ### Sharing a demo or preview for review
 
-From the owner's edits to a "preview is up" brief for the team (2026-12-14):
-
 - **Say what it is in the first line, caveat included.** `hey, the preview is up for review.`
-  plus a paragraph on how it works → `hey, the preview is up for review, running on sample data`. 
+  plus a paragraph on how it works → `hey, the preview is up for review, running on sample
+  data`. The links and the video show how it works.
 - **Access details as a short list right under the opener.** `• Username \`demo\`` /
-  `• Password: \`…\``. Inside the team's own workspace the owner includes the shared demo
-  password, so don't strip it or write "I'll DM you the password" for a team-internal share.
-  It still never goes in git, a public channel, a public repo or logs.
+  `• Password: \`…\``. A shared demo password may go in a message inside the team's own
+  workspace; don't strip it or write "I'll DM you the password" for a team-internal share. It
+  never goes in git, a public channel, a public repo or logs, and real account passwords or
+  tokens never go in Slack.
 - **Write for people and their agents.** `Worth trying` → `Steps to try yourself (& your
   agents)`: teammates hand these links to browser agents.
-- **One line per step.** Label, then the link straight after it on the same line, not on a line
-  of its own.
-- **Cut the connective sentences.** `Once you've signed in, every link below opens straight to
-  that page.` went; the links already do that.
-- **No to-do list and no closing question in a review invite.** A "Known, not yet done" list and
-  `Mainly curious how this reads next to X.` were both cut. Reviewers bring their
-  own notes.
+- **One line per step.** Label, then the link straight after it on the same line.
+- **Cut connective sentences.** `Once you've signed in, every link below opens straight to that
+  page.` adds nothing the links don't already do.
+- **No to-do list and no closing question in a review invite.** Drop a "known, not yet done"
+  list and `Mainly curious how this reads next to X.`; reviewers bring their own notes.
 - **End low-key.** `Short walkthrough video attached. Mainly curious…` → `short walkthrough video
   attached`.
-- **Lighter labels.** Section and step labels went from `*bold*` to `_italic_`.
-- **What stayed:** the "new since the first look" line, the "start here" link, every numbered
-  step with its one-line description, and a note on anything the demo only simulates.
+- **Lighter labels.** Section and step labels in `_italic_` rather than `*bold*`.
+- **Keep:** a "new since last time" line, a "start here" link, each step's one-line
+  description, and a note on anything the demo only simulates.
 
 ## Before handing it over
 
