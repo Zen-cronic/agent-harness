@@ -311,6 +311,20 @@ def load_config(project: str) -> dict:
     }
 
 
+def notes_dir(start: Path, root: Path, sub: str, legacy: Path) -> Path:
+    """Default output folder: `local-notes/<sub>` in the nearest folder at or above `start`
+    that has a `local-notes/` (the home folder and above are never searched), else in the git
+    project root, else `legacy` in the home folder."""
+    for folder in (start, *start.parents):
+        if folder == HOME or folder in HOME.parents:
+            break
+        if (folder / "local-notes").is_dir():
+            return folder / "local-notes" / sub
+    if (root / ".git").exists():
+        return root / "local-notes" / sub
+    return legacy
+
+
 def find_meeting_dirs(root: Path, extra: list[str], config: dict) -> list[Path]:
     found: list[Path] = []
     for rel in ("local-notes/meetings", "meetings", "notes/meetings", "docs/meetings"):
@@ -608,7 +622,9 @@ def main() -> None:
     now = dt.datetime.now(LOCAL_TZ)
     project = root.name
     config = load_config(project)
-    default_out = Path(os.path.expanduser(config["outDir"])) if config.get("outDir") else HOME / "standups" / project
+    default_out = (Path(os.path.expanduser(config["outDir"])) if config.get("outDir")
+                   else notes_dir(root if args.root else Path.cwd().resolve(), root, "weekly-standups",
+                                  HOME / "standups" / project))
     out_dir = Path(os.path.expanduser(args.out_dir)) if args.out_dir else default_out
     start, label = resolve_window(args.window, out_dir, now)
     iso = now.isocalendar()

@@ -10,11 +10,12 @@ folder is the root. Override with `--root`.
 
 ## Previous standups and related documents
 
-- Read by the agent, not the collector. Start in the resolved output folder, default
-  `~/standups/<project>/`. Read the latest two or three earlier briefs by their reporting
+- Read by the agent, not the collector. Start in the resolved output folder (the collector's
+  `Default brief path`; normally `local-notes/weekly-standups/`, see Settings). Read the latest two or three earlier briefs by their reporting
   dates, plus the current output file if this is a rerun. Prefer the document's reporting
   date over modification time, which can change when an old brief is edited.
-- For a custom output folder with no history, check the default folder too. Deduplicate
+- For a custom output folder with no history, check the default folder and the old
+  `~/standups/<project>/` folder too. Deduplicate
   copies. Include earlier project assessments or team briefs named by the user, and follow
   their links only for active work that needs context.
 - Extract previous next steps, blockers, owners, decisions and write-up links. Recheck
@@ -118,7 +119,7 @@ overrides the folder). Every key is optional:
     "aliases": ["Your first name"],
     "keep_emails": ["you@example.com"]
   },
-  "archives": { "standups": "~/standups/your-repo" }
+  "archives": { "standups": "~/notes/your-repo/weekly-standups" }
 }
 ```
 
@@ -126,7 +127,10 @@ overrides the folder). Every key is optional:
   `user.name` and its first word are always included.
 - `meetings.keep_emails`: addresses kept unredacted. All other addresses become `[email]`.
 - `meetings.dirs`: meeting folders outside the project, filtered by the window.
-- `archives.standups`: the default output folder.
+- `archives.standups`: the default output folder. Without it, the collector uses
+  `local-notes/weekly-standups/` in the first folder at or above the working folder (or
+  `--root`) that has a `local-notes/`, never searching the home folder or above; else the git
+  project root's `local-notes/weekly-standups/`; else `~/standups/<project>/`.
 
 ## Redaction
 

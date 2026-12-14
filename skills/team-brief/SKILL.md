@@ -18,9 +18,14 @@ It does not require that skill or its personal-activity collector.
   For example, on Monday Oct 26, "since last Wednesday" starts Oct 21 at local midnight.
   Fix an end timestamp at collection start so the coverage claim is reproducible.
 - Default archive: `archives.team_briefs` from `~/.config/agent-harness/<project>.json`, else
-  `~/team-briefs/<project>/`. Identify the project from the repository, mapping worktrees to
-  the main checkout. Outside a repo use the named project or channel. Do not create status
-  documents inside a repository by default.
+  `local-notes/team-briefs/` in the project's notes folder: the first `local-notes/` found
+  walking up from the working folder (never the home folder or above), so a workspace folder
+  that holds several repos wins over the repo inside it; else the repository root's
+  `local-notes/` (main checkout for a worktree; create it); else `~/team-briefs/<project>/`.
+  Identify the project from the repository, mapping worktrees to the main checkout. Outside a
+  repo use the named project or channel. Before the first save into a repository's
+  `local-notes/`, confirm `git check-ignore -q local-notes` succeeds; if it does not, tell the
+  user and never stage or commit the brief.
 - Read the latest saved brief for the same project and channels to compare against.
   For "since last brief", start at its window end. Use seven days if none exists and say so.
   A partial prior brief is not a complete checkpoint: revisit its coverage gaps. A prior

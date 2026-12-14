@@ -20,7 +20,12 @@ Do not collect project data or regenerate existing briefs unless also requested.
   "calendar week" or "this week" (`week`), "last N days" (`Nd`), or a start date
   (`since:YYYY-MM-DD`).
 - **Output location.** Default: `archives.standups` from `~/.config/agent-harness/<project>.json`,
-  else `~/standups/<project>/`, with the file name `<YYYY>-W<ww>.md`. The user may give a
+  else `local-notes/weekly-standups/` in the first folder at or above the working folder that
+  has a `local-notes/` (never the home folder or above), else in the git project root's
+  `local-notes/`, else `~/standups/<project>/`, with the file name `<YYYY>-W<ww>.md`. The
+  collector resolves this and prints it as `Default brief path`. A repository's `local-notes/`
+  must be git-ignored (`git check-ignore -q local-notes`): if it is not, tell the user and
+  never stage or commit the brief. The user may give a
   path, or say it in words ("in this repo under docs/standups"): resolve words against the
   project root and use `<that folder>/<YYYY>-W<ww>.md`. For `since-last`, pass the same folder
   as `--out-dir` so the last brief is found there.
@@ -45,7 +50,7 @@ If it exits with an error, show the error line and the fix it names, then stop.
 Before writing, read the latest two or three earlier standups for this project from the
 resolved output folder, even when they fall outside the reporting window. Also read the
 existing current-week brief before replacing it. If a custom folder has no history, check
-the default `~/standups/<project>/` folder. Do not count duplicate copies twice.
+the default `local-notes/weekly-standups/` folder and the old `~/standups/<project>/` one. Do not count duplicate copies twice.
 
 Use these documents to recover ongoing streams, previous commitments, blockers, decisions
 and useful write-up links. Read user-referenced prior assessments or team briefs as well.

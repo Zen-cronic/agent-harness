@@ -90,8 +90,9 @@
   },
 
   "archives": {
-    "team_briefs": "~/team-briefs/your-repo",
-    "standups": "~/standups/your-repo"
+    "_comment": "Optional. Without these, team-brief and weekly-standup save to local-notes/team-briefs and local-notes/weekly-standups in the nearest folder above the working folder that has a local-notes/, else in the repository root.",
+    "team_briefs": "~/notes/your-repo/team-briefs",
+    "standups": "~/notes/your-repo/weekly-standups"
   },
 
   "posthog": {
