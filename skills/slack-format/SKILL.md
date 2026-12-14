@@ -154,6 +154,27 @@ Giving: `(+120 | 110 verified · 91.7%: 80 path A / 30 path B)`.
 Signed deltas use an explicit sign (`{delta:+,}`) so `+0` and `-12` are visually distinct from
 absolute values.
 
+## Writing a message a teammate will read
+
+Slack is chat, not email. Rules from how the owner edits drafts before posting, each with the
+edit that showed it:
+
+- **Open plain; no name in their own thread.** They started it, so they are notified anyway.
+  `hey <name>, sorry for the slow follow-up on this.` → `hey, forgot to post an update on this.`
+- **Own a delay in plain words, not an apology formula.** `sorry for the slow follow-up` →
+  `forgot to post an update`.
+- **Don't restate what the thread already says.** `The fix for your "page is slow" report
+  shipped` → `the fix shipped`.
+- **One ask.** Cut a "could you send back" list (screenshot, timing, version...) when the main
+  ask ("would you mind trying it again?") and a success line already cover it; people reply
+  with what they saw.
+- **No sign-off.** Drop `thanks!` and `Best, <name>`; the message ends on its last useful line.
+  Email sign-offs stay in email.
+- **Label long URLs.** A 150-character download link becomes `host/…/file.zip` as the label
+  (paste destination: hand over the label text and say Cmd/Ctrl+Shift+U).
+- **Keep what does the work.** Numbered steps with a bold lead, exact UI labels with `›`, the
+  time estimate and a "what fixed looks like" line all survived the edit unchanged.
+
 ## Before handing it over
 
 - **Grep your own output for `<` before sending it.** If it is going to be pasted, every
