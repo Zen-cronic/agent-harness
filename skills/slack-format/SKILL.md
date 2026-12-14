@@ -161,6 +161,13 @@ edit that showed it:
 
 - **Open plain; no name in their own thread.** They started it, so they are notified anyway.
   `hey <name>, sorry for the slow follow-up on this.` → `hey, forgot to post an update on this.`
+- **Open on what it is, not why they're getting it.** Name the feature by what it does and drop
+  the "since you own it" justification (tentative, one edit): `hey, a heads-up on the installer,
+  since you own it.` → `hey, a heads-up on this new feature in the installer`.
+- **Short headers; no process promises the reader already controls** (tentative, one edit).
+  `What's coming in a PR (your review before merge):` → `PR being prepared:`.
+- **Link every PR you mention** (tentative, one edit). `like PR 12 today` →
+  `like PR <https://github.com/…/pull/12|12> today` (paste destination: label + Cmd/Ctrl+Shift+U).
 - **Own a delay in plain words, not an apology formula.** `sorry for the slow follow-up` →
   `forgot to post an update`.
 - **Don't restate what the thread already says.** `The fix for your "page is slow" report
@@ -173,7 +180,9 @@ edit that showed it:
 - **Label long URLs.** A 150-character download link becomes `host/…/file.zip` as the label
   (paste destination: hand over the label text and say Cmd/Ctrl+Shift+U).
 - **Keep what does the work.** Numbered steps with a bold lead, exact UI labels with `›`, the
-  time estimate and a "what fixed looks like" line all survived the edit unchanged.
+  time estimate and a "what fixed looks like" line all survived the edit unchanged. So did a
+  four-item numbered list with exact paths, subcommands in code and a scoped follow-up
+  (`no caching yet; that's a follow-up`), and the meta line above the draft.
 
 ## Before handing it over
 
