@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, realpathSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const HOOK = realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../hooks/review-rounds.mjs'));
+const PR = 'acme/shop#12';
+const REVIEW = `REVIEW_PR=${PR} codex review --base origin/main < /dev/null`;
+let env;
+beforeEach(() => { env = { ...process.env, REVIEW_ROUNDS_DIR: mkdtempSync(path.join(os.tmpdir(), 'rounds-')) }; });
+
+const run = (args, input = '') => spawnSync(process.execPath, [HOOK, ...args], { env, input, encoding: 'utf8' });
+const hook = command => {
+  const r = run([], JSON.stringify({ tool_name: 'Bash', tool_input: { command } }));
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason : null;
+};
+const record = (p0, p1, p2 = 0, p3 = 0) =>
+  assert.equal(run(['record', PR, '--p0', `${p0}`, '--p1', `${p1}`, '--p2', `${p2}`, '--p3', `${p3}`]).status, 0);
+
+test('a round that found only P2 and P3 is the last one', () => {
+  assert.equal(hook(REVIEW), null);
+  record(0, 0, 4, 2);
+  assert.match(hook(REVIEW), /No more review rounds.*round 1 found no P0 or P1 \(4 P2, 2 P3\)/);
+});
+
+test('a clean round is also the last one', () => {
+  hook(REVIEW);
+  record(0, 0);
+  assert.match(hook(REVIEW), /No more review rounds/);
+});
+
+test('a P0 or P1 allows the next round, until one finds neither', () => {
+  hook(REVIEW);
+  record(0, 1);
+  assert.equal(hook(REVIEW), null);
+  record(1, 0);
+  assert.equal(hook(REVIEW), null);
+  record(0, 0, 1);
+  assert.match(hook(REVIEW), /round 3 found no P0 or P1/);
+});
+
+test('the next round waits for the last result; parts of one round do not', () => {
+  hook(REVIEW);
+  assert.match(hook(REVIEW), /no recorded result/);
+  assert.equal(hook(`REVIEW_ROUND=1 ${REVIEW}`), null);
+  run(['record', PR, '--void']);
+  assert.equal(hook(REVIEW), null);
+});
+
+test('only the owner allows one more round, once', () => {
+  hook(REVIEW);
+  record(0, 0, 1);
+  assert.match(hook(`node hooks/review-rounds.mjs allow ${PR} "please"`), /Only the owner/);
+  assert.equal(run(['allow', PR, 'new scope']).status, 0);
+  assert.equal(hook(REVIEW), null);
+  record(0, 0, 1);
+  assert.match(hook(REVIEW), /No more review rounds/);
+});
+
+test('a review must name its pull request', () => {
+  for (const c of ['codex review --base origin/main', '~/.local/bin/codex exec -m x "Review this diff" < /dev/null',
+    'claude -p --model opus "Review the diff"', 'cd /tmp/repo && codex exec -c a=b "please review"']) {
+    assert.match(hook(c), /Name the pull request/, c);
+  }
+  assert.equal(hook('codex exec "Review https://github.com/acme/shop/pull/7" < /dev/null'), null);
+  assert.equal(hook('REVIEW_PR=acme/shop@feat/cart codex review --base origin/main'), null);
+});
+
+test('other commands pass', () => {
+  for (const c of ['git status', 'echo "codex review --base main"', 'grep -rn "codex review" docs', 'codex exec "write the tests"',
+    'cat > notes.md <<\'EOT\'\ncodex review --base main\nEOT', 'NOT_A_REVIEW=1 codex exec "draft a product review page"',
+    'ls ~/.claude && tail review.log']) assert.equal(hook(c), null, c);
+});
+
+test('a broken record or bad input lets the command through', () => {
+  assert.equal(run([], 'not json').status, 0);
+  assert.equal(run([], 'not json').stdout, '');
+});
