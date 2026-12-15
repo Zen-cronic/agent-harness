@@ -183,6 +183,11 @@ edit that showed it:
   time estimate and a "what fixed looks like" line all survived the edit unchanged. So did a
   four-item numbered list with exact paths, subcommands in code and a scoped follow-up
   (`no caching yet; that's a follow-up`), and the meta line above the draft.
+- **Lists of links are bullets, not `·`-joined lines.** A run of PR or doc links goes one per
+  bullet, each with its short description (tentative, one edit):
+  `PRs: 12 parser · 14 retries · 15 docs` → a bold `PRs` line, then
+  `• PR 12: parser`, `• PR 14: retries`, ... The `·` separator stays for numbers inside
+  one value (see "Numbers and separators"), not for lists of items.
 
 ### Sharing a demo or preview for review
 
