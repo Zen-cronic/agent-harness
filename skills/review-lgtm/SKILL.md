@@ -47,12 +47,12 @@ Run it from the PR's checkout or worktree, against the PR's base, as one plain c
 
 ```bash
 # Claude wrote it: review with Codex. A custom prompt can't be combined with --base.
-codex review --base origin/<base> -c model="gpt-6.3-astra" -c model_reasoning_effort="high" < /dev/null   # "xhigh" if critical
+REVIEW_PR=<owner>/<repo>#<N> codex review --base origin/<base> -c model="gpt-6.3-astra" -c model_reasoning_effort="high" < /dev/null   # "xhigh" if critical
 ```
 
 ```bash
 # Codex wrote it: review with Claude Code, read-only. Use --effort xhigh if critical.
-claude -p --model opus --effort high --permission-mode plan \
+REVIEW_PR=<owner>/<repo>#<N> claude -p --model opus --effort high --permission-mode plan \
   "Review the diff of this branch against origin/<base> for correctness, privacy, data loss and \
 contract bugs. Report each finding as - **[P1|P2] Title** - path:lines. Explanation. Report \
 LGTM! if there are none. Do not edit files." < /dev/null
@@ -83,6 +83,18 @@ Background for when a bot is posting. None of it gates the loop. Check these aga
 - **Timing.** A bot on a cron tick with a per-PR cooldown typically reviews a push on a quiet PR in minutes to under an hour, and reviews whatever head exists at its tick, so intermediate commits get skipped. Merging the base changes the head, which also triggers a new review.
 - **The verdict is in the body**, not the review state (often every review is `COMMENTED`). A typical body has a first line naming the model and the commit, then either `LGTM!` or findings written as `- **[P1|P2] Title** ... \`path:lines\``, then the hidden marker with `head=<sha>`. The scripts key on that marker's `head=`, so a review of an older commit never counts.
 - **What LGTM doesn't mean.** It doesn't mean the PR is ready. A later deeper review pass at high effort has still found real behavior bugs after a bot LGTM. Suggest that pass for risky PRs.
+
+## The round rule (strict)
+
+**When a review round finds no P0 and no P1, it was the last round.** Put its P2 and P3 findings in the PR body as follow-ups and go to the pre-merge report. Don't run another round to check small fixes, to get a cleaner verdict, or because the branch got a merge commit. A further round runs only when the last one found a P0 or P1, and the round cap in section 6 still applies. Only the owner can allow more.
+
+`hooks/review-rounds.mjs` in the harness enforces this where it's registered (the README has the settings). It keeps a record for each PR in `~/.agents/state/review-lgtm/rounds/`:
+
+1. Start each review command with the PR: `REVIEW_PR=<owner>/<repo>#<number>`. Before there is a PR, use `<owner>/<repo>@<branch>`.
+2. After you verify the findings, record the round: `node <harness>/hooks/review-rounds.mjs record <owner>/<repo>#<number> --p0 0 --p1 1 --p2 3 --p3 0`. Count the valid findings, and never lower a level to get past the rule or raise one to earn a round.
+3. When one round is split into parts, start the later parts with `REVIEW_ROUND=<n>`. If a review died without a result, use `record ... --void`.
+
+If the hook refuses a round, stop. Don't reach the same review by another tool, a subagent or a reworded command. The owner can allow one more by running `review-rounds.mjs allow` themselves. Where the hook isn't registered, the rule still holds.
 
 ## 0. Ground rules
 
@@ -264,6 +276,7 @@ Confirm a run started on the current head with `gh run list --workflow <file> --
 Stop the loop, cancel any monitor, background review and wakeup, and report when any of these happens:
 
 - **LGTM from the cross-harness reviewer on the current head, with a clean tree.** This is the goal. Go to section 7.
+- **A round found no P0 and no P1** (the round rule above). List the P2 and P3 findings as follow-ups and go to section 7.
 - **`github.review_bot.max_rounds` (default two) review rounds without LGTM**, or the **same finding returns after a fix**. Report what's going in circles. After the last round's findings are fixed in one batch, stop and write the pre-merge report; don't run another round just to check the fixes. One extra round runs only when the last round found something critical: a P0 or P1 that loses, deletes or exposes user data, a break in consent or privacy gates, leaked credentials, or a broken merge-gate build. Run it for that finding alone and tell the owner why it ran. Findings left unfixed go in the pre-merge report as known limits or follow-ups.
 - **A finding or reviewer comment needs a product, privacy or contract decision** before the code can change. (A substantial reply waiting for the owner's OK alone doesn't stop the loop, see section 3.)
 - **No allowed reviewer can run:** the other harness is missing, logged out, or refuses the model, and the owner hasn't named another. The loop's own session never stands in for it. (A silent bot is not a stop, see section 4.)

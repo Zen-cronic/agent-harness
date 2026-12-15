@@ -3,7 +3,9 @@
   "hooks": {
     "PreToolUse": [
       { "matcher": "Bash|Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/harness/hooks/ship-gate.mjs\"", "timeout": 900 }] }
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/harness/hooks/ship-gate.mjs\"", "timeout": 900 }] },
+      { "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/harness/hooks/review-rounds.mjs\"", "timeout": 10 }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/harness/hooks/done-check.mjs\"", "timeout": 900 }] }

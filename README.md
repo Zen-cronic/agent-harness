@@ -230,7 +230,7 @@ Each agent is written once in `agents/<name>.md` and rendered by `node scripts/s
 
 ## Hooks
 
-Four hooks, plain Node with no dependencies. Each works in Claude Code and in Codex, reads the project's settings (below), and fails open: a broken hook writes one line to stderr and work goes on.
+Five hooks, plain Node with no dependencies. Each works in Claude Code and in Codex, reads the project's settings (below), and fails open: a broken hook writes one line to stderr and work goes on.
 
 | Hook | Event | What it does |
 |---|---|---|
@@ -238,6 +238,7 @@ Four hooks, plain Node with no dependencies. Each works in Claude Code and in Co
 | `hooks/done-check.mjs` | `Stop` | Blocks once when the tests fail, the secret scan hits, or the last message says "done", "complete" or "fixed" without quoting check output. Never blocks twice in a row. Skips during a merge or rebase. |
 | `hooks/pre-compact.mjs` | `PreCompact` | Writes a checkpoint (goal, open items, last check results) to `<git dir>/agent-harness/checkpoint.md`, and asks the compaction summary to keep the same facts. |
 | `hooks/session-start.mjs` | `SessionStart` (`compact`, `resume`) | Re-sends the hard rules from `AGENTS.md`, the checkpoint and the tail of `ATTEMPTS.md`. |
+| `hooks/review-rounds.mjs` | `PreToolUse` (shell) | Refuses another cross-harness review round on a pull request when its last round found no P0 or P1. Counts rounds per PR in `~/.agents/state/review-lgtm/rounds/`. Only the owner allows one more, with `review-rounds.mjs allow`. |
 
 ```mermaid
 flowchart LR
@@ -288,7 +289,9 @@ Docs: https://code.claude.com/docs/en/hooks. Replace `<harness>` with the absolu
   "hooks": {
     "PreToolUse": [
       { "matcher": "Bash|Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/ship-gate.mjs\"", "timeout": 900 }] }
+        "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/ship-gate.mjs\"", "timeout": 900 }] },
+      { "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/review-rounds.mjs\"", "timeout": 10 }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/done-check.mjs\"", "timeout": 900 }] }
@@ -322,6 +325,13 @@ matcher = "^(Bash|apply_patch)$"
 type = "command"
 command = 'node "<harness>/hooks/ship-gate.mjs" --host codex'
 timeout = 900
+
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'node "<harness>/hooks/review-rounds.mjs"'
+timeout = 10
 
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
