@@ -76,6 +76,23 @@ test('other commands pass', () => {
     'ls ~/.claude && tail review.log']) assert.equal(hook(c), null, c);
 });
 
+test('Codex input gets the deny form Codex reads, and a replayed call starts no round', () => {
+  const codex = extra => run([], JSON.stringify({
+    session_id: 's1', turn_id: 't1', transcript_path: null, cwd: '/tmp/shop', hook_event_name: 'PreToolUse',
+    model: 'gpt-x', permission_mode: 'default', tool_name: 'Bash', tool_use_id: 'call_1',
+    tool_input: { command: REVIEW }, ...extra,
+  })).stdout;
+  assert.equal(codex({ review_only: true }), '');
+  assert.deepEqual(JSON.parse(run(['status', PR]).stdout).rounds, []);
+  assert.equal(codex(), '');
+  record(0, 0, 2);
+  const out = JSON.parse(codex());
+  // Codex marks the hook failed and runs the command when it sees any other top-level field
+  assert.deepEqual(Object.keys(out), ['hookSpecificOutput']);
+  assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /No more review rounds/);
+});
+
 test('a broken record or bad input lets the command through', () => {
   assert.equal(run([], 'not json').status, 0);
   assert.equal(run([], 'not json').stdout, '');

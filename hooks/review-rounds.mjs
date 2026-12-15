@@ -128,8 +128,10 @@ function main() {
   }
   let reason = null;
   try {
-    const command = JSON.parse(readFileSync(0, 'utf8')).tool_input?.command;
-    if (typeof command === 'string') reason = startRound(command);
+    const input = JSON.parse(readFileSync(0, 'utf8'));
+    const command = input.tool_input?.command;
+    // Codex sets review_only when it replays a recorded call that will not run: no round starts
+    if (typeof command === 'string' && !input.review_only) reason = startRound(command);
   } catch (err) {
     console.error(`review-rounds: ${err.message}`);
   }
