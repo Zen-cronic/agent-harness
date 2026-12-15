@@ -13,8 +13,8 @@ let env;
 beforeEach(() => { env = { ...process.env, REVIEW_ROUNDS_DIR: mkdtempSync(path.join(os.tmpdir(), 'rounds-')) }; });
 
 const run = (args, input = '') => spawnSync(process.execPath, [HOOK, ...args], { env, input, encoding: 'utf8' });
-const hook = command => {
-  const r = run([], JSON.stringify({ tool_name: 'Bash', tool_input: { command } }));
+const hook = (command, extra = {}) => {
+  const r = run([], JSON.stringify({ tool_name: 'Bash', tool_input: { command }, ...extra }));
   assert.equal(r.status, 0, r.stderr);
   return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason : null;
 };
@@ -54,11 +54,23 @@ test('the next round waits for the last result; parts of one round do not', () =
 test('only the owner allows one more round, once', () => {
   hook(REVIEW);
   record(0, 0, 1);
-  assert.match(hook(`node hooks/review-rounds.mjs allow ${PR} "please"`), /Only the owner/);
+  assert.match(hook(`node hooks/review-rounds.mjs allow ${PR} "please"`), /The owner allows another review round/);
   assert.equal(run(['allow', PR, 'new scope']).status, 0);
   assert.equal(hook(REVIEW), null);
   record(0, 0, 1);
   assert.match(hook(REVIEW), /No more review rounds/);
+});
+
+test('the main session unlocks a round with the owner\'s words, a subagent never does', () => {
+  hook(REVIEW);
+  record(0, 0, 1);
+  const allow = `node hooks/review-rounds.mjs allow ${PR} "new deletion code" --owner-ok "yes to one more review"`;
+  assert.match(hook(allow, { agent_id: 'a1' }), /Only the main session/);
+  assert.match(hook(allow.replace('yes to one more review', ' ')), /The owner allows/);
+  assert.equal(hook(allow), null);
+  assert.equal(run(['allow', PR, 'new deletion code', '--owner-ok', 'yes to one more review']).status, 0);
+  assert.match(run(['status', PR]).stdout, /new deletion code \(owner: yes to one more review\)/);
+  assert.equal(hook(REVIEW), null);
 });
 
 test('a review must name its pull request', () => {

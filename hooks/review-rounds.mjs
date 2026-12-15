@@ -11,6 +11,8 @@
 //   node hooks/review-rounds.mjs record <owner>/<repo>#<number> --p0 0 --p1 1 --p2 3 --p3 0
 //   node hooks/review-rounds.mjs status <owner>/<repo>#<number>
 //   node hooks/review-rounds.mjs allow <owner>/<repo>#<number> "<reason>"    the owner, in a terminal
+//   node hooks/review-rounds.mjs allow <owner>/<repo>#<number> "<reason>" --owner-ok "<their words>"
+//     the main session, after the owner approved this round in chat. Never a subagent.
 //
 // A branch with no pull request uses <owner>/<repo>@<branch>. Split reviews of one round share
 // REVIEW_ROUND=<n>. Best-effort text matching, not a security boundary; an internal error lets the
@@ -54,9 +56,11 @@ export function prOf(command) {
 }
 
 // Returns a reason to refuse, or null after noting the new round
-export function startRound(command, now = new Date()) {
+export function startRound(command, now = new Date(), subagent = false) {
   if (/review-rounds\.mjs['"]?\s+allow\b/.test(bare(command))) {
-    return 'Only the owner allows another review round. Ask them to run this command themselves.';
+    if (subagent) return 'Only the main session may unlock a review round, after the owner approved it. Report that it is waiting.';
+    if (/--owner-ok(?:=|\s+)(?:"[^"]*\S[^"]*"|'[^']*\S[^']*')/.test(command)) return null;
+    return 'The owner allows another review round. If they approved this one in chat, add --owner-ok "<their words>". Otherwise ask them.';
   }
   if (!isReview(command)) return null;
   const key = prOf(command);
@@ -120,8 +124,10 @@ function main() {
     if (verb === 'record') console.log(recordResult(key, rest));
     if (verb === 'status') console.log(JSON.stringify(load(key), null, 2));
     if (verb === 'allow') {
-      if (!rest[0]) throw new Error('allow needs a reason');
-      save(key, { ...load(key), allowed: rest.join(' ') });
+      const at = rest.indexOf('--owner-ok');
+      const reason = (at < 0 ? rest : rest.slice(0, at)).join(' ');
+      if (!reason) throw new Error('allow needs a reason');
+      save(key, { ...load(key), allowed: at < 0 ? reason : `${reason} (owner: ${rest.slice(at + 1).join(' ')})` });
       console.log(`One more review round is allowed for ${key}.`);
     }
     return;
@@ -131,7 +137,8 @@ function main() {
     const input = JSON.parse(readFileSync(0, 'utf8'));
     const command = input.tool_input?.command;
     // Codex sets review_only when it replays a recorded call that will not run: no round starts
-    if (typeof command === 'string' && !input.review_only) reason = startRound(command);
+    // agent_id is set only when the hook fires inside a subagent
+    if (typeof command === 'string' && !input.review_only) reason = startRound(command, new Date(), Boolean(input.agent_id));
   } catch (err) {
     console.error(`review-rounds: ${err.message}`);
   }
