@@ -332,6 +332,7 @@ matcher = "^Bash$"
 type = "command"
 command = 'node "<harness>/hooks/review-rounds.mjs"'
 timeout = 10
+statusMessage = "Checking review rounds"
 
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
@@ -360,6 +361,10 @@ Differences from Claude Code:
 - `Stop` reads `{"decision": "block", "reason": "..."}` and turns the reason into a new prompt. It expects JSON or nothing on stdout, as the done check prints.
 - `PreCompact` ignores plain stdout, so only the checkpoint file is written. `SessionStart` with `compact` runs before the next model request and delivers the context.
 - Codex also reads hooks from `~/.codex/hooks.json` and a trusted project's `.codex/hooks.json`. Its docs call hooks a guardrail, not a full enforcement boundary. Keep CI as the real gate.
+- Trust is kept per hook in `~/.codex/config.toml`, under `[hooks.state."<file>:<event>:<group>:<handler>"]`, as a hash of that hook's event, matcher and settings. A new or changed hook is skipped until a person trusts it, and `codex exec` never asks. The group number is a position, so add a hook after the others of its event, or in the other file, to leave their trust alone. Editing the script a hook runs does not ask for trust again.
+- `/hooks` names a hook by its `statusMessage`, or "Unnamed hook". With hooks in both `hooks.json` and `config.toml`, both load and Codex prints a warning at each start (an `error` item in `codex exec --json`).
+- Every hook input holds the model name and transcript path, so a shell filter in front of `review-rounds.mjs` should look for `review`, not `codex`.
+- Trusted hooks can run outside the sandbox, but `review-rounds.mjs record` is an ordinary command: in a sandboxed session it can't write `~/.agents/state` until the human approves it.
 
 The `designer` skill adds a gate, `skills/designer/scripts/design-gate.mjs`, which blocks commits, pushes and production deploys while a repo's `.design-lint.json` lint fails. Register it the same way.
 
