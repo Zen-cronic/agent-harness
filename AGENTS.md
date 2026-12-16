@@ -56,7 +56,7 @@ The hooks in `hooks/` back some of these rules in code. Registration is in the R
 
 - `ship-gate.mjs` blocks `git commit` and `git push` while the test command fails or the secret scan hits. It also denies edits that weaken lint, type-check, test or CI config, and asks the human before destructive commands such as a force-push or `git reset --hard`.
 - `done-check.mjs` stops the agent from ending a turn once when the tests fail, the secret scan hits, or the last message says "done" without quoting check output.
-- `review-rounds.mjs` refuses another cross-harness review round on a pull request when its last round found no P0 or P1.
+- `review-rounds.mjs` refuses another cross-harness review round on a pull request when its last round found no P0 or P1, or when round 5 (`REVIEW_MAX_ROUNDS`) still found one: report to the owner then.
 - `pre-compact.mjs` and `session-start.mjs` save a checkpoint before a compaction and send these hard rules and the tail of `ATTEMPTS.md` back afterwards.
 
 `evals/` checks that these rules change behaviour: scripted scenarios that tempt an agent to break one, run without the rule and with it.

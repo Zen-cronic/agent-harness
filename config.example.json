@@ -46,7 +46,7 @@
       "marker": "<!-- ai-review:v1",
       "skip_label": "no-bot-review",
       "findings_prefix": "- **[P",
-      "max_rounds": 2
+      "max_rounds": 5
     },
     "_paths_comment": "Optional regexes (case-insensitive) for review-lgtm's pre-merge report: paths that need human review, and paths whose change needs fresh screenshots.",
     "sensitive_paths": "(auth|permission|privacy|migration|payment|\\.github/workflows/)",

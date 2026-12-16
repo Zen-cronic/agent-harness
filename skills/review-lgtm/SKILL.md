@@ -7,7 +7,7 @@ description: Iterate on a GitHub pull request until a reviewer on another harnes
 
 Drives one PR to an LGTM from a reviewer on a different harness and model from the code's author, answers the human reviewers' comments on the way, then hands back an honest pre-merge report. `<skill>` below means this skill's folder (it contains `scripts/`).
 
-Project values come from the private settings file `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name: the review bot in `github.review_bot` (its `login`, the hidden `marker` that opens each review, for example `<!-- ai-review:v1 ... head=<sha> -->`, the `skip_label` that makes it skip a PR, and `max_rounds`), the check commands in `commands`, and the CI workflows in `github.ci_workflows`. When settings have `notes.review-lgtm`, read that file before the first round: it holds this project's local gate, CI layout, known flakes and the bot's current state, and where it conflicts with this file, the notes win.
+Project values come from the private settings file `~/.config/agent-harness/<project>.json`, where `<project>` is the repository name: the review bot in `github.review_bot` (its `login`, the hidden `marker` that opens each review, for example `<!-- ai-review:v1 ... head=<sha> -->`, the `skip_label` that makes it skip a PR, and `max_rounds`, the round limit, default five), the check commands in `commands`, and the CI workflows in `github.ci_workflows`. When settings have `notes.review-lgtm`, read that file before the first round: it holds this project's local gate, CI layout, known flakes and the bot's current state, and where it conflicts with this file, the notes win.
 
 ## The reviewer: another harness and another model
 
@@ -86,7 +86,7 @@ Background for when a bot is posting. None of it gates the loop. Check these aga
 
 ## The round rule (strict)
 
-**When a review round finds no P0 and no P1, it was the last round.** Put its P2 and P3 findings in the PR body as follow-ups and go to the pre-merge report. Don't run another round to check small fixes, to get a cleaner verdict, or because the branch got a merge commit. A further round runs only when the last one found a P0 or P1, and the round cap in section 6 still applies. Only the owner can allow more.
+**When a review round finds no P0 and no P1, it was the last round.** Put its P2 and P3 findings in the PR body as follow-ups and go to the pre-merge report. Don't run another round to check small fixes, to get a cleaner verdict, or because the branch got a merge commit. A further round runs only when the last one found a P0 or P1, up to round 5. **If round 5 still finds a P0 or P1, stop and report the open findings to the owner before another round.** Only the owner can allow more, past either stop.
 
 `hooks/review-rounds.mjs` in the harness enforces this where it's registered (the README has the settings). It keeps a record for each PR in `~/.agents/state/review-lgtm/rounds/`:
 
@@ -277,7 +277,7 @@ Stop the loop, cancel any monitor, background review and wakeup, and report when
 
 - **LGTM from the cross-harness reviewer on the current head, with a clean tree.** This is the goal. Go to section 7.
 - **A round found no P0 and no P1** (the round rule above). List the P2 and P3 findings as follow-ups and go to section 7.
-- **`github.review_bot.max_rounds` (default two) review rounds without LGTM**, or the **same finding returns after a fix**. Report what's going in circles. After the last round's findings are fixed in one batch, stop and write the pre-merge report; don't run another round just to check the fixes. One extra round runs only when the last round found something critical: a P0 or P1 that loses, deletes or exposes user data, a break in consent or privacy gates, leaked credentials, or a broken merge-gate build. Run it for that finding alone and tell the owner why it ran. Findings left unfixed go in the pre-merge report as known limits or follow-ups.
+- **Round `github.review_bot.max_rounds` (default five) still found a P0 or P1**, or the **same finding returns after a fix**. Report the open findings, or what's going in circles, to the owner and wait. Don't start another round until the owner allows it (the hook refuses it).
 - **A finding or reviewer comment needs a product, privacy or contract decision** before the code can change. (A substantial reply waiting for the owner's OK alone doesn't stop the loop, see section 3.)
 - **No allowed reviewer can run:** the other harness is missing, logged out, or refuses the model, and the owner hasn't named another. The loop's own session never stands in for it. (A silent bot is not a stop, see section 4.)
 - **A CI failure unrelated to the PR persists after one rerun.**
