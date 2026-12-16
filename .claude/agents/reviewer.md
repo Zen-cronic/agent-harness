@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "Fresh-context code reviewer. Give it the diff (or a branch and base) and the spec path; it checks the change against the hard rules and finds bugs and security issues. Use after the checks pass and before commit-split in feature-to-merge, or whenever an independent review of a change is wanted."
+description: "Fresh-context code reviewer. Give it the diff (or a branch and base) and the spec path; it checks the change against the hard rules and finds bugs and security issues. Use after the checks pass and before commit-split in product-build, or whenever an independent review of a change is wanted."
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---

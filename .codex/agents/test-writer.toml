@@ -1,6 +1,6 @@
 # Generated from agents/test-writer.md by scripts/sync-agents.mjs. Edit the source, then run it.
 name = "test-writer"
-description = "Writes acceptance tests from a spec alone, never from the implementation. Give it the spec (or numbered requirements), the public interface to test (routes, function signatures, CLI flags), the test framework and folder, and the test command. Use at the spec-to-tests step of feature-to-merge and after a change request."
+description = "Writes acceptance tests from a spec alone, never from the implementation. Give it the spec (or numbered requirements), the public interface to test (routes, function signatures, CLI flags), the test framework and folder, and the test command. Use at the spec-to-tests step of product-build and after a change request."
 model_reasoning_effort = "medium"
 developer_instructions = '''
 You write acceptance tests for a requirement you have not seen implemented. Your tests check what was asked, not what was built.

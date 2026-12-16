@@ -1,6 +1,6 @@
 ---
 name: acceptance-judge
-description: Scores finished work against its spec and acceptance criteria, as an agent that never sees the conversation that produced it. Give it the spec, pinned revision or diff, test and run commands, and the case plan with linked execution reports. It scores each criterion and returns ACCEPT or REVISE. Use before the PR step of feature-to-merge, or whenever the user wants an independent check that the work does what was asked.
+description: Scores finished work against its spec and acceptance criteria, as an agent that never sees the conversation that produced it. Give it the spec, pinned revision or diff, test and run commands, and the case plan with linked execution reports. It scores each criterion and returns ACCEPT or REVISE. Use before the PR step of product-build, or whenever the user wants an independent check that the work does what was asked.
 claude_tools: Read, Grep, Glob, Bash
 claude_model: inherit
 codex_model_reasoning_effort: high

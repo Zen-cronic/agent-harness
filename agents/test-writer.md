@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes acceptance tests from a spec alone, never from the implementation. Give it the spec (or numbered requirements), the public interface to test (routes, function signatures, CLI flags), the test framework and folder, and the test command. Use at the spec-to-tests step of feature-to-merge and after a change request.
+description: Writes acceptance tests from a spec alone, never from the implementation. Give it the spec (or numbered requirements), the public interface to test (routes, function signatures, CLI flags), the test framework and folder, and the test command. Use at the spec-to-tests step of product-build and after a change request.
 claude_tools: Read, Write, Edit, Grep, Glob, Bash
 claude_model: inherit
 codex_model_reasoning_effort: medium
