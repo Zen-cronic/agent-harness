@@ -34,7 +34,7 @@ In a project that copied this harness in with `install.sh vendor`, skills are in
 5. **Decide.** Pass: commit. Fail: fix within the retry cap, logging each attempt. Still failing: revert only your change, record the blocker, and hand back.
 6. **Advance.** Name the next task. One iteration does one task.
 
-The full loop, with the review and PR steps, is `workflows/feature-to-merge.md`. To run it as one command, use the `feature-to-merge` skill (`/feature-to-merge <spec>`): the session coordinates and starts the `test-writer`, `builder` and reviewer in turn.
+The full loop, with the review and PR steps, is `workflows/feature-to-merge.md`. To run it as one command, use the `product-build` skill (`/product-build <spec>`): the session coordinates and starts the `test-writer`, `builder` and reviewer in turn.
 
 ## The checks
 
