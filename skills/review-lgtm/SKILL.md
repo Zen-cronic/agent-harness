@@ -99,7 +99,7 @@ If the hook refuses a round, stop. Don't reach the same review by another tool, 
 ## 0. Ground rules
 
 - **Invoking this skill authorizes** commits and normal pushes of fixes to this PR's branch, starting CI under the rules of section 5, and **routine in-thread replies to reviewer comments** under section 3 (for example "Done in `<sha>`: <what changed>"), at most one per comment.
-  - Never force-push, rebase shared history, merge, close, approve, re-request review, resolve a reviewer's thread, or convert to or from a draft.
+  - Never force-push, rebase shared history, merge the PR, close, approve, re-request review, resolve a reviewer's thread, or convert to or from a draft. Merging the base branch *into* the PR branch to clear a conflict is allowed and expected (section 1, "Conflicts with the base").
   - Substantial reviewer replies (section 3) are drafts: show the exact text to the owner and post only after their OK.
   - Never add other labels, or post any other GitHub comment (a top-level PR comment, a review, a new inline thread) or any chat message, unless the user asks for that specific action.
   - A human owns merge.
@@ -131,7 +131,17 @@ python3 -I <skill>/scripts/review_state.py [PR] --json   # the same, as JSON
 
 A draft PR doesn't stop the loop: the cross-harness reviewer reviews drafts. A bot doesn't, so it adds nothing until the PR is ready. If the author wants it ready, they mark it, or OK you running `gh pr ready <PR>` (that notifies reviewers). Never convert a PR to or from draft during the loop.
 
-Note in the log if the branch is behind the base. Updating it is the user's call, and it triggers a new review.
+Note in the log if the branch is behind the base. Updating a branch that is only behind is the user's call, and it triggers a new review.
+
+**Conflicts with the base: resolve them, don't ask.** A PR that conflicts with its base can't merge, so clearing the conflict is part of driving it to merge. Do it without asking the owner:
+
+1. `git fetch origin`, then `git merge origin/<base>` into the PR branch: a signed merge commit, never a rebase or force-push, so existing review notes stay tied to their commits.
+2. Read what the base changed in each conflicted file (`git log origin/<base> -- <file>`) and keep **both** sides' behavior. Lock files and generated files: take the base's, then regenerate them with the project's tools.
+3. Run the local gate (section 2) and push. The new head starts a new round under the round rule.
+4. **Stacked PRs:** after the lower PR's merge commit is pushed, update every PR stacked on it the same way, bottom up, and refresh anything a higher PR pins to the lower one (a commit, a build hash, a vendored artifact), with its tests.
+5. Ask the owner only when the two sides truly contradict (the same behavior changed two incompatible ways), when keeping both needs a product, privacy or contract decision, or when the conflict touches someone else's unmerged work. Quote the exact lines and the two options; carry on with every other conflict meanwhile.
+
+Log each conflict, how it was resolved and why.
 
 ## 2. One round
 
