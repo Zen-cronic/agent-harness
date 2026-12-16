@@ -212,6 +212,21 @@ edit that showed it:
 - **Keep:** a "new since last time" line, a "start here" link, each step's one-line
   description, and a note on anything the demo only simulates.
 
+## Drafts stay in their thread
+
+When a draft is being worked on in a Slack thread (a self-DM draft thread, a review thread),
+everything for it goes in that thread as a reply: each revision, each attached file, and the
+final "ready to post" version. Never start a new top-level message for it.
+
+- "Post it to my DM" (or "send it here") while the draft lives in a thread means a reply in
+  that thread, not a fresh message in the DM. A new top-level message spreads one piece of
+  work across two places and pushes unrelated context around it.
+- Files go there too: pass the thread's parent `ts` (`thread_ts`) on every upload, not just on
+  the text.
+- Start a new top-level message only when the user asks for one in those words.
+- If a post landed outside its thread, say so, point to the copy in the thread, and let the
+  user delete the stray one. Don't post a third copy.
+
 ## Before handing it over
 
 - **Grep your own output for `<` before sending it.** If it is going to be pasted, every
