@@ -113,7 +113,7 @@ When the file is missing, the hooks and `compose-check.sh` read a repo-local `.a
 
 ### Feature to merge
 
-[workflows/feature-to-merge.md](workflows/feature-to-merge.md)
+[workflows/feature-to-merge.md](workflows/feature-to-merge.md). Run it as one command with `/feature-to-merge <spec>` (the `feature-to-merge` skill). The light path runs test-writer, builder, a second-model review and land.sh, and `full` adds the checks below.
 
 ```mermaid
 flowchart TD
@@ -224,6 +224,7 @@ Each agent is written once in `agents/<name>.md` and rendered by `node scripts/s
 |---|---|---|
 | `reviewer` | the diff, the spec path, the hard rules | P0 to P2 findings and rule hits, APPROVE or REQUEST_CHANGES |
 | `test-writer` | the spec and the public interface, never the implementation | failing acceptance tests and a trace table |
+| `builder` | the spec, the committed tests it must pass, the files it may change and its limits | a green, committed branch, the check output and any test it thinks is wrong (it never edits tests) |
 | `acceptance-judge` | the spec, target revision, test and run commands, case plan and linked runtime reports | PASS, PARTIAL or FAIL per criterion, ACCEPT or REVISE |
 | `designer` | a bounded design packet: the paths it may change, the accepted brief, the references | changed files, rendered screenshots, lint output and pending human decisions |
 | `design-critic` | only the screenshots it is given, plus the designer hard rules | visual design problems and `rule_hits` (hard rules broken) |

@@ -34,7 +34,7 @@ In a project that copied this harness in with `install.sh vendor`, skills are in
 5. **Decide.** Pass: commit. Fail: fix within the retry cap, logging each attempt. Still failing: revert only your change, record the blocker, and hand back.
 6. **Advance.** Name the next task. One iteration does one task.
 
-The full loop, with the review and PR steps, is `workflows/feature-to-merge.md`.
+The full loop, with the review and PR steps, is `workflows/feature-to-merge.md`. To run it as one command, use the `feature-to-merge` skill (`/feature-to-merge <spec>`): the session coordinates and starts the `test-writer`, `builder` and reviewer in turn.
 
 ## The checks
 
@@ -107,6 +107,7 @@ Defined once in `agents/`, rendered for each tool by `node scripts/sync-agents.m
 
 - `reviewer`: gets these hard rules and the diff, never the chat. Finds bugs and security issues.
 - `test-writer`: sees only the spec, never the implementation.
+- `builder`: builds against the committed tests and may not edit them, the lint, type-check or CI config.
 - `acceptance-judge`: scores the work against the spec and its acceptance criteria. Never sees the chat.
 - `flow-checker`: walks a user flow in a browser against a provider's sandbox and compares the screen with the records. Read-only outside the sandbox.
 
