@@ -12,10 +12,11 @@ It does not require that skill or its personal-activity collector.
 
 ## Scope and continuity
 
-- Use the requested project, channels, window, timezone, and destination. Otherwise use
-  the current project, its main team channel, the last seven days, and the user's local
-  timezone. Resolve relative dates explicitly, including the start of a named weekday.
-  For example, on Monday Oct 26, "since last Wednesday" starts Oct 21 at local midnight.
+- Use the requested project, channels, window, and destination. Otherwise use the current
+  project, its main team channel, and the last seven days. Times are always US Eastern
+  (America/New_York, labeled EST or EDT per date), so every brief reads the same. Resolve
+  relative dates explicitly, including the start of a named weekday. For example, on Monday
+  Oct 26, "since last Wednesday" starts Oct 21 at midnight Eastern.
   Fix an end timestamp at collection start so the coverage claim is reproducible.
 - Default archive: `archives.team_briefs` from `~/.config/agent-harness/<project>.json`, else
   `local-notes/team-briefs/` in the project's notes folder: the first `local-notes/` found
@@ -119,22 +120,86 @@ the claims. For a historical window, separate later verification from what was k
 
 ## Write and save
 
-Lead with two or three sentences answering "where are we headed?" Aim for 500 to 800 words,
-fewer when asked for a brief. Adapt the shape to the evidence:
+Every brief uses the same file name, metadata, front block and sections, so briefs sort by
+name and read the same from one run to the next. The format is required, not a suggestion.
+A full example is [examples/team-brief-2030-03-09-1030.md](examples/team-brief-2030-03-09-1030.md).
 
-- **People and work:** compact table or bullets covering every substantive contributor's
-  update, team response, and next step. Do not manufacture an update for silent teammates.
-  If a roster is explicitly requested, mark those with no update found. "Everyone" means
-  all contributors in the covered sources unless a verified team roster is available.
-  State that boundary rather than claiming knowledge of silent teammates' activity.
-- **Discussion and direction:** decisions, proposals, dissent, unresolved questions,
-  and reassessments. Include meaningful discussion even if no decision resulted. Group
-  minor reference shares in a short note instead of giving every message equal weight.
-- **Next period:** confirmed commitments first, then clearly labeled inferred priorities
-  or recommendations. Give owners and dates only when supported. Flag unassigned blockers.
-- **Changes since the last brief:** integrate into the above or use a short separate block.
-- **Sources and gaps:** channels/date coverage, thread pagination completion, meeting
-  files, PRs/pages inspected, unavailable sources, and attachments not reviewed.
+### File name and times
+
+- Name: `team-brief-YYYY-MM-DD-HHMM.md`, the date and 24-hour time of `generated_at` in US
+  Eastern time (America/New_York), for example `team-brief-2030-03-09-1030.md`. Two briefs on
+  one day get different times. If the name is already taken, add `-2` (then `-3`) before
+  `.md`. Never overwrite an earlier brief.
+- Every time in the brief is US Eastern. Label it EST or EDT for that date (EDT runs from the
+  second Sunday in March to the first Sunday in November). Metadata times are ISO 8601 with
+  the matching offset (`-05:00` EST, `-04:00` EDT).
+
+### Template
+
+Write the brief in exactly this shape. Keep every heading, in this order, with these exact
+labels. When a section has nothing, write `None this period.` under it rather than dropping
+the heading. Use plain word labels: no emoji, box-drawing characters or `====` rules.
+`###` subheadings inside a section are fine. Extra metadata keys (for example a time the
+brief was widened) go after the required ones.
+
+```markdown
+---
+project: <project>
+channels: ["#<channel> (<channel id>)"]
+window_start: <ISO 8601, Eastern offset>
+window_end: <ISO 8601, Eastern offset>
+timezone: America/New_York (EST|EDT)
+generated_at: <ISO 8601, Eastern offset>
+previous_brief: <absolute path of the previous brief, or null>
+coverage: complete|partial
+---
+
+# <Project> team brief: YYYY-MM-DD HH:MM to YYYY-MM-DD HH:MM (EST|EDT)
+
+- **Period:** YYYY-MM-DD HH:MM EST to YYYY-MM-DD HH:MM EST
+- **Generated:** YYYY-MM-DD HH:MM EST
+- **Sources:** each source read, with counts (messages and threads per channel, meetings and their length, repositories and PRs, pages)
+- **Previous brief:** [file name](absolute path), or "None saved." plus the baseline used instead
+- **Coverage:** complete, or partial (what is missing)
+
+## Where we are headed
+
+## People and work
+
+## Discussion and decisions
+
+## Changes since the last brief
+
+## Next steps and owners
+
+## Open questions
+
+## Sources and gaps
+```
+
+What goes in each section (500 to 800 words in all, fewer when asked for a brief):
+
+- **Where we are headed:** two or three sentences answering "where are we headed?"
+- **People and work:** a table (Person, Update (evidence), Team response, Next) or bullets
+  covering every substantive contributor's update, team response, and next step. Do not
+  manufacture an update for silent teammates. If a roster is explicitly requested, mark
+  those with no update found. "Everyone" means all contributors in the covered sources unless
+  a verified team roster is available. State that boundary rather than claiming knowledge of
+  silent teammates' activity.
+- **Discussion and decisions:** one bullet per topic, starting with a bold topic and its
+  status in brackets: decision, agreed, proposal, open, or exploration (see the evidence table
+  above). Name who agreed and who disagreed. Include meaningful discussion even if no
+  decision resulted. Group minor reference shares in one "Minor:" bullet instead of giving
+  every message equal weight.
+- **Changes since the last brief:** what shipped, stayed blocked, changed owner, was
+  reconsidered or dropped, and changes in direction with their trigger. With no previous
+  brief, say what baseline was compared against, or `None this period.`
+- **Next steps and owners:** confirmed commitments with owners and dates when supported, then
+  clearly labeled inferred priorities or recommendations (*Synthesis, not a team decision*).
+- **Open questions:** unresolved questions, unassigned work and blockers, with who is waiting
+  on whom when known.
+- **Sources and gaps:** channels and date coverage, thread pagination completion, meeting
+  files, PRs and pages inspected, unavailable sources, and attachments not reviewed.
 
 Place clickable Slack/PR/Notion citations beside material claims. For local meetings,
 link the file with a `#L<line>` anchor (for example `[51:17](<path>.txt#L151)`. A `:151`
@@ -145,13 +210,20 @@ details that do not help explain the work.
 For supplied excerpts without links, use source/date/speaker labels and disclose that the
 links or live verification are unavailable. Never invent a permalink.
 
-Save the brief as Markdown to the requested destination or default archive. Use an
-immutable timestamped filename, e.g. `2026-10-26T110000-0400.md`. On collision choose a
-new timestamp/suffix rather than overwriting earlier briefs. Include YAML metadata with
-`project`, `channels`, `window_start`, `window_end`, `timezone`, `generated_at`,
-`previous_brief` (path or null), and `coverage` (`complete` or `partial`). Use explicit
-ISO 8601 offsets for timestamps. "Complete" means the declared collection scope was
-covered, not that every claim is independently proven. Record source-specific gaps.
+### Save and check
+
+Save the brief to the requested destination or default archive. "Complete" coverage means
+the declared collection scope was covered, not that every claim is independently proven.
+Record source-specific gaps. Then run the format check on the saved file and fix every
+problem it prints before reporting the brief:
+
+```bash
+python3 -I <skill>/scripts/check_brief.py <archive>/team-brief-YYYY-MM-DD-HHMM.md
+```
+
+It confirms the file name, that the name's time matches `generated_at` in US Eastern, the
+metadata keys, the title and front block, and that every section heading is present, in
+order and not empty. Exit 0 means the format passes; it does not check the content.
 
 Print the brief in chat and link the saved file. If a filesystem permission blocks saving,
 use the harness's approval flow. Never claim a save succeeded before verifying it.

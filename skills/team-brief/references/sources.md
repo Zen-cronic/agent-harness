@@ -63,7 +63,8 @@ unclear. Fetch failures belong in source gaps. A title/link alone is not evidenc
 ## Prior briefs
 
 Match project and channel scope and read the latest relevant brief by its metadata, not
-just filesystem mtime. Recheck carried blockers, proposals, and promised actions against
+just filesystem mtime. Briefs are named `team-brief-YYYY-MM-DD-HHMM.md`, so the newest sorts
+last; an older archive may still hold other names, so check `generated_at` too. Recheck carried blockers, proposals, and promised actions against
 current evidence. Keep absent follow-ups labeled unconfirmed. Preserve prior snapshots so
 the reader can distinguish changed decisions from retrospective corrections. If the previous
 brief was partial, retry its named gaps and explain any remaining holes in continuity.
