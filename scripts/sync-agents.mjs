@@ -7,6 +7,8 @@
 // Outputs
 //   .claude/agents/<name>.md      Claude Code subagent (frontmatter: name, description, tools, model)
 //   .codex/agents/<name>.toml     Codex custom agent (name, description, developer_instructions, model_reasoning_effort)
+//   .opencode/agents/<name>.md    OpenCode subagent (name, description, mode: subagent; edit denied when the
+//                                 agent's claude_tools has no Edit or Write)
 //   skills/designer/SKILL.md      the block between the hard-rules markers, from skills/designer/hard-rules.md
 //
 // Agent source format: a small frontmatter of `key: value` lines, then the body.
@@ -98,6 +100,16 @@ function codexFile(meta, body) {
   return lines.join('\n');
 }
 
+function opencodeFile(meta, body) {
+  const lines = ['---', `name: ${meta.name}`, `description: ${yamlString(meta.description)}`, 'mode: subagent'];
+  const tools = (meta.claude_tools || '').split(',').map(t => t.trim());
+  if (meta.claude_tools && !tools.includes('Edit') && !tools.includes('Write')) {
+    lines.push('permissions:', '  - action: edit', '    resource: "*"', '    effect: deny');
+  }
+  lines.push('---', `<!-- Generated from agents/${meta.name}.md by scripts/sync-agents.mjs. Edit the source, then run it. -->`, '', body, '');
+  return lines.join('\n');
+}
+
 // Replace the block between the markers in a file's text
 function withRules(text, spec, rules, file) {
   const start = text.match(START);
@@ -114,6 +126,7 @@ function plan() {
     const full = meta.rules ? `${body}\n\n${rulesBlock(meta.rules, rulesText(meta.rules))}` : body;
     out.set(`.claude/agents/${meta.name}.md`, claudeFile(meta, full));
     out.set(`.codex/agents/${meta.name}.toml`, codexFile(meta, full));
+    out.set(`.opencode/agents/${meta.name}.md`, opencodeFile(meta, full));
   }
   // Skills whose SKILL.md carries a copy of their hard-rules.md
   for (const skill of readdirSync(path.join(ROOT, 'skills'))) {
@@ -138,7 +151,7 @@ for (const [rel, content] of files) {
   }
 }
 // Generated files whose source is gone
-for (const dir of ['.claude/agents', '.codex/agents']) {
+for (const dir of ['.claude/agents', '.codex/agents', '.opencode/agents']) {
   const full = path.join(ROOT, dir);
   if (!existsSync(full)) continue;
   for (const f of readdirSync(full)) if (!files.has(`${dir}/${f}`)) stale.push(`${dir}/${f} (no source in agents/; delete it)`);

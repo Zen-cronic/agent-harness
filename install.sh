@@ -88,8 +88,17 @@ agent_files() {
     [ -z "$plist" ] || grep -qxF "$n" <<< "$names" || continue
     say "$f|$(basename "$f")|codex"
   done
+  for f in "$REPO"/.opencode/agents/*.md; do
+    [ -f "$f" ] || continue
+    n="$(basename "$f" .md)"
+    [ -z "$plist" ] || grep -qxF "$n" <<< "$names" || continue
+    say "$f|$(basename "$f")|opencode"
+  done
   return 0
 }
+
+# Where a tool reads global agents: ~/.claude/agents, ~/.codex/agents, ~/.config/opencode/agents.
+agent_dir() { if [ "$1" = opencode ]; then say "$HOME/.config/opencode/agents"; else say "$HOME/.$1/agents"; fi; }
 
 # Print only the "<tag>:<name>" entries a profile names (none when it names none).
 named_in() {
@@ -154,7 +163,7 @@ cmd_global() {
   while IFS='|' read -r src name tool; do
     [ -n "$src" ] || continue
     say "agent $name"
-    link_one "$src" "$HOME/.$tool/agents" "$name" "$tool-agents"
+    link_one "$src" "$(agent_dir "$tool")" "$name" "$tool-agents"
   done < <(agent_files "$REPO/profiles/global.txt")
 }
 
@@ -359,7 +368,7 @@ cmd_status() {
   done
   while IFS='|' read -r src name tool; do
     [ -n "$src" ] || continue
-    if [ "$(readlink "$HOME/.$tool/agents/$name" 2>/dev/null)" = "$src" ]; then where=" ~/.$tool/agents"; else where=" (not global)"; fi
+    if [ "$(readlink "$(agent_dir "$tool")/$name" 2>/dev/null)" = "$src" ]; then where=" $(tilde "$(agent_dir "$tool")")"; else where=" (not global)"; fi
     printf 'agent %-18s%s\n' "$name" "$where"
   done < <(agent_files)
 }
