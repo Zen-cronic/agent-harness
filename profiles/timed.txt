@@ -18,4 +18,5 @@ workflow:coverage-audit
 workflow:docs-keeper-loop
 agent:reviewer
 agent:test-writer
+agent:builder
 agent:acceptance-judge

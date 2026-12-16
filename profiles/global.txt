@@ -9,6 +9,7 @@ designer
 disk-cleanup
 docs-pass
 e2e-browser
+feature-to-merge
 load-pass
 log-scrub
 pr-brief
@@ -21,6 +22,7 @@ spec-to-tests
 team-brief
 team-message
 weekly-standup
+agent:builder
 agent:reviewer
 agent:test-writer
 agent:acceptance-judge

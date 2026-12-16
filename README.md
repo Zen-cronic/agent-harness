@@ -5,7 +5,7 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 - **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, stop when an action is blocked instead of routing around it, and the checks to run before "done". It also says how to brief another agent (limits up front, the doc to update, what to report).
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
 - **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop, a team-update loop, a review after every significant change, a spec conformance loop on a timer, a signal-to-change loop for a product in operation, and a timed spec build (one day, a mid-build requirement change, scored on hidden tests, security, load and docs).
-- **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool and never see the conversation.
+- **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, a builder that builds against those tests and may not edit them, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool and never see the conversation.
 - **Hooks** in `hooks/`: a ship gate blocks `git commit` and `git push` while tests fail or a secret is staged, denies edits that weaken lint, test or CI config, and asks before destructive commands. A done check stops a turn from ending on failing tests or a "done" with no check output. Two more save a checkpoint before a compaction and re-send the hard rules after it.
 - **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. Free checks run in CI and paid runs are opt-in.
 - **Lessons**: after a fix, keep the lesson in the strongest cheap form, in order: a test, a lint or hook rule, a hard rule, a note. `attempts-log` and `prompt-scars` hold the notes and prune ones the code has outgrown.
@@ -45,8 +45,8 @@ For a team repo where you work through PRs, the `work` profile (`profiles/work.t
 
 | Kind | Linked |
 |---|---|
-| Skills | `spec-to-tests`, `attempts-log`, `change-request`, `security-pass`, `load-pass`, `compose-check`, `commit-split`, `pr-brief`, `review-lgtm` |
-| Agents | `test-writer`, `reviewer`, `acceptance-judge` |
+| Skills | `feature-to-merge`, `spec-to-tests`, `attempts-log`, `change-request`, `security-pass`, `load-pass`, `compose-check`, `commit-split`, `pr-brief`, `review-lgtm` |
+| Agents | `test-writer`, `builder`, `reviewer`, `acceptance-judge` |
 | Workflows, in `harness/workflows/` | `feature-to-merge`, `review-after-change` |
 | Scripts, in `harness/scripts/` | `land.sh`, `new-worktree.sh`, `review.sh` (`land.sh` starts it after each landing) |
 
@@ -87,6 +87,7 @@ When the file is missing, the hooks and `compose-check.sh` read a repo-local `.a
 
 | Skill | Use it to |
 |---|---|
+| `feature-to-merge` | Run the whole loop as one command (`/feature-to-merge <spec>`): the test-writer writes tests from the spec, the builder builds against them, a second model reviews, then land.sh lands it or a PR goes up for the human to merge |
 | `spec-to-tests` | Turn a spec into acceptance tests and a requirement-to-test-to-code trace table, including the checks reviewers usually add |
 | `change-request` | Handle a changed requirement: diff, impact, tests first, a `DECISIONS.md` entry |
 | `attempts-log` | Log each approach in `ATTEMPTS.md`, read it before similar work, stop after 3 failed attempts |

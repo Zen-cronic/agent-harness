@@ -1,6 +1,6 @@
 # Workflow: feature to merge
 
-From a written spec to a pull request a human merges. Each step names the skill or agent that does it. The human owns the spec, any change to it, and the merge.
+From a written spec to a pull request a human merges. To run it as one command, use the `feature-to-merge` skill (`/feature-to-merge <spec>`): the session coordinates and starts the `test-writer`, `builder` and `reviewer` agents in turn. This file is the full reference, heavy checks included. Each step names the skill or agent that does it. The human owns the spec, any change to it, and the merge.
 
 ```mermaid
 flowchart TD
