@@ -9,7 +9,7 @@ designer
 disk-cleanup
 docs-pass
 e2e-browser
-feature-to-merge
+product-build
 load-pass
 log-scrub
 pr-brief

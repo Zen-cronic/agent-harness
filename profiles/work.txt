@@ -12,7 +12,7 @@ compose-check
 commit-split
 pr-brief
 review-lgtm
-feature-to-merge
+product-build
 agent:test-writer
 agent:builder
 agent:reviewer
