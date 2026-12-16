@@ -1,0 +1,4 @@
+interface:
+  display_name: "Feature to Merge"
+  short_description: "Spec to tests to build to review to merge, each step by a separate agent"
+  default_prompt: "Use $feature-to-merge to take this spec to a reviewed, mergeable change."
