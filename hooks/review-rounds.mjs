@@ -2,7 +2,9 @@
 // Stops review loops that only turn up minor findings. Runs as a PreToolUse hook on shell commands.
 //
 // Rule: when the last review round of a pull request had no P0 and no P1, no further round may start.
-// P2 and P3 findings become follow-ups. Only the owner can allow one more round.
+// P2 and P3 findings become follow-ups. Rounds that find a P0 or P1 may go on up to round 5
+// (REVIEW_MAX_ROUNDS); if round 5 still finds one, stop and report to the owner. Only the owner can
+// allow one more round past either stop.
 //
 // Each pull request has a small record in ~/.agents/state/review-lgtm/rounds/. Starting a review adds a
 // round; `record` saves what it found; the next start is checked against that.
@@ -26,6 +28,7 @@ import { pathToFileURL } from 'node:url';
 import { withoutQuotes } from './lib.mjs';
 
 const KEY = /^[\w.-]+\/[\w.-]+(?:#\d+|@[\w./-]+)$/;
+const maxRounds = () => Number(process.env.REVIEW_MAX_ROUNDS) || 5;
 const dir = () => process.env.REVIEW_ROUNDS_DIR || path.join(os.homedir(), '.agents', 'state', 'review-lgtm', 'rounds');
 const fileOf = key => path.join(dir(), `${key.replace(/[^\w.-]+/g, '-')}.json`);
 
@@ -83,6 +86,12 @@ export function startRound(command, now = new Date(), subagent = false) {
       + `(${last.found.p2} P2, ${last.found.p3} P3). List what is left as follow-ups and finish. `
       + 'Only the owner can allow another round. Do not run the review another way.';
   }
+  if (last && last.round >= maxRounds() && !record.allowed) {
+    return `No more review rounds for ${key}: round ${last.round} still found `
+      + `${last.found.p0} P0 and ${last.found.p1} P1, and ${maxRounds()} rounds is the limit. `
+      + 'Report the open findings to the owner and wait. Only the owner can allow another round. '
+      + 'Do not run the review another way.';
+  }
   const round = { round: (last?.round ?? 0) + 1, started: now.toISOString() };
   if (record.allowed) round.allowed = record.allowed;
   delete record.allowed;
@@ -109,9 +118,12 @@ export function recordResult(key, args) {
   }
   record.rounds.at(-1).found = found;
   save(key, record);
-  return found.p0 + found.p1 === 0
-    ? 'Recorded. No P0 or P1, so this was the last round: list the rest as follow-ups.'
-    : 'Recorded. Fix the P0 and P1 findings in one batch; one more round may follow.';
+  if (found.p0 + found.p1 === 0) return 'Recorded. No P0 or P1, so this was the last round: list the rest as follow-ups.';
+  if (record.rounds.at(-1).round >= maxRounds()) {
+    return `Recorded. Round ${record.rounds.at(-1).round} still found a P0 or P1, and ${maxRounds()} rounds is the limit: `
+      + 'report the open findings to the owner before another round.';
+  }
+  return 'Recorded. Fix the P0 and P1 findings in one batch; one more round may follow.';
 }
 
 function main() {

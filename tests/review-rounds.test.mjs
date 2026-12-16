@@ -109,3 +109,24 @@ test('a broken record or bad input lets the command through', () => {
   assert.equal(run([], 'not json').status, 0);
   assert.equal(run([], 'not json').stdout, '');
 });
+
+test('P0 or P1 rounds go on up to round 5, then the owner must allow more', () => {
+  for (let n = 1; n <= 5; n++) {
+    assert.equal(hook(REVIEW), null);
+    const out = run(['record', PR, '--p0', '0', '--p1', '1', '--p2', '0', '--p3', '0']).stdout;
+    if (n < 5) assert.match(out, /one more round may follow/);
+    else assert.match(out, /Round 5 still found a P0 or P1.*report the open findings to the owner/);
+  }
+  assert.match(hook(REVIEW), /round 5 still found 0 P0 and 1 P1, and 5 rounds is the limit/);
+  assert.equal(run(['allow', PR, 'a P1 fix is still open']).status, 0);
+  assert.equal(hook(REVIEW), null);
+  record(0, 1);
+  assert.match(hook(REVIEW), /round 6 still found/);
+});
+
+test('REVIEW_MAX_ROUNDS changes the limit', () => {
+  env.REVIEW_MAX_ROUNDS = '2';
+  hook(REVIEW); record(1, 0);
+  hook(REVIEW); record(1, 0);
+  assert.match(hook(REVIEW), /2 rounds is the limit/);
+});
