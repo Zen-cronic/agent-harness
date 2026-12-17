@@ -9,14 +9,15 @@
 //
 // Conditions: manual (the default), pr-merged:<owner/repo>#<n>, checks-green:<owner/repo>#<n>,
 // workflow-success:<owner/repo>@<branch>/<workflow file or name>.
-// The file is JSON lines at owner_queue.held_file, else held.jsonl in the project's state folder. add and check
-// append; resolve rewrites the file atomically. Lines are folded by id, so two machines appending to one synced
-// file lose nothing. check marks items whose condition is now true as cleared and prints them; a gh error leaves
-// the item held, is reported on stderr, and still exits 0.
+// The file is JSON lines at owner_queue.held_file, else held.jsonl in the project's state folder. Every command
+// only appends: add writes the item, check and resolve write a patch line for it. Lines are folded by id, so two
+// writers, or two machines appending to one synced file, lose nothing. A line that cannot be read stays in the
+// file; list counts such lines on stderr. check marks items whose condition is now true as cleared and prints
+// them; a gh error leaves the item held, is reported on stderr, and still exits 0.
 
 import process from 'node:process';
 import {
-  CLI_BUDGET_MS, addHeld, budgetMs, checkHeld, duration, listHeld, loadContext, makeGh, nowMs, resolveHeld,
+  CLI_BUDGET_MS, addHeld, budgetMs, checkHeld, duration, listHeld, loadContext, makeGh, nowMs, resolveHeld, skippedLines,
 } from '../hooks/owner-queue.mjs';
 
 const USAGE = 'usage: held.mjs add --link <url> --question <text> [--unblock <condition>] | list [--json] | check [--json] | resolve <id>   (each takes --project <name>)';
@@ -88,6 +89,8 @@ function main() {
   }
   if (cmd === 'list') {
     const items = listHeld(ctx);
+    const skipped = skippedLines(ctx);
+    if (skipped) process.stderr.write(`held: skipped ${skipped} line(s) in ${ctx.heldFile} that are not valid items; they stay in the file\n`);
     if (opts.json) process.stdout.write(JSON.stringify({ items }, null, 2) + '\n');
     else process.stdout.write(items.length ? items.map(i => line(i, now)).join('\n') + '\n' : 'Nothing held.\n');
     return;

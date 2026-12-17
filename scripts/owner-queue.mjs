@@ -8,9 +8,12 @@
 // scan reads owner_queue.repos, idle_hours (default 4) and author (default the gh login) from the project's
 // settings. It prints Markdown grouped by class, waiting first, or {generated_at, items} with --json. No
 // owner_queue setting means no items. A gh failure exits 0 with an error field (--json) or one error line.
+// Each repo lists up to 1000 open pull requests; a repo with more makes the scan incomplete: --json adds
+// incomplete: true and incomplete_reason, and Markdown ends with an "Incomplete:" line.
 // digest prints Slack mrkdwn with bare URLs only: held questions whose blocker cleared, green idle pull
-// requests, blocked ones and questions still held. It prints nothing when nothing waits. Posting it is left
-// to whatever schedules it.
+// requests, blocked ones and questions still held. A scan or held check that failed adds a
+// "_Could not check: <what>_" line, which alone is enough to print the digest; the exit code stays 0. It prints
+// nothing only when nothing waits and every check ran. Posting it is left to whatever schedules it.
 // --project names the settings file (<config dir>/<name>.json); without it, the git repo of this folder.
 
 import process from 'node:process';
@@ -44,6 +47,7 @@ function markdown(res, ctx) {
     for (const i of rows) out.push(`- ${i.repo}#${i.number} ${i.title}${i.draft ? ' [draft]' : ''} ${i.url} (${i.reason})`);
     out.push('');
   }
+  if (res.incomplete) out.push(`Incomplete: ${res.incomplete_reason}`, '');
   return out.join('\n');
 }
 
@@ -76,7 +80,7 @@ function main() {
   }
   const res = scan(ctx, gh);
   if (opts.json) {
-    const { timedOut: _t, ...out } = res;
+    const { timedOut: _t, notStarted: _n, ...out } = res;
     process.stdout.write(JSON.stringify(out, null, 2) + '\n');
   } else if (res.error) {
     process.stderr.write(`owner-queue: could not list pull requests (${res.error})\n`);
