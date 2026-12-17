@@ -7,17 +7,19 @@
 //
 // scan reads owner_queue.repos, idle_hours (default 4) and author (default the gh login) from the project's
 // settings. It prints Markdown grouped by class, waiting first, or {generated_at, items} with --json. No
-// owner_queue setting means no items. A gh failure exits 0 with an error field (--json) or one error line.
+// owner_queue setting means no items. Each repo stands alone: a repo whose gh call fails is listed in errors
+// ([{repo, error}]) and joined into the error field (--json), or written as one stderr line after the Markdown
+// of the other repos; the exit code stays 0.
 // Each repo lists up to 1000 open pull requests; a repo with more makes the scan incomplete: --json adds
 // incomplete: true and incomplete_reason, and Markdown ends with an "Incomplete:" line.
 // digest prints Slack mrkdwn with bare URLs only: held questions whose blocker cleared, green idle pull
-// requests, blocked ones and questions still held. A scan or held check that failed adds a
-// "_Could not check: <what>_" line, which alone is enough to print the digest; the exit code stays 0. It prints
+// requests, blocked ones and questions still held. A repo or held check that failed, or that the time budget
+// left out, adds a "_Could not check: <what>_" line, which alone is enough to print the digest; the exit code stays 0. It prints
 // nothing only when nothing waits and every check ran. Posting it is left to whatever schedules it.
 // --project names the settings file (<config dir>/<name>.json); without it, the git repo of this folder.
 
 import process from 'node:process';
-import { CLI_BUDGET_MS, budgetMs, digest, loadContext, makeGh, nowMs, scan } from '../hooks/owner-queue.mjs';
+import { CLI_BUDGET_MS, budgetMs, digest, loadContext, makeGh, nowMs, scan, startedAt } from '../hooks/owner-queue.mjs';
 
 const USAGE = 'usage: owner-queue.mjs scan [--project <name>] [--json] | digest [--project <name>]';
 
@@ -72,7 +74,7 @@ function main() {
     else process.stderr.write(`owner-queue: ${error}\n`);
     process.exit(0);
   }
-  const gh = makeGh(Date.now() + budgetMs(CLI_BUDGET_MS));
+  const gh = makeGh(startedAt() + budgetMs(CLI_BUDGET_MS)); // the budget counts from the process start
 
   if (cmd === 'digest') {
     process.stdout.write(digest(ctx, gh));
@@ -80,13 +82,12 @@ function main() {
   }
   const res = scan(ctx, gh);
   if (opts.json) {
-    const { timedOut: _t, notStarted: _n, ...out } = res;
+    const { timedOut: _t, ...out } = res;
     process.stdout.write(JSON.stringify(out, null, 2) + '\n');
-  } else if (res.error) {
-    process.stderr.write(`owner-queue: could not list pull requests (${res.error})\n`);
-  } else {
-    process.stdout.write(markdown(res, ctx));
+    return;
   }
+  if (!res.error || res.items.length) process.stdout.write(markdown(res, ctx));
+  if (res.error) process.stderr.write(`owner-queue: could not list pull requests (${res.error})\n`);
 }
 
 main();

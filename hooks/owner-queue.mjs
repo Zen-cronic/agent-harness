@@ -9,10 +9,13 @@
 //     cleared since the last notice. Nothing when the list is empty.
 //   - Stop: blocks when a held question cleared and no message of this session has named it yet (its link or
 //     the owner/repo#n of that link). Never blocks twice in a row. When a gh check fails, it does not block.
-// Each held condition and the scan keep their own cached result in the state folder: 10 minutes, 2 minutes for
-// an error. Each call has a time budget (8 s, or OWNER_QUEUE_BUDGET_MS) counted from the process start. The
-// least recently checked condition goes first, and part of the budget is kept for the scan, so one slow check
-// cannot starve the rest. When the budget runs out the hook uses the last cache or adds nothing.
+// Each held condition and each scanned repo keep their own cached result in the state folder: 10 minutes, 2
+// minutes for an error. A fresh success also clears questions added since with the same condition. Each call
+// has a time budget (8 s, or OWNER_QUEUE_BUDGET_MS) counted from the process start, and git discovery runs
+// inside it too. The least recently checked condition or repo goes first, and part of the budget is kept for
+// the scan, so one slow check cannot starve the rest; one failing repo never hides the others. When the
+// budget runs out the hook uses the last cache or adds nothing. A question the stop message names counts as
+// raised even when another check fails during that stop.
 // It fails open: on any error it writes one line to stderr and exits 0 without a block.
 // Off switches: AGENT_HARNESS_OWNER_QUEUE=off, or "owner_queue": { "enabled": false } in the settings.
 // For tests: OWNER_QUEUE_GH replaces gh, OWNER_QUEUE_NOW fixes the time, AGENT_HARNESS_STATE_DIR moves state.
@@ -24,7 +27,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
-import { HARNESS_ROOT, configDir, expand, isMain, loadSettings, projectOf, projectStateDir, readJson, readStdin } from './lib.mjs';
+import {
+  HARNESS_ROOT, configDir, expand, isMain, loadSettings, projectOf, projectOfBy, projectStateFolder, readJson, readStdin,
+} from './lib.mjs';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -38,7 +43,10 @@ const DEFAULT_IDLE_HOURS = 4;
 const CONTEXT_LIMIT = 9500;
 const REASON_LIMIT = 4000;
 const QUESTION_LIMIT = 300; // characters of a question in a notice or a stop reason
+const LINK_LIMIT = 500; // characters of a link in a notice or a stop reason
 const PR_LIMIT = 1000; // open pull requests listed per repo
+const RUN_PAGE = 100; // workflow runs read per workflow-success check
+const MAX_RUN_MS = 35 * 24 * HOUR; // GitHub cancels any workflow run after 35 days, waiting and approvals included
 
 // Time
 
@@ -111,8 +119,9 @@ function settingsByName(name) {
 
 // { name, top, settings, oq, heldFile, stateDir }, or null outside a git repo with no --project.
 // projectName is a settings name, as the hooks resolve it (the main checkout's folder name).
-export function loadContext({ cwd = process.cwd(), projectName } = {}) {
-  const here = projectOf(cwd);
+// deadline (a Date.now() time) bounds finding the git repo; past it, this throws.
+export function loadContext({ cwd = process.cwd(), projectName, deadline = Infinity } = {}) {
+  const here = Number.isFinite(deadline) ? projectOfBy(cwd, deadline) : projectOf(cwd);
   let name = projectName;
   let top = null;
   if (name) top = here?.name === name ? here.top : null;
@@ -121,7 +130,7 @@ export function loadContext({ cwd = process.cwd(), projectName } = {}) {
   const loaded = top ? loadSettings({ name, top }) : settingsByName(name);
   const settings = loaded?.settings || {};
   const oq = settings.owner_queue && typeof settings.owner_queue === 'object' ? settings.owner_queue : null;
-  const stateDir = projectStateDir(name);
+  const stateDir = projectStateFolder(name);
   const heldFile = oq?.held_file ? path.resolve(expand(String(oq.held_file))) : path.join(stateDir, 'held.jsonl');
   return { name, top, settings, oq, heldFile, stateDir };
 }
@@ -174,48 +183,55 @@ export function classify(pr, now, idleMs) {
   return { class: 'in_progress', reason: `${draft}${green}, updated ${duration(idle)} ago` };
 }
 
-const scanRepos = oq => (Array.isArray(oq?.repos) ? oq.repos.map(String).filter(r => /^[\w.-]+\/[\w.-]+$/.test(r)) : []);
+const scanRepos = oq => (Array.isArray(oq?.repos) ? [...new Set(oq.repos.map(String).filter(r => /^[\w.-]+\/[\w.-]+$/.test(r)))] : []);
 
-// What a cached scan depends on: the effective repos, author and idle time, and the gh program
-export function scanKey(ctx) {
+// What one repo's cached scan depends on: the repo, the effective author and idle time, and the gh program
+export function repoKey(ctx, repo) {
   return JSON.stringify({
-    repos: scanRepos(ctx?.oq), author: ctx?.oq?.author ? String(ctx.oq.author) : '@me', idle_ms: idleMsOf(ctx?.oq),
+    repo, author: ctx?.oq?.author ? String(ctx.oq.author) : '@me', idle_ms: idleMsOf(ctx?.oq),
     gh: process.env.OWNER_QUEUE_GH || 'gh',
   });
 }
 
-// R1: the scan. Never throws: { generated_at, items, error?, incomplete?, incomplete_reason? }
-// gh lists at most PR_LIMIT open pull requests per repo; a repo that reaches it makes the scan incomplete.
-export function scan(ctx, gh, now = nowMs()) {
-  const res = { generated_at: iso(now), items: [] };
-  const repos = scanRepos(ctx?.oq);
-  if (!repos.length) return res;
+// One repo's open pull requests by the author, each with its class. Throws on a gh error.
+// Returns { items, incomplete: a reason when the repo reached PR_LIMIT, else null }.
+function scanRepo(ctx, gh, repo, now) {
   const author = ctx.oq.author ? String(ctx.oq.author) : '@me';
   const idleMs = idleMsOf(ctx.oq);
+  const prs = ghJson(gh, ['pr', 'list', '--repo', repo, '--author', author, '--state', 'open', '--limit', String(PR_LIMIT),
+    '--json', 'number,title,url,isDraft,mergeable,updatedAt,statusCheckRollup']);
+  const list = Array.isArray(prs) ? prs : [];
+  const items = list.map(pr => {
+    const c = classify(pr, now, idleMs);
+    return {
+      repo, number: pr.number, title: pr.title || '', url: pr.url || `https://github.com/${repo}/pull/${pr.number}`,
+      draft: Boolean(pr.isDraft), class: c.class, reason: c.reason, updated_at: pr.updatedAt,
+    };
+  });
+  const incomplete = list.length >= PR_LIMIT ? `${repo}: ${PR_LIMIT} or more open pull requests, only the ${PR_LIMIT} newest were checked` : null;
+  return { items, incomplete };
+}
+
+// R1: the scan. Never throws: { generated_at, items, error?, errors?, incomplete?, incomplete_reason? }
+// Each repo stands alone: one that fails is listed in errors ({ repo, error }) and the others still count.
+// error joins those into one line. gh lists at most PR_LIMIT open pull requests per repo; a repo that reaches
+// it makes the scan incomplete.
+export function scan(ctx, gh, now = nowMs()) {
+  const res = { generated_at: iso(now), items: [] };
   const incomplete = [];
-  for (const repo of repos) {
-    let prs;
+  const errors = [];
+  for (const repo of scanRepos(ctx?.oq)) {
     try {
-      prs = ghJson(gh, ['pr', 'list', '--repo', repo, '--author', author, '--state', 'open', '--limit', String(PR_LIMIT),
-        '--json', 'number,title,url,isDraft,mergeable,updatedAt,statusCheckRollup']);
+      const r = scanRepo(ctx, gh, repo, now);
+      res.items.push(...r.items);
+      if (r.incomplete) incomplete.push(r.incomplete);
     } catch (err) {
-      res.error = `${repo}: ${oneLine(err.message)}`;
+      errors.push({ repo, error: err.notStarted ? 'not checked: time budget used up' : oneLine(err.message) });
       if (err.timedOut) res.timedOut = true;
-      if (err.notStarted) res.notStarted = true;
-      return res;
-    }
-    if (Array.isArray(prs) && prs.length >= PR_LIMIT) {
-      incomplete.push(`${repo}: ${PR_LIMIT} or more open pull requests, only the ${PR_LIMIT} newest were checked`);
-      Object.assign(res, { incomplete: true, incomplete_reason: incomplete.join('; ') });
-    }
-    for (const pr of Array.isArray(prs) ? prs : []) {
-      const c = classify(pr, now, idleMs);
-      res.items.push({
-        repo, number: pr.number, title: pr.title || '', url: pr.url || `https://github.com/${repo}/pull/${pr.number}`,
-        draft: Boolean(pr.isDraft), class: c.class, reason: c.reason, updated_at: pr.updatedAt,
-      });
     }
   }
+  if (incomplete.length) Object.assign(res, { incomplete: true, incomplete_reason: incomplete.join('; ') });
+  if (errors.length) Object.assign(res, { error: errors.map(e => `${e.repo}: ${e.error}`).join('; '), errors });
   return res;
 }
 
@@ -332,16 +348,27 @@ function conditionMet(cond, item, gh) {
   }
   if (cond.kind === 'workflow-success') {
     const runs = ghJson(gh, ['run', 'list', '--repo', cond.repo, '--branch', cond.branch, '--workflow', cond.workflow,
-      '--limit', '30', '--json', 'status,conclusion,createdAt,updatedAt']);
-    // The latest run by start time, queued and running ones included, must itself have finished with success.
+      '--limit', String(RUN_PAGE), '--json', 'status,conclusion,createdAt,updatedAt']);
+    // The latest run by start time, queued and running ones included, must itself have finished with success,
+    // after the item was added.
     const all = (Array.isArray(runs) ? runs : []).slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     const latest = all[0];
     if (!latest || String(latest.status).toLowerCase() !== 'completed' || String(latest.conclusion).toLowerCase() !== 'success') return false;
-    // A failure counts from when it finished, so a slow failed run that ends after the success still holds it.
-    const failedAt = Math.max(0, ...all
-      .filter(r => String(r.status).toLowerCase() === 'completed' && FAILED_RUN.includes(String(r.conclusion).toLowerCase()))
-      .map(r => Date.parse(r.updatedAt) || 0));
-    return Date.parse(latest.updatedAt) > Math.max(Date.parse(item.added_at) || 0, failedAt);
+    const doneAt = Date.parse(latest.updatedAt) || 0;
+    if (doneAt <= (Date.parse(item.added_at) || 0)) return false;
+    // A failure counts from when it finished, so no older run may still be going (it could fail later), and
+    // none may have failed at or after the success.
+    for (const r of all.slice(1)) {
+      if (String(r.status).toLowerCase() !== 'completed') return false;
+      if (FAILED_RUN.includes(String(r.conclusion).toLowerCase()) && (Date.parse(r.updatedAt) || 0) >= doneAt) return false;
+    }
+    // Runs older than this page started before its oldest run and ended at most MAX_RUN_MS later. Unless the
+    // page reaches back that far, one of them may have failed after the success, so the item stays held.
+    if (all.length >= RUN_PAGE && (Date.parse(all[all.length - 1].createdAt) || 0) + MAX_RUN_MS > doneAt) {
+      throw Object.assign(new Error(`cannot rule out a later failure: ${RUN_PAGE} or more runs of ${cond.workflow} on ${cond.branch} ` +
+        'started within 35 days of the latest success; use checks-green, or resolve it by hand'), { unproven: true });
+    }
+    return true;
   }
   return false;
 }
@@ -352,20 +379,42 @@ const conditionKey = (cond, it) => (cond.kind === 'workflow-success' ? `${it.unb
 const fresh = (entry, now, ttl) => Boolean(entry?.at) && now - Date.parse(entry.at) < ttl;
 const freshCondition = (entry, now) => fresh(entry, now, entry?.error ? ERROR_CACHE_MS : CACHE_MS);
 
-function remember(cache, key, data, now) {
+// The next number in the cache's "last tried" order, shared by conditions and repos
+function nextSeq(cache) {
   cache.seq = (Number(cache.seq) || 0) + 1;
-  cache.conditions = { ...cache.conditions, [key]: { at: iso(now), seq: cache.seq, ...data } };
+  return cache.seq;
 }
+
+const seqOf = entry => Number(entry?.seq ?? -1);
+
+function remember(cache, key, data, now) {
+  cache.conditions = { ...cache.conditions, [key]: { at: iso(now), seq: nextSeq(cache), ...data } };
+}
+
+const NOT_CHECKED = 'not checked: time budget used up';
 
 // R2: evaluate held items. Appends a cleared line for each condition now true. Items that share a condition
 // are checked once.
-// With opts.cache (an object this updates), each condition keeps its own result: a fresh one is reused, and
-// the least recently checked condition goes first. opts.until is a Date.now() time after which no check
-// starts; the ones left wait for the next call.
-// Returns { cleared, errors: [{ id, error, gh }], timedOut, skipped }. gh is true for a gh failure in this
-// call, false for a condition that cannot be read. Never throws on a gh error.
+// With opts.cache (an object this updates), each condition keeps its own result: a fresh one is reused (a
+// fresh success clears items added since), and the least recently checked condition goes first. opts.until is
+// a Date.now() time after which no check starts; the ones left wait for the next call.
+// Returns { cleared, errors: [{ id, error, gh }], notChecked: [{ id, error }], timedOut, skipped }. gh is true
+// for a gh failure in this call, false for a condition that cannot be read or proven. notChecked lists the
+// items the time budget left out. cleared holds only items still cleared after this call's writes, so an item
+// another session resolved meanwhile is not reported. Never throws on a gh error.
 export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infinity } = {}) {
-  const res = { cleared: [], errors: [], timedOut: false, skipped: 0 };
+  const res = { cleared: [], errors: [], notChecked: [], timedOut: false, skipped: 0 };
+  const clear = g => {
+    for (const it of g.items) {
+      const patch = { id: it.id, status: 'cleared', cleared_at: iso(now) };
+      appendLine(ctx.heldFile, patch);
+      res.cleared.push({ ...it, ...patch });
+    }
+  };
+  const skip = g => {
+    res.skipped++;
+    for (const it of g.items) res.notChecked.push({ id: it.id, error: NOT_CHECKED });
+  };
   const groups = new Map();
   for (const it of readHeld(ctx.heldFile)) {
     if (it.status && it.status !== 'held') continue;
@@ -377,34 +426,39 @@ export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infini
     groups.get(key).items.push(it);
   }
   const order = [...groups.values()];
-  if (cache) {
-    const seqOf = g => Number(cache.conditions?.[g.key]?.seq ?? -1);
-    order.sort((a, b) => seqOf(a) - seqOf(b));
-  }
+  if (cache) order.sort((a, b) => seqOf(cache.conditions?.[a.key]) - seqOf(cache.conditions?.[b.key]));
   for (const g of order) {
-    if (cache && freshCondition(cache.conditions?.[g.key], now)) continue;
-    if (Date.now() >= until) { res.skipped++; continue; }
+    const last = cache?.conditions?.[g.key];
+    if (cache && freshCondition(last, now)) {
+      if (last.met === true) clear(g); // items added since that success clear without asking gh again
+      continue;
+    }
+    if (Date.now() >= until) { skip(g); continue; }
     let met;
     try {
       met = conditionMet(g.cond, g.items[0], gh);
     } catch (err) {
-      if (err.notStarted) { res.skipped++; continue; }
-      if (err.timedOut) res.timedOut = true;
+      if (err.notStarted) { skip(g); continue; }
       const error = oneLine(err.message);
+      if (err.unproven) {
+        for (const it of g.items) res.errors.push({ id: it.id, error, gh: false });
+        if (cache) remember(cache, g.key, { met: false, note: error }, now);
+        continue;
+      }
+      if (err.timedOut) res.timedOut = true;
       for (const it of g.items) res.errors.push({ id: it.id, error, gh: true });
       if (cache) remember(cache, g.key, { error }, now);
       continue;
     }
     if (cache) remember(cache, g.key, { met }, now);
-    if (!met) continue;
-    for (const it of g.items) {
-      const patch = { id: it.id, status: 'cleared', cleared_at: iso(now) };
-      appendLine(ctx.heldFile, patch);
-      res.cleared.push({ ...it, ...patch });
-    }
+    if (met) clear(g);
   }
   if (cache?.conditions) {
     cache.conditions = Object.fromEntries(Object.entries(cache.conditions).filter(([k]) => groups.has(k)));
+  }
+  if (res.cleared.length) {
+    const status = new Map(readHeld(ctx.heldFile).map(i => [i.id, i.status]));
+    res.cleared = res.cleared.filter(i => status.get(i.id) === 'cleared');
   }
   return res;
 }
@@ -441,8 +495,9 @@ function dateLine(now, oq) {
 const MAX_PROBLEM_LINES = 5;
 
 // Slack mrkdwn for the owner's self-DM, or '' when nothing waits and every check ran. Runs check first, then
-// the scan. A scan or held check that failed, or a scan that hit the limit, adds a "_Could not check: ..._"
-// line, and that line alone is enough to print the digest, so a failure never reads as an empty queue.
+// the scan. A repo or held check that failed or that the time budget left out, or a scan that hit the limit,
+// adds a "_Could not check: ..._" line, and that line alone is enough to print the digest, so a failure never
+// reads as an empty queue.
 export function digest(ctx, gh, now = nowMs()) {
   const checked = checkHeld(ctx, gh, now);
   const scanned = scan(ctx, gh, now);
@@ -454,9 +509,10 @@ export function digest(ctx, gh, now = nowMs()) {
   const blocked = scanned.items.filter(i => i.class === 'blocked');
   const oldHeld = stillHeld.filter(i => now - (Date.parse(i.added_at) || now) >= idleMs);
   const problems = [
-    ...(scanned.error ? [`pull requests in ${scanned.error}`] : []),
+    ...(scanned.errors || []).map(e => `pull requests in ${e.repo} (${e.error})`),
     ...(scanned.incomplete ? [`every pull request (${scanned.incomplete_reason})`] : []),
     ...checked.errors.map(e => `held question ${e.id} (${e.error})`),
+    ...checked.notChecked.map(e => `held question ${e.id} (${e.error})`),
   ];
   if (!cleared.length && !waiting.length && !blocked.length && !oldHeld.length && !problems.length) return '';
   const lines = [`*Waiting on you: ${dateLine(now, ctx.oq)}*`];
@@ -487,33 +543,40 @@ function writeJson(file, obj) {
   writeFileSync(file, JSON.stringify(obj) + '\n');
 }
 
-// Is a fresh scan needed? Not without repos, and not while a result or an error for these settings is fresh.
+const freshRepo = (entry, now) => fresh(entry, now, entry?.error ? ERROR_CACHE_MS : CACHE_MS);
+
+// Is any repo's scan due? Not without repos, and not while every repo's result or error is fresh.
 function scanIsDue(ctx, cache, now) {
-  if (!scanRepos(ctx.oq).length) return false;
-  const key = scanKey(ctx);
-  if (cache.scan?.key === key && fresh(cache.scan, now, CACHE_MS)) return false;
-  if (cache.scan_error?.key === key && fresh(cache.scan_error, now, ERROR_CACHE_MS)) return false;
-  return true;
+  return scanRepos(ctx.oq).some(repo => !freshRepo(cache.repos?.[repoKey(ctx, repo)], now));
 }
 
-// The scan through the cache, which is keyed on the settings it used. A failed or unfinished scan falls back
-// to the last result for the same settings, whatever its age. Returns { items, error? }.
+// The scan through the cache, one entry per repo (keyed on the repo and the settings that shape its result).
+// A fresh entry is reused; the least recently tried repo goes first. A repo that fails keeps its last items,
+// whatever their age, and is reported; a repo the time budget left out keeps them too and waits for the next
+// call. One repo never hides another's result. Returns { items, error? }.
 function cachedScan(ctx, gh, now, cache) {
-  if (!scanRepos(ctx.oq).length) return { items: [] };
-  const key = scanKey(ctx);
-  const last = cache.scan?.key === key ? cache.scan : null;
-  const lastItems = last?.items || [];
-  if (last && fresh(last, now, CACHE_MS)) return { items: lastItems };
-  if (cache.scan_error?.key === key && fresh(cache.scan_error, now, ERROR_CACHE_MS)) return { items: lastItems };
-  const res = scan(ctx, gh, now);
-  if (res.error && res.notStarted) return { items: lastItems }; // no time left to start: try again next call
-  if (res.error) {
-    cache.scan_error = { at: iso(now), key, error: res.error };
-    return { items: lastItems, error: res.error };
+  const repos = scanRepos(ctx.oq);
+  const entries = { ...cache.repos };
+  const keys = new Map(repos.map(r => [r, repoKey(ctx, r)]));
+  const errors = [];
+  const order = [...repos].sort((a, b) => seqOf(entries[keys.get(a)]) - seqOf(entries[keys.get(b)]));
+  for (const repo of order) {
+    const key = keys.get(repo);
+    const last = entries[key];
+    if (freshRepo(last, now)) continue;
+    try {
+      entries[key] = { at: iso(now), seq: nextSeq(cache), items: scanRepo(ctx, gh, repo, now).items };
+    } catch (err) {
+      if (err.notStarted) continue;
+      const error = oneLine(err.message);
+      errors.push(`${repo}: ${error}`);
+      entries[key] = { at: iso(now), seq: nextSeq(cache), items: last?.items || [], error };
+    }
   }
-  cache.scan = { at: iso(now), key, items: res.items };
+  cache.repos = Object.fromEntries([...keys.values()].filter(k => entries[k]).map(k => [k, entries[k]]));
+  delete cache.scan; // the single-entry cache of an earlier version
   delete cache.scan_error;
-  return { items: res.items };
+  return { items: repos.flatMap(r => entries[keys.get(r)]?.items || []), ...(errors.length ? { error: errors.join('; ') } : {}) };
 }
 
 const clip = (s, n) => {
@@ -521,7 +584,8 @@ const clip = (s, n) => {
   return t.length > n ? `${t.slice(0, n - 3)}...` : t;
 };
 
-// Rows in order until the text would pass the limit. Rows left out are counted in a "+N more" line that says
+// Rows in order while they fit under the limit; a row that does not fit is left out and the next ones are
+// still tried, so one long row cannot hide the rest. Rows left out are counted in a "+N more" line that says
 // where to see them. Returns { text, shown: the ids of the held items shown }.
 function fitRows(head, rows, tail, limit) {
   const more = n => `+${n} more: run node "${HELD_CLI}" list` +
@@ -531,7 +595,7 @@ function fitRows(head, rows, tail, limit) {
   const shown = new Set();
   let used = 0;
   for (const r of rows) {
-    if (used + r.line.length + 1 > room) break;
+    if (used + r.line.length + 1 > room) continue;
     lines.push(r.line);
     used += r.line.length + 1;
     if (r.id) shown.add(r.id);
@@ -540,11 +604,20 @@ function fitRows(head, rows, tail, limit) {
   return { text: [head, ...lines].join('\n') + tail, shown };
 }
 
+// A link longer than LINK_LIMIT is shown as the owner/repo#n of its pull request or issue, else as its start.
+// The row's id still leads to the full link (held.mjs list), and the owner/repo#n still counts as naming it.
+function linkText(link) {
+  const l = oneLine(link);
+  if (l.length <= LINK_LIMIT) return l;
+  const ref = refOf({ link: l });
+  return ref ? `${ref} (long link shortened, see held.mjs list)` : `${l.slice(0, LINK_LIMIT - 3)}...`;
+}
+
 function noticeText(cleared, waiting, held, now) {
   const rows = [
-    ...cleared.map(i => ({ id: i.id, line: `- blocker cleared, ask again now: ${clip(i.question, QUESTION_LIMIT)} ${i.link} (id ${i.id})` })),
-    ...waiting.map(i => ({ pr: true, line: `- ${i.repo}#${i.number} ${clip(i.title, QUESTION_LIMIT)} ${i.url} (${i.reason})` })),
-    ...held.map(i => ({ id: i.id, line: `- held: ${clip(i.question, QUESTION_LIMIT)} ${i.link} (waiting for ${i.unblock}, held ${duration(now - (Date.parse(i.added_at) || now))}, id ${i.id})` })),
+    ...cleared.map(i => ({ id: i.id, line: `- blocker cleared, ask again now: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (id ${i.id})` })),
+    ...waiting.map(i => ({ pr: true, line: `- ${i.repo}#${i.number} ${clip(i.title, QUESTION_LIMIT)} ${linkText(i.url)} (${i.reason})` })),
+    ...held.map(i => ({ id: i.id, line: `- held: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (waiting for ${i.unblock}, held ${duration(now - (Date.parse(i.added_at) || now))}, id ${i.id})` })),
   ];
   const tail = '\n\nStart your next status update with these items and their links. ' +
     (cleared.length ? 'Ask each question whose blocker cleared again now. ' : '') +
@@ -555,7 +628,7 @@ function noticeText(cleared, waiting, held, now) {
 function stopReason(items, now) {
   const rows = items.map(i => ({
     id: i.id,
-    line: `- ${clip(i.question, QUESTION_LIMIT)} ${i.link} (blocker cleared: ${i.unblock}, ${duration(now - (Date.parse(i.cleared_at) || now))} ago; id ${i.id})`,
+    line: `- ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (blocker cleared: ${i.unblock}, ${duration(now - (Date.parse(i.cleared_at) || now))} ago; id ${i.id})`,
   }));
   const head = `owner-queue: ${items.length === 1 ? 'a held question is' : 'held questions are'} unblocked and not yet asked again in this session.`;
   const tail = '\n\nPut each question to the owner again now, at the top of your reply, with its link. ' +
@@ -563,19 +636,19 @@ function stopReason(items, now) {
   return fitRows(head, rows, tail, REASON_LIMIT).text;
 }
 
-// When this hook process started: the time budget covers loading settings and finding the repo too.
-const startedAt = () => Math.min(Date.now(), Math.floor(performance.timeOrigin || Date.now()));
+// When this process started: the time budget covers loading settings and finding the repo too.
+export const startedAt = () => Math.min(Date.now(), Math.floor(performance.timeOrigin || Date.now()));
 
 // One hook call. Returns the JSON to print, or null. warn(line) reports a problem that did not stop the call.
 export function ownerQueueHook(input, warn = () => {}) {
   if (String(process.env.AGENT_HARNESS_OWNER_QUEUE || '').toLowerCase() === 'off') return null;
   const event = input.hook_event_name;
   if (!['SessionStart', 'UserPromptSubmit', 'Stop'].includes(event)) return null;
-  const ctx = loadContext({ cwd: input.cwd || process.cwd() });
-  if (!ctx || ctx.oq?.enabled === false) return null;
-  const now = nowMs();
   const budget = budgetMs(HOOK_BUDGET_MS);
   const deadline = startedAt() + budget;
+  const ctx = loadContext({ cwd: input.cwd || process.cwd(), deadline });
+  if (!ctx || ctx.oq?.enabled === false) return null;
+  const now = nowMs();
   const cacheFile = path.join(ctx.stateDir, 'owner-queue-cache.json');
   const cache = readJson(cacheFile, {});
   const sessionFile = path.join(ctx.stateDir, 'owner-queue-sessions', `${safeId(input.session_id)}.json`);
@@ -598,11 +671,12 @@ export function ownerQueueHook(input, warn = () => {}) {
     }
     const checked = checkHeld(ctx, makeGh(deadline), now, { cache, until: deadline });
     writeJson(cacheFile, cache);
-    const failed = checked.errors.filter(e => e.gh);
-    if (failed.length) throw new Error(`no stop check, a held question could not be checked: ${failed[0].id}: ${failed[0].error}`);
+    // A question this message names counts as raised even when another check failed below.
     const cleared = readHeld(ctx.heldFile).filter(i => i.status === 'cleared');
     markRaised(cleared);
     writeJson(sessionFile, { ...session, raised: [...raised] });
+    const failed = checked.errors.filter(e => e.gh);
+    if (failed.length) throw new Error(`no stop check, a held question could not be checked: ${failed[0].id}: ${failed[0].error}`);
     const due = cleared.filter(i => !raised.has(i.id));
     if (!due.length) return null;
     writeJson(marker, { at: iso(now) });

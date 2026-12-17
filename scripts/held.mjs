@@ -13,11 +13,12 @@
 // only appends: add writes the item, check and resolve write a patch line for it. Lines are folded by id, so two
 // writers, or two machines appending to one synced file, lose nothing. A line that cannot be read stays in the
 // file; list counts such lines on stderr. check marks items whose condition is now true as cleared and prints
-// them; a gh error leaves the item held, is reported on stderr, and still exits 0.
+// them; a gh error leaves the item held, is reported on stderr, and still exits 0. Items the time budget left
+// unchecked are reported too: one stderr line each, and not_checked in --json.
 
 import process from 'node:process';
 import {
-  CLI_BUDGET_MS, addHeld, budgetMs, checkHeld, duration, listHeld, loadContext, makeGh, nowMs, resolveHeld, skippedLines,
+  CLI_BUDGET_MS, addHeld, budgetMs, checkHeld, duration, listHeld, loadContext, makeGh, nowMs, resolveHeld, skippedLines, startedAt,
 } from '../hooks/owner-queue.mjs';
 
 const USAGE = 'usage: held.mjs add --link <url> --question <text> [--unblock <condition>] | list [--json] | check [--json] | resolve <id>   (each takes --project <name>)';
@@ -95,9 +96,10 @@ function main() {
     else process.stdout.write(items.length ? items.map(i => line(i, now)).join('\n') + '\n' : 'Nothing held.\n');
     return;
   }
-  const res = checkHeld(ctx, makeGh(Date.now() + budgetMs(CLI_BUDGET_MS)), now);
+  const res = checkHeld(ctx, makeGh(startedAt() + budgetMs(CLI_BUDGET_MS)), now); // the budget counts from the process start
   for (const e of res.errors) process.stderr.write(`held: ${e.id} stays held, check failed: ${e.error}\n`);
-  if (opts.json) process.stdout.write(JSON.stringify({ cleared: res.cleared, errors: res.errors }, null, 2) + '\n');
+  for (const e of res.notChecked) process.stderr.write(`held: ${e.id} stays held, ${e.error}; run check again\n`);
+  if (opts.json) process.stdout.write(JSON.stringify({ cleared: res.cleared, errors: res.errors, not_checked: res.notChecked }, null, 2) + '\n');
   else for (const i of res.cleared) process.stdout.write(`cleared ${line(i, now).slice(2)}\n`);
 }
 
