@@ -58,12 +58,14 @@ The hooks in `hooks/` back some of these rules in code. Registration is in the R
 - `done-check.mjs` stops the agent from ending a turn once when the tests fail, the secret scan hits, or the last message says "done" without quoting check output.
 - `review-rounds.mjs` refuses another cross-harness review round on a pull request when its last round found no P0 or P1, or when round 5 (`REVIEW_MAX_ROUNDS`) still found one: report to the owner then.
 - `pre-compact.mjs` and `session-start.mjs` save a checkpoint before a compaction and send these hard rules and the tail of `ATTEMPTS.md` back afterwards.
+- `owner-queue.mjs` lists what waits on the owner (held questions whose blocker cleared, green and idle pull requests, questions still held) at session start and every 30 minutes on a prompt, and stops a turn once when a cleared question was not asked again.
 
 `evals/` checks that these rules change behaviour: scripted scenarios that tempt an agent to break one, run without the rule and with it.
 
 ## Docs and hand-backs
 
 - **One doc per topic.** Before creating a doc, search the repo for one on the same topic. If it exists, extend it in place and add a dated "Updated YYYY-MM-DD" note where the content changed. A summary goes at the top of its evidence doc, not in a new file. When two docs overlap, merge them, delete the loser and fix every link in the same commit. A task that runs more than once (a review, a security or load pass) adds a dated section to its first doc.
+- **What waits on the owner comes first.** Every status update starts with what waits on the owner; when you hold work on a question, record it with held.mjs: `node scripts/held.mjs add --link <url> --question "<text>" --unblock <condition>`. Each item keeps its link. When its blocker clears, ask the question again in that same turn, and run `held.mjs resolve <id>` once the owner answers.
 - **Report outcomes as they are.** Say what ran, what passed, what failed and what you skipped. A partial result is labelled partial. Never round a failure up to "mostly works".
 - **Text the human will paste** (a form answer, a message, a post) goes in a ```text block with plain text only: bare URLs, "- " for lists, and no bold, backticks, links or headings, because those paste literally. Notes and caveats stay outside the block.
 

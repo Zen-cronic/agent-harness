@@ -91,6 +91,8 @@ Start the `acceptance-judge` agent with the verbatim spec, the pinned revision, 
 
 The human merges. Never merge, force-push, deploy to production or submit anything without an explicit request in this session.
 
+Handing the human a merge or a decision follows the AGENTS.md rule "What waits on the owner comes first": put it at the top of the report with its link. When you hold the next step on their answer, record it with `$H/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>` (`manual`, or `checks-green:<owner>/<repo>#<N>` when it also waits on CI), so the owner-queue hook raises it again once the blocker clears.
+
 ### 9. Advance and keep the lesson
 
 Update the checkpoint, name the next task, and stop: one run does one task unless the user asked for more. For each problem solved on the way, `attempts-log` picks the strongest cheap form: a regression test, then a lint, hook or CI rule, then a proposed hard rule, then a note.
@@ -109,7 +111,7 @@ When a new feature or surface is asked for close to a deadline or a release, say
 
 ## What the user gets back
 
-One report: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
+One report. It opens with what waits on the user (a merge, a decision, a held question), each with its link. Then: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
 
 ## Stop and hand back when
 
@@ -119,4 +121,4 @@ One report: the spec ids and the test that covers each, with its result; the bui
 - the time or cost cap is reached;
 - review still has a P0 or P1 after 3 rounds.
 
-Write the blocker and its fix steps into the checkpoint before stopping.
+Write the blocker and its fix steps into the checkpoint before stopping. When the blocker is a question to the human, also record it with `held.mjs add` (step 8).
