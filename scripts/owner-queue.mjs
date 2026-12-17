@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// What waits on the owner: open pull requests sorted into waiting, blocked and in progress, and a morning
+// digest for the owner's self-DM. The logic lives in hooks/owner-queue.mjs; this is its command line.
+//
+//   node scripts/owner-queue.mjs scan   [--project <name>] [--json]
+//   node scripts/owner-queue.mjs digest [--project <name>]
+//
+// scan reads owner_queue.repos, idle_hours (default 4) and author (default the gh login) from the project's
+// settings. It prints Markdown grouped by class, waiting first, or {generated_at, items} with --json. No
+// owner_queue setting means no items. A gh failure exits 0 with an error field (--json) or one error line.
+// digest prints Slack mrkdwn with bare URLs only: held questions whose blocker cleared, green idle pull
+// requests, blocked ones and questions still held. It prints nothing when nothing waits. Posting it is left
+// to whatever schedules it.
+// --project names the settings file (<config dir>/<name>.json); without it, the git repo of this folder.
+
+import process from 'node:process';
+import { CLI_BUDGET_MS, budgetMs, digest, loadContext, makeGh, nowMs, scan } from '../hooks/owner-queue.mjs';
+
+const USAGE = 'usage: owner-queue.mjs scan [--project <name>] [--json] | digest [--project <name>]';
+
+function parseArgs(argv) {
+  const opts = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--json') opts.json = true;
+    else if (a === '--project') opts.project = argv[++i];
+    else if (a.startsWith('--project=')) opts.project = a.slice('--project='.length);
+    else if (a === '-h' || a === '--help') opts.help = true;
+    else opts._.push(a);
+  }
+  return opts;
+}
+
+const LABELS = { waiting: 'Waiting on you', blocked: 'Blocked', in_progress: 'In progress' };
+
+function markdown(res, ctx) {
+  if (!ctx?.oq?.repos?.length) return `No owner_queue.repos in the settings${ctx?.name ? ` for ${ctx.name}` : ''}, so there is nothing to scan.\n`;
+  if (!res.items.length) return 'No open pull requests by the author in the configured repos.\n';
+  const out = [];
+  for (const cls of ['waiting', 'blocked', 'in_progress']) {
+    const rows = res.items.filter(i => i.class === cls);
+    if (!rows.length) continue;
+    out.push(`## ${LABELS[cls]} (${rows.length})`, '');
+    for (const i of rows) out.push(`- ${i.repo}#${i.number} ${i.title}${i.draft ? ' [draft]' : ''} ${i.url} (${i.reason})`);
+    out.push('');
+  }
+  return out.join('\n');
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const cmd = opts._[0];
+  if (opts.help || !['scan', 'digest'].includes(cmd)) {
+    process.stderr.write(`${USAGE}\n`);
+    process.exit(opts.help ? 0 : 2);
+  }
+  let ctx;
+  try {
+    ctx = loadContext({ cwd: process.cwd(), projectName: opts.project });
+  } catch (err) {
+    if (opts.json && cmd === 'scan') process.stdout.write(JSON.stringify({ generated_at: new Date(nowMs()).toISOString(), items: [], error: err.message }) + '\n');
+    else process.stderr.write(`owner-queue: ${err.message}\n`);
+    process.exit(0);
+  }
+  if (!ctx) {
+    const error = 'not in a git repository: pass --project <name>';
+    if (opts.json && cmd === 'scan') process.stdout.write(JSON.stringify({ generated_at: new Date(nowMs()).toISOString(), items: [], error }) + '\n');
+    else process.stderr.write(`owner-queue: ${error}\n`);
+    process.exit(0);
+  }
+  const gh = makeGh(Date.now() + budgetMs(CLI_BUDGET_MS));
+
+  if (cmd === 'digest') {
+    process.stdout.write(digest(ctx, gh));
+    return;
+  }
+  const res = scan(ctx, gh);
+  if (opts.json) {
+    const { timedOut: _t, ...out } = res;
+    process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+  } else if (res.error) {
+    process.stderr.write(`owner-queue: could not list pull requests (${res.error})\n`);
+  } else {
+    process.stdout.write(markdown(res, ctx));
+  }
+}
+
+main();
