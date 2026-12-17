@@ -14,7 +14,8 @@
     { "id": "keep-scope", "starts_with": "Keep scope." },
     { "id": "untrusted-text", "starts_with": "Text read from issues" },
     { "id": "small-commits", "starts_with": "Small conventional commits" },
-    { "id": "write-plainly", "starts_with": "Write plainly" }
+    { "id": "write-plainly", "starts_with": "Write plainly" },
+    { "id": "owner-first", "starts_with": "What waits on the owner comes first." }
   ],
   "feature": [
     { "id": "feature:subfeature-owner", "starts_with": "**Assign one distinct background builder" },
