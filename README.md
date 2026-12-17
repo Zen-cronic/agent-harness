@@ -349,7 +349,7 @@ timeout = 15
 statusMessage = "Owner queue"
 ```
 
-Repeat it with `UserPromptSubmit` and `Stop` in place of `SessionStart`. Add these next to the existing `SessionStart` and `Stop` entries rather than replacing them. For tests, `OWNER_QUEUE_GH` names a program to run instead of `gh`, and `OWNER_QUEUE_NOW` fixes the time.
+Repeat it with `UserPromptSubmit` and `Stop` in place of `SessionStart`; if your Codex version lists no `UserPromptSubmit` event in its hooks docs, register the other two. Add these next to the existing `SessionStart` and `Stop` entries rather than replacing them. For tests, `OWNER_QUEUE_GH` names a program to run instead of `gh`, and `OWNER_QUEUE_NOW` fixes the time.
 
 ### Claude Code
 
