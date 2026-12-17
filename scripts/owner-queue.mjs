@@ -15,11 +15,15 @@
 // digest prints Slack mrkdwn with bare URLs only: held questions whose blocker cleared, green idle pull
 // requests, blocked ones and questions still held. A repo or held check that failed, or that the time budget
 // left out, adds a "_Could not check: <what>_" line, which alone is enough to print the digest; the exit code stays 0. It prints
-// nothing only when nothing waits and every check ran. Posting it is left to whatever schedules it.
+// nothing only when nothing waits and every check ran. When the digest cannot run at all (settings that do not
+// parse, no project, a held file it cannot read), it still prints the date and a "_Could not check: <what>_"
+// line on stdout, with exit code 0. Posting it is left to whatever schedules it.
 // --project names the settings file (<config dir>/<name>.json); without it, the git repo of this folder.
 
 import process from 'node:process';
-import { CLI_BUDGET_MS, budgetMs, digest, loadContext, makeGh, nowMs, scan, startedAt } from '../hooks/owner-queue.mjs';
+import {
+  CLI_BUDGET_MS, budgetMs, digest, digestFailure, loadContext, makeGh, nowMs, scan, startedAt,
+} from '../hooks/owner-queue.mjs';
 
 const USAGE = 'usage: owner-queue.mjs scan [--project <name>] [--json] | digest [--project <name>]';
 
@@ -60,24 +64,31 @@ function main() {
     process.stderr.write(`${USAGE}\n`);
     process.exit(opts.help ? 0 : 2);
   }
+  // A setup failure: the digest prints it on stdout, so it never reads as an empty queue; scan --json reports
+  // it in error; otherwise one stderr line. Exit code 0.
+  const setupFailed = (what, error) => {
+    if (cmd === 'digest') process.stdout.write(digestFailure(`${what} (${error})`));
+    if (opts.json && cmd === 'scan') process.stdout.write(JSON.stringify({ generated_at: new Date(nowMs()).toISOString(), items: [], error }) + '\n');
+    else process.stderr.write(`owner-queue: ${error}\n`);
+    process.exit(0);
+  };
   let ctx;
   try {
     ctx = loadContext({ cwd: process.cwd(), projectName: opts.project });
   } catch (err) {
-    if (opts.json && cmd === 'scan') process.stdout.write(JSON.stringify({ generated_at: new Date(nowMs()).toISOString(), items: [], error: err.message }) + '\n');
-    else process.stderr.write(`owner-queue: ${err.message}\n`);
-    process.exit(0);
+    setupFailed('the settings', err.message);
   }
-  if (!ctx) {
-    const error = 'not in a git repository: pass --project <name>';
-    if (opts.json && cmd === 'scan') process.stdout.write(JSON.stringify({ generated_at: new Date(nowMs()).toISOString(), items: [], error }) + '\n');
-    else process.stderr.write(`owner-queue: ${error}\n`);
-    process.exit(0);
-  }
+  if (!ctx) setupFailed('the project', 'not in a git repository: pass --project <name>');
   const gh = makeGh(startedAt() + budgetMs(CLI_BUDGET_MS)); // the budget counts from the process start
 
   if (cmd === 'digest') {
-    process.stdout.write(digest(ctx, gh));
+    let text;
+    try {
+      text = digest(ctx, gh);
+    } catch (err) {
+      setupFailed('the owner queue', err.message);
+    }
+    process.stdout.write(text);
     return;
   }
   const res = scan(ctx, gh);

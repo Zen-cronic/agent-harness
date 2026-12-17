@@ -51,7 +51,7 @@ function existingDir(p) {
   }
 }
 
-// The repository a folder belongs to: { top, name, gitDir }, or null outside git.
+// The repository a folder belongs to: { top, name, gitDir, root }, or null outside git. root is the main checkout.
 // `name` is the folder name of the main checkout, so every worktree of a repo shares its settings.
 export function projectOf(dir) {
   const d = existingDir(dir);
@@ -61,7 +61,13 @@ export function projectOf(dir) {
   const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], d);
   const gitDir = git(['rev-parse', '--absolute-git-dir'], d);
   const name = common.endsWith('/.git') ? path.basename(path.dirname(common)) : path.basename(top);
-  return { top, name, gitDir };
+  return { top, name, gitDir, root: mainCheckout(common, top) };
+}
+
+// The folder of the main checkout, the same from every worktree and subfolder of a repo: the parent of the
+// common git dir, else the top of this checkout.
+export function mainCheckout(common, top) {
+  return common.endsWith('/.git') ? path.dirname(common) : top;
 }
 
 export function configDir() {
@@ -219,7 +225,7 @@ export function projectOfBy(dir, deadline) {
   const common = run(['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const gitDir = run(['rev-parse', '--absolute-git-dir']);
   const name = common.endsWith('/.git') ? path.basename(path.dirname(common)) : path.basename(top);
-  return { top, name, gitDir };
+  return { top, name, gitDir, root: mainCheckout(common, top) };
 }
 
 export function readJson(file, fallback) {

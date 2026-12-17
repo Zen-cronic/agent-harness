@@ -10,19 +10,23 @@
 //   - Stop: blocks when a held question cleared and no message of this session has named it yet (its link or
 //     the owner/repo#n of that link). Never blocks twice in a row. When a gh check fails, it does not block.
 // Each held condition and each scanned repo keep their own cached result in the state folder: 10 minutes, 2
-// minutes for an error. A fresh success also clears questions added since with the same condition. Each call
+// minutes for an error. A fresh pr-merged success also clears questions added since with the same condition;
+// checks-green and workflow-success can turn red, so they are checked again for a new question. Each call
 // has a time budget (8 s, or OWNER_QUEUE_BUDGET_MS) counted from the process start, and git discovery runs
 // inside it too. The least recently checked condition or repo goes first, and part of the budget is kept for
 // the scan, so one slow check cannot starve the rest; one failing repo never hides the others. When the
 // budget runs out the hook uses the last cache or adds nothing. A question the stop message names counts as
-// raised even when another check fails during that stop.
+// raised even when another check fails during that stop. The held file is read once per call (again after a
+// write that clears questions) and every cleared line goes out in one append.
 // It fails open: on any error it writes one line to stderr and exits 0 without a block.
 // Off switches: AGENT_HARNESS_OWNER_QUEUE=off, or "owner_queue": { "enabled": false } in the settings.
 // For tests: OWNER_QUEUE_GH replaces gh, OWNER_QUEUE_NOW fixes the time, AGENT_HARNESS_STATE_DIR moves state.
 
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -117,22 +121,35 @@ function settingsByName(name) {
   }
 }
 
-// { name, top, settings, oq, heldFile, stateDir }, or null outside a git repo with no --project.
+// The held file: owner_queue.held_file, else held.jsonl in the state folder. A relative held_file is taken
+// from the project root (the main checkout), so every subfolder and worktree finds the same file. With no
+// project root (--project from outside the repo) a relative one throws rather than land in this folder.
+function heldFileOf(oq, root, stateDir) {
+  if (!oq?.held_file) return path.join(stateDir, 'held.jsonl');
+  const p = expand(String(oq.held_file));
+  if (path.isAbsolute(p)) return path.normalize(p);
+  if (root) return path.resolve(root, p);
+  throw new Error(`owner_queue.held_file "${oq.held_file}" is relative and the project root is not known here: ` +
+    'run inside the repo, or set an absolute or ~/ path');
+}
+
+// { name, top, root, settings, oq, heldFile, stateDir }, or null outside a git repo with no --project.
 // projectName is a settings name, as the hooks resolve it (the main checkout's folder name).
 // deadline (a Date.now() time) bounds finding the git repo; past it, this throws.
 export function loadContext({ cwd = process.cwd(), projectName, deadline = Infinity } = {}) {
   const here = Number.isFinite(deadline) ? projectOfBy(cwd, deadline) : projectOf(cwd);
   let name = projectName;
   let top = null;
-  if (name) top = here?.name === name ? here.top : null;
-  else if (here) ({ name, top } = here);
+  let root = null;
+  if (name) ({ top = null, root = null } = here?.name === name ? here : {});
+  else if (here) ({ name, top, root } = here);
   else return null;
   const loaded = top ? loadSettings({ name, top }) : settingsByName(name);
   const settings = loaded?.settings || {};
   const oq = settings.owner_queue && typeof settings.owner_queue === 'object' ? settings.owner_queue : null;
   const stateDir = projectStateFolder(name);
-  const heldFile = oq?.held_file ? path.resolve(expand(String(oq.held_file))) : path.join(stateDir, 'held.jsonl');
-  return { name, top, settings, oq, heldFile, stateDir };
+  const heldFile = heldFileOf(oq, root || top, stateDir);
+  return { name, top, root, settings, oq, heldFile, stateDir };
 }
 
 export function idleMsOf(oq) {
@@ -288,16 +305,31 @@ export const readHeld = file => foldHeld(readText(file)).filter(i => i.question)
 // How many lines of the held file could not be read as items
 export const skippedLines = ctx => parseHeld(readText(ctx.heldFile)).skipped;
 
-// Append one line. A file that a sync left without a final newline gets one first.
-function appendLine(file, obj) {
-  mkdirSync(path.dirname(file), { recursive: true });
-  let prefix = '';
-  if (existsSync(file) && statSync(file).size > 0) {
-    const text = readFileSync(file, 'utf8');
-    if (!text.endsWith('\n')) prefix = '\n';
+// Does a non-empty file end without a newline? Reads its last byte only.
+function endsWithoutNewline(file) {
+  let fd;
+  try {
+    fd = openSync(file, 'r');
+    const size = fstatSync(fd).size;
+    if (!size) return false;
+    const last = Buffer.alloc(1);
+    readSync(fd, last, 0, 1, size - 1);
+    return last[0] !== 0x0a;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
-  appendFileSync(file, `${prefix}${JSON.stringify(obj)}\n`);
 }
+
+// Append lines in one write. A file that a sync left without a final newline gets one first.
+function appendLines(file, objs) {
+  if (!objs.length) return;
+  mkdirSync(path.dirname(file), { recursive: true });
+  const prefix = endsWithoutNewline(file) ? '\n' : '';
+  appendFileSync(file, prefix + objs.map(o => `${JSON.stringify(o)}\n`).join(''));
+}
+const appendLine = (file, obj) => appendLines(file, [obj]);
 
 const hostName = () => os.hostname().split('.')[0] || 'unknown-host';
 
@@ -326,16 +358,69 @@ export function resolveHeld(ctx, id, now = nowMs()) {
   return { ...it, ...patch };
 }
 
-// Cleared first, then held; never resolved
-export function listHeld(ctx) {
-  const items = readHeld(ctx.heldFile);
+// Cleared first, then held; never resolved. items: what checkHeld returned, else the file is read.
+export function listHeld(ctx, items = readHeld(ctx.heldFile)) {
   return [...items.filter(i => i.status === 'cleared'), ...items.filter(i => i.status === 'held' || !i.status)];
 }
 
 const FAILED_RUN = ['failure', 'timed_out', 'startup_failure'];
 
-// Is the condition true now? Throws on a gh error.
-function conditionMet(cond, item, gh) {
+const isoSec = t => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const lower = s => String(s || '').toLowerCase();
+const outOfTime = () => Object.assign(new Error(NOT_CHECKED), { notStarted: true });
+
+// workflow-success on the runs read so far, newest first: false when they already rule it out, else true.
+// The latest run by start time, queued and running ones included, must itself have finished with success,
+// after the item was added. A failure counts from when it finished, so no older run may still be going (it
+// could fail later), and none may have failed at or after the success. Older pages only add older runs, so a
+// false here is final.
+function runsAllowSuccess(runs, addedAt) {
+  const [latest, ...older] = runs;
+  if (!latest || lower(latest.status) !== 'completed' || lower(latest.conclusion) !== 'success') return false;
+  const doneAt = Date.parse(latest.updatedAt) || 0;
+  if (doneAt <= addedAt) return false;
+  return older.every(r => lower(r.status) === 'completed' &&
+    !(FAILED_RUN.includes(lower(r.conclusion)) && (Date.parse(r.updatedAt) || 0) >= doneAt));
+}
+
+// workflow-success: reads every run that could matter, a page of RUN_PAGE at a time, newest first. GitHub
+// cancels any run after 35 days, so a run that started more than 35 days before the item was added ended
+// before it, and before any success that counts: the pages stop there (--created), or at a page that already
+// reaches back that far. The next page asks for runs created up to the oldest one seen. Past until, or when a
+// full page brings no run not seen before, it throws: not checked this time, or not provable.
+function workflowSucceeded(cond, item, gh, until) {
+  const addedAt = Date.parse(item.added_at) || 0;
+  const since = addedAt - MAX_RUN_MS;
+  const seen = new Set();
+  const runs = [];
+  let created = `>=${isoSec(since)}`;
+  for (;;) {
+    if (Date.now() >= until) throw outOfTime();
+    const page = ghJson(gh, ['run', 'list', '--repo', cond.repo, '--branch', cond.branch, '--workflow', cond.workflow,
+      '--created', created, '--limit', String(RUN_PAGE), '--json', 'databaseId,status,conclusion,createdAt,updatedAt']);
+    const list = Array.isArray(page) ? page : [];
+    let added = 0;
+    for (const r of list) {
+      const key = r.databaseId ?? JSON.stringify(r);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      runs.push(r);
+      added++;
+    }
+    runs.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    if (!runsAllowSuccess(runs, addedAt)) return false;
+    const oldest = Math.min(...list.map(r => Date.parse(r.createdAt) || 0));
+    if (list.length < RUN_PAGE || oldest < since) return true;
+    if (!added) {
+      throw Object.assign(new Error(`cannot read further back: a full page of ${RUN_PAGE} runs of ${cond.workflow} on ` +
+        `${cond.branch} held no run not seen before; use checks-green, or resolve it by hand`), { unproven: true });
+    }
+    created = `${isoSec(since)}..${isoSec(oldest)}`;
+  }
+}
+
+// Is the condition true now? Throws on a gh error, and past until.
+function conditionMet(cond, item, gh, until = Infinity) {
   if (cond.kind === 'manual') return false;
   if (cond.kind === 'pr-merged') {
     const pr = ghJson(gh, ['pr', 'view', String(cond.number), '--repo', cond.repo, '--json', 'state,mergedAt']);
@@ -346,30 +431,7 @@ function conditionMet(cond, item, gh) {
     const sum = summarizeChecks(pr.statusCheckRollup);
     return sum.count > 0 && !sum.failed.length && !sum.pending.length;
   }
-  if (cond.kind === 'workflow-success') {
-    const runs = ghJson(gh, ['run', 'list', '--repo', cond.repo, '--branch', cond.branch, '--workflow', cond.workflow,
-      '--limit', String(RUN_PAGE), '--json', 'status,conclusion,createdAt,updatedAt']);
-    // The latest run by start time, queued and running ones included, must itself have finished with success,
-    // after the item was added.
-    const all = (Array.isArray(runs) ? runs : []).slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    const latest = all[0];
-    if (!latest || String(latest.status).toLowerCase() !== 'completed' || String(latest.conclusion).toLowerCase() !== 'success') return false;
-    const doneAt = Date.parse(latest.updatedAt) || 0;
-    if (doneAt <= (Date.parse(item.added_at) || 0)) return false;
-    // A failure counts from when it finished, so no older run may still be going (it could fail later), and
-    // none may have failed at or after the success.
-    for (const r of all.slice(1)) {
-      if (String(r.status).toLowerCase() !== 'completed') return false;
-      if (FAILED_RUN.includes(String(r.conclusion).toLowerCase()) && (Date.parse(r.updatedAt) || 0) >= doneAt) return false;
-    }
-    // Runs older than this page started before its oldest run and ended at most MAX_RUN_MS later. Unless the
-    // page reaches back that far, one of them may have failed after the success, so the item stays held.
-    if (all.length >= RUN_PAGE && (Date.parse(all[all.length - 1].createdAt) || 0) + MAX_RUN_MS > doneAt) {
-      throw Object.assign(new Error(`cannot rule out a later failure: ${RUN_PAGE} or more runs of ${cond.workflow} on ${cond.branch} ` +
-        'started within 35 days of the latest success; use checks-green, or resolve it by hand'), { unproven: true });
-    }
-    return true;
-  }
+  if (cond.kind === 'workflow-success') return workflowSucceeded(cond, item, gh, until);
   return false;
 }
 
@@ -393,30 +455,36 @@ function remember(cache, key, data, now) {
 
 const NOT_CHECKED = 'not checked: time budget used up';
 
-// R2: evaluate held items. Appends a cleared line for each condition now true. Items that share a condition
-// are checked once.
-// With opts.cache (an object this updates), each condition keeps its own result: a fresh one is reused (a
-// fresh success clears items added since), and the least recently checked condition goes first. opts.until is
-// a Date.now() time after which no check starts; the ones left wait for the next call.
-// Returns { cleared, errors: [{ id, error, gh }], notChecked: [{ id, error }], timedOut, skipped }. gh is true
-// for a gh failure in this call, false for a condition that cannot be read or proven. notChecked lists the
-// items the time budget left out. cleared holds only items still cleared after this call's writes, so an item
-// another session resolved meanwhile is not reported. Never throws on a gh error.
+// R2: evaluate held items. Items that share a condition are checked once. The held file is read once, and
+// the cleared lines for every condition now true are appended in one write at the end.
+// With opts.cache (an object this updates), each condition keeps its own result: a fresh one is reused, and
+// the least recently checked condition goes first. A fresh success clears items added since only for
+// pr-merged, which cannot change back; checks-green and workflow-success can turn red, so a new item with
+// such a condition is checked again. opts.until is a Date.now() time after which no check starts and no more
+// items are cleared; the ones left wait for the next call.
+// Returns { cleared, errors: [{ id, error, gh }], notChecked: [{ id, error }], timedOut, skipped, items }. gh is
+// true for a gh failure in this call, false for a condition that cannot be read or proven. notChecked lists the
+// items the time budget left out. cleared holds only items still cleared after this call's write, so an item
+// another session resolved meanwhile is not reported. items is every item of the file after that write, as
+// readHeld returns it, so a caller need not read the file again. Never throws on a gh error.
 export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infinity } = {}) {
-  const res = { cleared: [], errors: [], notChecked: [], timedOut: false, skipped: 0 };
+  const res = { cleared: [], errors: [], notChecked: [], timedOut: false, skipped: 0, items: readHeld(ctx.heldFile) };
+  const patches = [];
+  const later = it => res.notChecked.push({ id: it.id, error: NOT_CHECKED });
   const clear = g => {
     for (const it of g.items) {
+      if (Date.now() >= until) { later(it); continue; }
       const patch = { id: it.id, status: 'cleared', cleared_at: iso(now) };
-      appendLine(ctx.heldFile, patch);
+      patches.push(patch);
       res.cleared.push({ ...it, ...patch });
     }
   };
   const skip = g => {
     res.skipped++;
-    for (const it of g.items) res.notChecked.push({ id: it.id, error: NOT_CHECKED });
+    g.items.forEach(later);
   };
   const groups = new Map();
-  for (const it of readHeld(ctx.heldFile)) {
+  for (const it of res.items) {
     if (it.status && it.status !== 'held') continue;
     const cond = parseUnblock(it.unblock);
     if (!cond) { res.errors.push({ id: it.id, error: `unknown condition "${it.unblock}"`, gh: false }); continue; }
@@ -430,13 +498,14 @@ export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infini
   for (const g of order) {
     const last = cache?.conditions?.[g.key];
     if (cache && freshCondition(last, now)) {
-      if (last.met === true) clear(g); // items added since that success clear without asking gh again
-      continue;
+      // items added since a merge clear without asking gh again; a success that can change back is checked again
+      if (last.met !== true) continue;
+      if (g.cond.kind === 'pr-merged') { clear(g); continue; }
     }
     if (Date.now() >= until) { skip(g); continue; }
     let met;
     try {
-      met = conditionMet(g.cond, g.items[0], gh);
+      met = conditionMet(g.cond, g.items[0], gh, until);
     } catch (err) {
       if (err.notStarted) { skip(g); continue; }
       const error = oneLine(err.message);
@@ -456,8 +525,10 @@ export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infini
   if (cache?.conditions) {
     cache.conditions = Object.fromEntries(Object.entries(cache.conditions).filter(([k]) => groups.has(k)));
   }
-  if (res.cleared.length) {
-    const status = new Map(readHeld(ctx.heldFile).map(i => [i.id, i.status]));
+  if (patches.length) {
+    appendLines(ctx.heldFile, patches);
+    res.items = readHeld(ctx.heldFile); // lines another session wrote meanwhile count too
+    const status = new Map(res.items.map(i => [i.id, i.status]));
     res.cleared = res.cleared.filter(i => status.get(i.id) === 'cleared');
   }
   return res;
@@ -471,13 +542,25 @@ export function refOf(item) {
 
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Does the text name the item? Its full link, or the owner/repo#n of that link, standing on its own: no name
-// character just before it (other-org/app#1 is not org/app#1) and no digit after it (#12 is not #1).
-// Naming only the blocker does not count: it says nothing about the question.
+// A link without a trailing slash or a comment anchor, so .../pull/12/ and .../pull/12#issuecomment-1 are
+// the same link as .../pull/12
+const bareLink = link => String(link || '').trim().replace(/#issuecomment-\d+$/i, '').replace(/\/+$/, '');
+
+// Where a link in text ends: the end of the text, a space, a bracket or quote, or sentence punctuation that is
+// itself followed by one of those. So ".../release." names .../release, and ".../releaseNotes" or
+// ".../release.html" do not.
+const LINK_END = '(?=$|[\\s<>()\\[\\]{}"\'`]|[.,;:!?*_~]+(?:$|[\\s<>()\\[\\]{}"\'`]))';
+
+// Does the text name the item? Its whole link (a trailing slash or a comment anchor allowed), or the
+// owner/repo#n of that link, standing on its own: no name character just before it (other-org/app#1 is not
+// org/app#1), and no more link after it (.../release is not .../releaseNotes) or digit after the ref (#12 is
+// not #1). Naming only the blocker does not count: it says nothing about the question.
 export function mentions(text, item) {
   const s = String(text || '');
-  return [String(item.link || '').trim(), refOf(item)].filter(Boolean)
-    .some(k => new RegExp(`(?<![\\w.-])${escapeRe(k)}(?!\\d)`).test(s));
+  const link = bareLink(item.link);
+  if (link && new RegExp(`(?<![\\w.-])${escapeRe(link)}/?(?:#issuecomment-\\d+)?${LINK_END}`).test(s)) return true;
+  const ref = refOf(item);
+  return Boolean(ref) && new RegExp(`(?<![\\w.-])${escapeRe(ref)}(?!\\d)`).test(s);
 }
 
 // Digest (R4)
@@ -494,6 +577,12 @@ function dateLine(now, oq) {
 
 const MAX_PROBLEM_LINES = 5;
 
+// The digest when it could not run at all (settings that do not parse, no project): the date line and one
+// "_Could not check: ..._" line, so a scheduler that skips an empty digest still posts the failure.
+export function digestFailure(what, now = nowMs()) {
+  return `*Waiting on you: ${dateLine(now, null)}*\n\n_Could not check: ${slackSafe(what)}_\n`;
+}
+
 // Slack mrkdwn for the owner's self-DM, or '' when nothing waits and every check ran. Runs check first, then
 // the scan. A repo or held check that failed or that the time budget left out, or a scan that hit the limit,
 // adds a "_Could not check: ..._" line, and that line alone is enough to print the digest, so a failure never
@@ -502,7 +591,7 @@ export function digest(ctx, gh, now = nowMs()) {
   const checked = checkHeld(ctx, gh, now);
   const scanned = scan(ctx, gh, now);
   const idleMs = idleMsOf(ctx.oq);
-  const held = listHeld(ctx);
+  const held = listHeld(ctx, checked.items);
   const cleared = held.filter(i => i.status === 'cleared');
   const stillHeld = held.filter(i => i.status !== 'cleared');
   const waiting = scanned.items.filter(i => i.class === 'waiting');
@@ -586,7 +675,7 @@ const clip = (s, n) => {
 
 // Rows in order while they fit under the limit; a row that does not fit is left out and the next ones are
 // still tried, so one long row cannot hide the rest. Rows left out are counted in a "+N more" line that says
-// where to see them. Returns { text, shown: the ids of the held items shown }.
+// where to see them. Returns { text, shown: the keys (else ids) of the rows shown, in order }.
 function fitRows(head, rows, tail, limit) {
   const more = n => `+${n} more: run node "${HELD_CLI}" list` +
     (rows.some(r => r.pr) ? ` (and node "${SCAN_CLI}" scan for pull requests)` : '');
@@ -598,7 +687,7 @@ function fitRows(head, rows, tail, limit) {
     if (used + r.line.length + 1 > room) continue;
     lines.push(r.line);
     used += r.line.length + 1;
-    if (r.id) shown.add(r.id);
+    if (r.key || r.id) shown.add(r.key || r.id);
   }
   if (lines.length < rows.length) lines.push(more(rows.length - lines.length));
   return { text: [head, ...lines].join('\n') + tail, shown };
@@ -613,11 +702,20 @@ function linkText(link) {
   return ref ? `${ref} (long link shortened, see held.mjs list)` : `${l.slice(0, LINK_LIMIT - 3)}...`;
 }
 
-function noticeText(cleared, waiting, held, now) {
+const prKey = i => `pr:${i.url}`;
+
+// Cleared questions first, in the order given. Then waiting pull requests and held questions: those this
+// session has not been shown first, then the least recently shown (shownOrder: keys, oldest first), so a queue
+// too long for one notice comes through in turn and nothing is left out for good.
+function noticeText(cleared, waiting, held, now, shownOrder = []) {
+  const pos = new Map(shownOrder.map((k, n) => [k, n]));
+  const rest = [
+    ...waiting.map(i => ({ pr: true, key: prKey(i), line: `- ${i.repo}#${i.number} ${clip(i.title, QUESTION_LIMIT)} ${linkText(i.url)} (${i.reason})` })),
+    ...held.map(i => ({ id: i.id, key: i.id, line: `- held: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (waiting for ${i.unblock}, held ${duration(now - (Date.parse(i.added_at) || now))}, id ${i.id})` })),
+  ].sort((a, b) => (pos.get(a.key) ?? -1) - (pos.get(b.key) ?? -1));
   const rows = [
     ...cleared.map(i => ({ id: i.id, line: `- blocker cleared, ask again now: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (id ${i.id})` })),
-    ...waiting.map(i => ({ pr: true, line: `- ${i.repo}#${i.number} ${clip(i.title, QUESTION_LIMIT)} ${linkText(i.url)} (${i.reason})` })),
-    ...held.map(i => ({ id: i.id, line: `- held: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (waiting for ${i.unblock}, held ${duration(now - (Date.parse(i.added_at) || now))}, id ${i.id})` })),
+    ...rest,
   ];
   const tail = '\n\nStart your next status update with these items and their links. ' +
     (cleared.length ? 'Ask each question whose blocker cleared again now. ' : '') +
@@ -672,7 +770,7 @@ export function ownerQueueHook(input, warn = () => {}) {
     const checked = checkHeld(ctx, makeGh(deadline), now, { cache, until: deadline });
     writeJson(cacheFile, cache);
     // A question this message names counts as raised even when another check failed below.
-    const cleared = readHeld(ctx.heldFile).filter(i => i.status === 'cleared');
+    const cleared = checked.items.filter(i => i.status === 'cleared');
     markRaised(cleared);
     writeJson(sessionFile, { ...session, raised: [...raised] });
     const failed = checked.errors.filter(e => e.gh);
@@ -692,7 +790,7 @@ export function ownerQueueHook(input, warn = () => {}) {
   if (failed.length || scanned.error) {
     warn(`could not check ${[failed.length && `${failed.length} held question(s) (${failed[0].error})`, scanned.error && `pull requests (${scanned.error})`].filter(Boolean).join(' or ')}`);
   }
-  const held = listHeld(ctx);
+  const held = listHeld(ctx, checked.items);
   const cleared = held.filter(i => i.status === 'cleared');
   const stillHeld = held.filter(i => i.status !== 'cleared');
   const waiting = scanned.items.filter(i => i.class === 'waiting');
@@ -704,9 +802,12 @@ export function ownerQueueHook(input, warn = () => {}) {
     const recent = session.last_notice_at && now - Date.parse(session.last_notice_at) < NOTICE_EVERY_MS;
     if (recent && !ordered.some(i => !sent.has(i.id))) return null;
   }
-  const { text, shown } = noticeText(ordered, waiting, stillHeld, now);
+  const { text, shown } = noticeText(ordered, waiting, stillHeld, now, session.shown || []);
   for (const i of ordered) if (shown.has(i.id)) sent.add(i.id);
-  writeJson(sessionFile, { ...session, last_notice_at: iso(now), sent_cleared: [...sent] });
+  // The rotation order of pull requests and held questions: the ones just shown move to the end.
+  const current = new Set([...waiting.map(prKey), ...stillHeld.map(i => i.id)]);
+  const order = [...(session.shown || []).filter(k => current.has(k) && !shown.has(k)), ...[...shown].filter(k => current.has(k))];
+  writeJson(sessionFile, { ...session, last_notice_at: iso(now), sent_cleared: [...sent], shown: order });
   return { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
 }
 
