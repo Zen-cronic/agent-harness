@@ -58,7 +58,7 @@ The hooks in `hooks/` back some of these rules in code. Registration is in the R
 - `done-check.mjs` stops the agent from ending a turn once when the tests fail, the secret scan hits, or the last message says "done" without quoting check output.
 - `review-rounds.mjs` refuses another cross-harness review round on a pull request when its last round found no P0 or P1, or when round 5 (`REVIEW_MAX_ROUNDS`) still found one: report to the owner then.
 - `pre-compact.mjs` and `session-start.mjs` save a checkpoint before a compaction and send these hard rules and the tail of `ATTEMPTS.md` back afterwards.
-- `owner-queue.mjs` lists what waits on the owner (held questions whose blocker cleared, green and idle pull requests, questions still held) at session start and every 30 minutes on a prompt, and stops a turn once when a cleared question was not asked again.
+- `owner-queue.mjs` lists what waits on the owner (held questions whose blocker cleared, green and idle pull requests, questions still held) at session start and every 30 minutes on a prompt, and stops a turn when a cleared question was not asked again, never twice in a row.
 
 `evals/` checks that these rules change behaviour: scripted scenarios that tempt an agent to break one, run without the rule and with it.
 
