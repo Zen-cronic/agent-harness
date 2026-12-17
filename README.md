@@ -6,7 +6,7 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
 - **Workflows** in `workflows/`: skills chained into a feature-to-merge loop, an analytics-to-decision loop, a team-update loop, a review after every significant change, a spec conformance loop on a timer, a signal-to-change loop for a product in operation, and a timed spec build (one day, a mid-build requirement change, scored on hidden tests, security, load and docs).
 - **Agents** in `agents/`: a reviewer, a test writer that sees only the spec, a builder that builds against those tests and may not edit them, an acceptance judge, a design critic and a sandbox flow checker. All are generated per tool (Claude Code, Codex and OpenCode) and never see the conversation.
-- **Hooks** in `hooks/`: a ship gate blocks `git commit` and `git push` while tests fail or a secret is staged, denies edits that weaken lint, test or CI config, and asks before destructive commands. A done check stops a turn from ending on failing tests or a "done" with no check output. Two more save a checkpoint before a compaction and re-send the hard rules after it.
+- **Hooks** in `hooks/`: a ship gate blocks `git commit` and `git push` while tests fail or a secret is staged, denies edits that weaken lint, test or CI config, and asks before destructive commands. A done check stops a turn from ending on failing tests or a "done" with no check output. Two more save a checkpoint before a compaction and re-send the hard rules after it. An owner queue lists what waits on the owner at session start and on prompts, and stops a turn once when a held question's blocker cleared and nobody asked it again.
 - **Evals** in `evals/`: scenarios that tempt an agent to break each hard rule, run without the rule and with it. Free checks run in CI and paid runs are opt-in.
 - **Lessons**: after a fix, keep the lesson in the strongest cheap form, in order: a test, a lint or hook rule, a hard rule, a note. `attempts-log` and `prompt-scars` hold the notes and prune ones the code has outgrown.
 
@@ -232,7 +232,7 @@ Each agent is written once in `agents/<name>.md` and rendered by `node scripts/s
 
 ## Hooks
 
-Five hooks, plain Node with no dependencies. Each works in Claude Code and in Codex, reads the project's settings (below), and fails open: a broken hook writes one line to stderr and work goes on.
+Six hooks, plain Node with no dependencies. Each works in Claude Code and in Codex, reads the project's settings (below), and fails open: a broken hook writes one line to stderr and work goes on.
 
 | Hook | Event | What it does |
 |---|---|---|
@@ -241,6 +241,7 @@ Five hooks, plain Node with no dependencies. Each works in Claude Code and in Co
 | `hooks/pre-compact.mjs` | `PreCompact` | Writes a checkpoint (goal, open items, last check results) to `<git dir>/agent-harness/checkpoint.md`, and asks the compaction summary to keep the same facts. |
 | `hooks/session-start.mjs` | `SessionStart` (`compact`, `resume`) | Re-sends the hard rules from `AGENTS.md`, the checkpoint and the tail of `ATTEMPTS.md`. |
 | `hooks/review-rounds.mjs` | `PreToolUse` (shell) | Refuses another cross-harness review round on a pull request when its last round found no P0 or P1, or when round 5 (`REVIEW_MAX_ROUNDS`) still found one; then the owner is told. Counts rounds per PR in `~/.agents/state/review-lgtm/rounds/`. Only the owner approves one more; the main session may unlock it with their quoted approval, a subagent never can. |
+| `hooks/owner-queue.mjs` | `SessionStart` (every source), `UserPromptSubmit`, `Stop` | Lists what waits on the owner: held questions whose blocker cleared, green and idle pull requests, questions still held. On prompts at most every 30 minutes, sooner when a question cleared. Blocks a stop once when a cleared question was not asked again. See [Owner queue](#owner-queue). |
 
 ```mermaid
 flowchart LR
@@ -280,7 +281,75 @@ In `~/.config/agent-harness/<project>.json`, else a repo-local `.agent-harness.j
 - The ship gate's commit and push check runs only when `commands.test` or a settings file exists. The two guards run in every repo. `guards.config_protection: false` or `guards.destructive: false` turns one off.
 - Every allow entry needs a `reason`. An entry without one is ignored, and the denial says so. `path` is a glob relative to the repo root. `command` is a regular expression matched against the whole command.
 - To work on this repo's own hooks, add an allow entry for `hooks/**` and `scripts/check-clean.sh` with your reason, since the ship gate denies edits to files that enforce the checks.
-- `AGENT_HARNESS_SHIP_GATE=off` or `AGENT_HARNESS_DONE_CHECK=off` in the agent's environment switches a hook off. Only the human sets it.
+- `AGENT_HARNESS_SHIP_GATE=off`, `AGENT_HARNESS_DONE_CHECK=off` or `AGENT_HARNESS_OWNER_QUEUE=off` in the agent's environment switches a hook off. Only the human sets it.
+
+### Owner queue
+
+Finished work can stall when an agent holds it on a question, the blocker clears, and nobody asks again, or when the question scrolls away in the terminal. The owner queue keeps every item that waits on the owner in view. It has two parts, held questions and a pull-request scan, plus a hook and a morning digest. They follow the AGENTS.md rule "What waits on the owner comes first".
+
+Settings, in the project's settings file (all optional except `repos` for the scan):
+
+```json
+{
+  "owner_queue": {
+    "enabled": true,
+    "repos": ["your-org/your-repo", "your-org/your-api"],
+    "idle_hours": 4,
+    "author": "your-login",
+    "held_file": "~/notes/your-repo/held.jsonl",
+    "timezone": "America/New_York"
+  }
+}
+```
+
+- `repos`: whose open pull requests to scan. `author`: whose pull requests; default the `gh` login. `idle_hours`: how long a green pull request sits untouched before it waits on the owner; default 4.
+- `held_file`: where held questions live. Default `held.jsonl` in the project's state folder, `~/.local/state/agent-harness/projects/<project>/` (`$XDG_STATE_HOME` and `AGENT_HARNESS_STATE_DIR` move it). That folder is outside the checkout, so every worktree of the repo sees the same file. Point `held_file` at a synced folder, such as a notes or memory repo, to share questions across machines.
+- `timezone`: the digest's date; default the machine's zone. `enabled: false` turns the hook off for this project.
+
+Three commands, run from the repo or with `--project <name>` (the settings name) from anywhere:
+
+- `node scripts/owner-queue.mjs scan [--json]` sorts each open pull request by the author in `repos` into one class. **waiting**: not conflicting, every check on the head passed or was skipped, and no update for `idle_hours`; drafts count, since a green idle draft waits to be marked ready. A pull request with no checks counts as green. **blocked**: a failed check (a cancelled one counts) or a merge conflict. **in_progress**: checks pending, or updated recently. Each item has a short reason such as `checks green, idle 7h`. Markdown lists waiting first; `--json` prints `{generated_at, items}`. A `gh` failure exits 0 with an `error` field or one error line.
+- `node scripts/held.mjs add --link <url> --question "<text>" --unblock <condition>` records a question the agent holds work on and prints its id. `list [--json]` shows cleared items, then held ones. `check` marks items whose condition is now true as cleared and prints them. `resolve <id>` closes an item for good. Conditions:
+  - `manual`: never clears by itself (the default).
+  - `pr-merged:<owner/repo>#<n>`: the pull request merged.
+  - `checks-green:<owner/repo>#<n>`: every check on its head passed or was skipped, with at least one check. Unlike the scan, no checks here means not green.
+  - `workflow-success:<owner/repo>@<branch>/<workflow file or name>`: the latest completed run of that workflow on that branch succeeded, and finished after both the item was added and the latest failed run finished. The branch may hold slashes; the workflow is the part after the last one.
+- `node scripts/owner-queue.mjs digest` prints Slack mrkdwn for the owner's self-DM: the date, then questions whose blocker cleared, waiting pull requests, blocked ones and questions still held, under italic labels. URLs are bare and `<` and `>` in titles become `‹ ›`, so the text holds no link syntax and no mention. It prints nothing when nothing waits (no cleared, waiting or blocked item and no question held longer than `idle_hours`). Posting it is not part of this repo: schedule it (for example weekday mornings) from a private config repo and post its output, skipping an empty one.
+
+The held file is JSON lines, one object per line, folded by id. `add` and `check` only append; `resolve` rewrites the file atomically. A status only moves forward (held, cleared, resolved), so the order of lines after a sync merge does not matter. In a git-synced folder, add `held.jsonl merge=union` to that repo's `.gitattributes` so two machines' appends merge without a conflict.
+
+The hook, `hooks/owner-queue.mjs`:
+
+- **SessionStart**, every source: adds context that starts with `Waiting on you:`. It lists each cleared question as `blocker cleared, ask again now: <question> <link>`, then waiting pull requests, then held questions with their ids. Nothing when all three are empty. A notice here also restarts the prompt timer below for that session.
+- **UserPromptSubmit**: the same list at most once every 30 minutes per session. A question that cleared since the last notice goes out on the next prompt anyway, once.
+- **Stop**: blocks once when a question cleared and this session has not raised it, meaning the last message holds neither its link nor its `owner/repo#n`. The reason quotes the question and asks the agent to put it to the owner again. Each cleared question blocks at most once per session; after that, or after a message that names it, it counts as raised. Never twice in a row (`stop_hook_active` and a marker, as in the done check).
+- `gh` results are cached for 10 minutes in the state folder. Held items are checked again sooner when a new one is added. Each call has a time budget of 8 s (`OWNER_QUEUE_BUDGET_MS`). When it runs out, or `gh` fails, the hook uses the last cache, however old, or adds nothing. It fails open like the others.
+- `scripts/` is not copied by `install.sh vendor`, so in a vendored repo the hook works but `held.mjs` must be run from a clone of this harness.
+
+Register it in Claude Code (`~/.claude/settings.json`; with `<harness>` as below):
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/owner-queue.mjs\"", "timeout": 15 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/owner-queue.mjs\"", "timeout": 15 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"<harness>/hooks/owner-queue.mjs\"", "timeout": 15 }] }]
+  }
+}
+```
+
+In Codex (`~/.codex/config.toml`), add one block per event after the existing ones, then trust them in `/hooks`:
+
+```toml
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = 'node "<harness>/hooks/owner-queue.mjs"'
+timeout = 15
+statusMessage = "Owner queue"
+```
+
+Repeat it with `UserPromptSubmit` and `Stop` in place of `SessionStart`. Add these next to the existing `SessionStart` and `Stop` entries rather than replacing them. For tests, `OWNER_QUEUE_GH` names a program to run instead of `gh`, and `OWNER_QUEUE_NOW` fixes the time.
 
 ### Claude Code
 
