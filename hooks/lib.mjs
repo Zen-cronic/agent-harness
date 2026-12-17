@@ -187,6 +187,41 @@ export function projectStateDir(name) {
   return dir;
 }
 
+// The state folder for a project name, kept apart from every other name: the folder is a readable form of the
+// name plus a short hash of the exact name, so "my app", "my_app" and "My_app" never share one (the readable
+// part alone maps all three to "my_app", and a case-insensitive disk folds the last two together). Every
+// worktree of a repo resolves the same name, so they still share it. Returns <root>/projects/<folder>.
+export function projectStateFolder(name) {
+  const exact = String(name || 'no-project');
+  const root = process.env.AGENT_HARNESS_STATE_DIR ||
+    path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'agent-harness');
+  const readable = exact.replace(/[^\w-]/g, '_').slice(0, 60);
+  const hash = createHash('sha256').update(exact).digest('hex').slice(0, 12);
+  const dir = path.join(root, 'projects', `${readable}-${hash}`);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+// projectOf with a deadline (a Date.now() time) shared by its git calls. Throws when the deadline passes
+// before git answers, so a hook that must finish in time cannot hang on a slow or stuck git.
+export function projectOfBy(dir, deadline) {
+  const d = existingDir(dir);
+  if (!d) return null;
+  const run = args => {
+    const left = deadline - Date.now();
+    if (left <= 0) throw new Error('time budget used up while finding the git repository');
+    const r = spawnSync('git', args, { cwd: d, encoding: 'utf8', timeout: left, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 });
+    if (r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGKILL') throw new Error('time budget used up while finding the git repository');
+    return r.status === 0 ? r.stdout.trim() : '';
+  };
+  const top = run(['rev-parse', '--show-toplevel']);
+  if (!top) return null;
+  const common = run(['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  const gitDir = run(['rev-parse', '--absolute-git-dir']);
+  const name = common.endsWith('/.git') ? path.basename(path.dirname(common)) : path.basename(top);
+  return { top, name, gitDir };
+}
+
 export function readJson(file, fallback) {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
