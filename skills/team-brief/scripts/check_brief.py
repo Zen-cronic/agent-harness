@@ -4,11 +4,13 @@
     python3 -I check_brief.py BRIEF.md [BRIEF.md ...]
 
 Checks the file name (team-brief-YYYY-MM-DD-HHMM.md, US Eastern time, optional -2, -3 suffix),
-the YAML metadata, the title line, the front block labels in order, and that every required
-section heading is present, in order, with text under it. Read-only, standard library only.
+the YAML metadata (keys, and that a strict YAML parser such as a Markdown preview accepts it),
+the title line, the front block labels in order, and that every required section heading is
+present, in order, with text under it. Read-only, standard library only.
 Exit 0 when every file passes, 1 when any problem is found, 2 for a usage error.
 """
 
+import json
 import re
 import sys
 from datetime import datetime
@@ -40,10 +42,57 @@ FRONT_LINE = re.compile(r"^- \*\*([^*:]+):\*\* \S")
 BOX_OR_RULE = re.compile(r"[─-╿]|^\s*(={3,}|#+\s*[=\-]{3,})\s*$")
 EMOJI = re.compile("[\U0001f000-\U0001faff☀-➿⬀-⯿️]")
 
+# Metadata must parse under strict YAML 1.2, as Markdown previews do, or they reject the file.
+META_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):(?:[ \t]+(.*?))?[ \t]*$")
+DOUBLE_QUOTED = re.compile(r'^("(?:[^"\\]|\\.)*")(?:[ \t]+#.*)?$')
+SINGLE_QUOTED = re.compile(r"^'((?:[^']|'')*)'(?:[ \t]+#.*)?$")
+PLAIN_COMMENT = re.compile(r"[ \t]{2,}#.*$")
+PLAIN_FIRST = set(",[]{}#&*!|>'\"%@`")
+QUOTE_HINT = "quote it: put the whole value in single quotes and double any ' inside"
+
+
+def meta_value(key, raw, problems):
+    """Return one metadata value, adding a problem when a strict YAML parser would refuse it.
+
+    Accepts the forms the template uses: a quoted string, a list written as a JSON array of
+    double-quoted strings, or a plain value that YAML reads back unchanged.
+    """
+    if raw.startswith('"'):
+        match = DOUBLE_QUOTED.match(raw)
+        try:
+            return json.loads(match.group(1) if match else raw)
+        except ValueError:
+            problems.append(f"metadata {key} is not a valid double-quoted string; {QUOTE_HINT}")
+            return raw
+    if raw.startswith("'"):
+        match = SINGLE_QUOTED.match(raw)
+        if not match:
+            problems.append(f"metadata {key} is not a valid single-quoted string; {QUOTE_HINT}")
+            return raw
+        return match.group(1).replace("''", "'")
+    if raw.startswith("["):
+        try:
+            items = json.loads(raw)
+        except ValueError:
+            items = None
+        if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+            problems.append(f'metadata {key} must be a list of double-quoted strings, like ["#a (C1)", "#b"]')
+            return raw
+        return items
+    raw = PLAIN_COMMENT.sub("", raw)  # "value  # note": two spaces mark a trailing comment
+    first = raw[:1]
+    if raw and (first in PLAIN_FIRST or (first in "-?:" and raw[1:2] in ("", " "))
+            or ": " in raw or raw.endswith(":") or " #" in raw or "\t#" in raw):
+        problems.append(
+            f"metadata {key} is not valid YAML as written (it has ': ' or ' #', ends with ':', "
+            f"or starts with a character such as ` @ * & ! | > % {{ [); {QUOTE_HINT}"
+        )
+    return raw
+
 
 def eastern(value):
     """Parse an ISO 8601 timestamp with an offset and return it in US Eastern time."""
-    moment = datetime.fromisoformat(value.strip().strip('"').strip("'"))
+    moment = datetime.fromisoformat(str(value).strip().strip('"').strip("'"))
     if moment.tzinfo is None:
         raise ValueError("it has no UTC offset")
     return moment.astimezone(EASTERN) if EASTERN else moment
@@ -71,10 +120,17 @@ def check(path):
     except ValueError:
         return problems + ["the YAML metadata has no closing ---"]
     meta = {}
-    for line in lines[1:end]:
-        match = re.match(r"^([A-Za-z_]+):\s*(.*?)\s*(?:\s#.*)?$", line)
-        if match:
-            meta[match.group(1)] = match.group(2)
+    for number, line in enumerate(lines[1:end], 2):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = META_LINE.match(line)
+        if not match:
+            problems.append(f"metadata line {number} is not 'key: value' on one line: {line.strip()[:60]!r}")
+            continue
+        key = match.group(1)
+        if key in meta:
+            problems.append(f"metadata key {key} appears twice")
+        meta[key] = meta_value(key, match.group(2) or "", problems)
     keys = [key for key in meta if key in META_KEYS]
     missing = [key for key in META_KEYS if key not in meta]
     if missing:
@@ -83,7 +139,7 @@ def check(path):
         problems.append("YAML metadata keys are out of order; expected " + ", ".join(META_KEYS))
     if "coverage" in meta and meta["coverage"] not in ("complete", "partial"):
         problems.append(f"coverage must be complete or partial, not {meta['coverage']!r}")
-    if "timezone" in meta and not meta["timezone"].startswith("America/New_York"):
+    if "timezone" in meta and not str(meta["timezone"]).startswith("America/New_York"):
         problems.append("timezone must be America/New_York (US Eastern)")
     for key in ("window_start", "window_end", "generated_at"):
         if key in meta:

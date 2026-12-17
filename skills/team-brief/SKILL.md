@@ -140,7 +140,14 @@ Write the brief in exactly this shape. Keep every heading, in this order, with t
 labels. When a section has nothing, write `None this period.` under it rather than dropping
 the heading. Use plain word labels: no emoji, box-drawing characters or `====` rules.
 `###` subheadings inside a section are fine. Extra metadata keys (for example a time the
-brief was widened) go after the required ones.
+brief was widened, or a source note) go after the required ones.
+
+The metadata must parse as strict YAML, or Markdown previews refuse to show the brief. Keep
+each value on one line. Wrap a value in single quotes when it contains `: ` or ` #`, ends with
+`:`, or starts with a character such as `` ` `` `@` `*` `&` `!` `|` `>` `%` `{` `[` `'` `"`,
+and double any `'` inside it, for example
+`source_note: '/notes/plan.md (section "March 6: scope cut")'`. Write lists as JSON arrays of
+double-quoted strings, as `channels` is below. A trailing comment needs two spaces before `#`.
 
 ```markdown
 ---
@@ -222,8 +229,9 @@ python3 -I <skill>/scripts/check_brief.py <archive>/team-brief-YYYY-MM-DD-HHMM.m
 ```
 
 It confirms the file name, that the name's time matches `generated_at` in US Eastern, the
-metadata keys, the title and front block, and that every section heading is present, in
-order and not empty. Exit 0 means the format passes; it does not check the content.
+metadata keys and that strict YAML accepts every value, the title and front block, and that
+every section heading is present, in order and not empty. Exit 0 means the format passes;
+it does not check the content.
 
 Print the brief in chat and link the saved file. If a filesystem permission blocks saving,
 use the harness's approval flow. Never claim a save succeeded before verifying it.

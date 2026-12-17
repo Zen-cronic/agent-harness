@@ -104,3 +104,42 @@ test('missing metadata fails', t => {
   assert.equal(r.status, 1);
   assert.match(r.stdout, /missing: previous_brief/);
 });
+
+test('metadata that a strict YAML parser refuses fails', t => {
+  const extra = value => example.replace(/(coverage: [^\n]*\n)/, `$1source_note: ${value}\n`);
+  const refused = [
+    '/notes/plan.md (section "March 6: scope cut")',
+    '`check_brief.py` output',
+    '@teammate asked',
+    'plan.md (see #team-chat)',
+    'ends with a colon:',
+  ];
+  for (const value of refused) {
+    const r = check(t, exampleName, extra(value));
+    assert.equal(r.status, 1, value);
+    assert.match(r.stdout, /source_note .*quote/, value);
+  }
+  const accepted = [
+    `'/notes/plan.md (section "March 6: scope cut")'`,
+    `"/notes/plan.md (section \\"March 6: scope cut\\")"`,
+    `'it''s quoted: fine'`,
+    '/notes/plan.md (section March 6)',
+    '2030-03-09T11:00:00-05:00  # widened: more channels, #team-chat threads',
+  ];
+  for (const value of accepted) {
+    const r = check(t, exampleName, extra(value));
+    assert.equal(r.status, 0, value + '\n' + r.stdout);
+  }
+});
+
+test('a channels list that is not a list of quoted strings fails', t => {
+  const r = check(t, exampleName, example.replace(/channels: [^\n]*/, 'channels: [#team-chat, "#other"'));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /channels/);
+});
+
+test('a metadata line that is not key: value fails', t => {
+  const r = check(t, exampleName, example.replace(/(coverage: [^\n]*\n)/, '$1  continued text\n'));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /metadata line/);
+});
