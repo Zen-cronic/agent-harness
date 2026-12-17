@@ -23,6 +23,8 @@
 // FAKE_GH_FAIL=1          every call fails like an API error (exit 1).
 // FAKE_GH_SLEEP=<seconds> every call waits that long before it answers.
 // FAKE_GH_LOG=<file>      each call's arguments are appended as one JSON line.
+// FAKE_GH_CREATED=1       run list honours --created (">=T", ">T", "<=T", "<T" or "A..B", ends inclusive, "*" open),
+//                         as gh does; without it --created is ignored, as in earlier versions of this fake.
 import { appendFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -68,6 +70,17 @@ function pick(obj, fieldsArg) {
     if (f in obj) res[f] = obj[f];
   }
   return res;
+}
+
+// Does an ISO time match a --created filter?
+function createdMatches(at, spec) {
+  const t = Date.parse(at);
+  const range = /^(.+?)\.\.(.+)$/.exec(spec);
+  if (range) return (range[1] === '*' || t >= Date.parse(range[1])) && (range[2] === '*' || t <= Date.parse(range[2]));
+  const m = /^(>=|<=|>|<)(.+)$/.exec(spec);
+  if (!m) die(`fake gh: --created "${spec}" is not supported, use >=, >, <=, < or a range`, 2);
+  const v = Date.parse(m[2]);
+  return { '>=': t >= v, '>': t > v, '<=': t <= v, '<': t < v }[m[1]];
 }
 
 function load() {
@@ -169,12 +182,14 @@ async function main() {
     const workflow = flag('--workflow', '-w');
     const status = flag('--status', '-s');
     const limit = Number(flag('--limit', '-L') || 20);
+    const created = process.env.FAKE_GH_CREATED === '1' ? flag('--created') : undefined;
     const wf = workflow ? path.basename(workflow) : null;
     const rows = (data.runs || [])
       .filter(r => r.repo === repo)
       .filter(r => !branch || r.headBranch === branch)
       .filter(r => !wf || r.workflowFile === wf || r.workflowName === workflow)
       .filter(r => !status || r.status === status || r.conclusion === status)
+      .filter(r => !created || createdMatches(r.createdAt, created))
       .sort((x, y) => Date.parse(y.createdAt) - Date.parse(x.createdAt))
       .slice(0, limit)
       .map(({ repo: _r, workflowFile: _w, ...rest }) => ({ name: rest.workflowName, ...rest }));
