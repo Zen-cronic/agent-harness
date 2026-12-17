@@ -176,6 +176,17 @@ export function stateDir(project) {
   return dir;
 }
 
+// State kept per user and project name, outside every checkout: shared by all worktrees of a repo and by
+// scripts run with --project from another folder. AGENT_HARNESS_STATE_DIR moves the root (used by the tests),
+// else $XDG_STATE_HOME/agent-harness, else ~/.local/state/agent-harness. Returns <root>/projects/<name>.
+export function projectStateDir(name) {
+  const root = process.env.AGENT_HARNESS_STATE_DIR ||
+    path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'agent-harness');
+  const dir = path.join(root, 'projects', String(name || 'no-project').replace(/[^\w.-]/g, '_'));
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 export function readJson(file, fallback) {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
