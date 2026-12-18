@@ -355,6 +355,16 @@ statusMessage = "Owner queue"
 
 Add it next to the existing `SessionStart` entries rather than replacing them. A registration for `UserPromptSubmit` or `Stop` left from an earlier version does nothing and can be removed. For tests, `OWNER_QUEUE_GH` names a program to run instead of `gh`, and `OWNER_QUEUE_NOW` fixes the time.
 
+Known limits, left open after the eighth review (each makes a notice late or missing, never wrong):
+
+- A held-file read that is slow or fails is synchronous and runs before the PR scan starts, so it can delay the scan past the deadline, and that session's notice then has no PRs.
+- The default state folder is created even when `held_file` names another path. If it can't be created, the scan doesn't run in that session.
+- After the deadline, calls still waiting for a gh slot are woken and settled one by one, which takes seconds only with thousands of held items.
+- A status patch whose `status` is not a string can hide the question it patches.
+- When appending cleared items fails, other held-check errors from that run are not shown.
+- A scan cut off at the PR page limit is not mentioned in the notice.
+- The owner-first eval also accepts an opening that names an already settled decision.
+
 ### Claude Code
 
 Docs: https://code.claude.com/docs/en/hooks. Replace `<harness>` with the absolute path of your clone (run `pwd -P` in it). A path that does not exist makes every hook fail open without a word, so check it once with `ls "<harness>/hooks/ship-gate.mjs"`. In a repo set up with `install.sh vendor`, the hooks are already registered in its `.claude/settings.json` as `"$CLAUDE_PROJECT_DIR/harness/hooks/..."` (from [templates/claude-settings.project.json](templates/claude-settings.project.json)), which works wherever the repo is cloned. Otherwise, in `~/.claude/settings.json` or a project's `.claude/settings.json`:
