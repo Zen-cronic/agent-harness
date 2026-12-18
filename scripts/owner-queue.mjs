@@ -15,12 +15,12 @@
 // incomplete: true and incomplete_reason, and Markdown ends with an "Incomplete:" line.
 // digest prints Slack mrkdwn with bare URLs only: held questions whose blocker cleared, green idle pull
 // requests, blocked ones and questions still held. A repo or held check that failed, or that the time budget
-// left out, a scan skipped for want of author, and lines of the held file that cannot be read (one line, with
-// their count), add a "_Could not check: <what>_" line, which alone is enough to print the digest; the exit
-// code stays 0. It prints
+// left out, a scan skipped for want of author, lines of the held file that cannot be read (one line, with
+// their count), and a held file it cannot read or append to (the pull requests still show) each add a
+// "_Could not check: <what>_" line, which alone is enough to print the digest; the exit code stays 0. It prints
 // nothing only when nothing waits and every check ran. When the digest cannot run at all (settings that do not
-// parse, no project, a held file it cannot read), it still prints the date and a "_Could not check: <what>_"
-// line on stdout, with exit code 0. Posting it is left to whatever schedules it.
+// parse, no project), it still prints the date and a "_Could not check: <what>_" line on stdout, with exit
+// code 0. Posting it is left to whatever schedules it.
 // --project names the settings file (<config dir>/<name>.json); without it, the git repo of this folder.
 
 import process from 'node:process';

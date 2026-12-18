@@ -7,9 +7,11 @@
 // "Waiting on you:": held questions whose blocker cleared, then green and idle pull requests, then questions
 // still held. Nothing when all three are empty.
 // One deadline bounds each run: 8 s (OWNER_QUEUE_BUDGET_MS) from the process start, finding the repo included.
-// gh calls run a few at a time, and every call still running at the deadline is stopped. A check the deadline
-// cut off is "not checked this time", never a failure; it is checked again on the next run.
-// It fails open: on any error it writes one line to stderr and exits 0.
+// gh calls run a few at a time, with a slot kept for each kind (held checks, scan), and every call still running
+// at the deadline is stopped with its process group; the process exits once its output is written. A check the
+// deadline cut off is "not checked this time", never a failure; it is checked again on the next run.
+// It fails open: on any error it writes one line to stderr and exits 0. A held file that cannot be read or
+// appended to is one such line, and the pull requests still show.
 // Off switches: AGENT_HARNESS_OWNER_QUEUE=off, or "owner_queue": { "enabled": false } in the settings.
 // For tests: OWNER_QUEUE_GH replaces gh, OWNER_QUEUE_NOW fixes the time, AGENT_HARNESS_STATE_DIR moves state.
 
