@@ -75,7 +75,7 @@ Run what applies, and say which you skipped and why: `security-pass` (endpoints,
 
 ### 6. Independent review
 
-- **Second model, preferred:** `$H/scripts/review.sh <base> <head>` runs the reviewer's instructions through the Codex CLI in a read-only sandbox and prints the report path. From Codex, start a Claude reviewer instead. Never let the author's model review its own change as the only review.
+- **Second model, preferred:** `$H/scripts/review.sh <base> <head>` runs the reviewer's instructions through the Codex CLI in a read-only sandbox and prints the report path. Set `REVIEW_EFFORT` per round: start by risk, then adapt from the previous round's findings (review-lgtm, "Adapting effort between rounds"): step down when the P0/P1s are mostly multi-failure chains or the counts stop falling, and say which effort ran and why. From Codex, start a Claude reviewer instead. Never let the author's model review its own change as the only review.
 - **No second model available:** start the `reviewer` agent in a new session with only the diff range, the spec path and the test command, and label the result a same-model review.
 
 Each finding goes back to the builder as a numbered fix list. Re-review the new range. Stop when the review has no P0 or P1 left, or after 3 rounds, and then report what remains to the user instead of looping.

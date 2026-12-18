@@ -22,7 +22,26 @@ The reviewer must be a different harness **and** a different model family from t
 - **Never review with the harness or the model family that wrote the code.** A fresh session of the same model doesn't count as a different reviewer, and neither does the same model family in another harness (for example a Claude model in OpenCode reviewing Claude Code's work).
 - **The session running this loop never reviews.** It's usually the author, so it runs the other harness's CLI as a separate process and works from that output. If the only harness that can run is the author's, stop and report it to the owner. Don't review the code yourself instead.
 - **Models.** Codex reviews with `gpt-6.3-astra`; Claude reviews with the strongest Claude model (`--model opus`) in `plan` permission mode.
-- **Effort: `high` by default, `xhigh` only for critical changes** (owner, 2026-12-14). Critical means the change touches captured or personal data, privacy or consent gates, auth or access control, encryption or keys, deletion or retention, migrations, money or payments, or a production deploy path. UI, copy, demos, docs, tests and tooling get `high`. Log the effort and the reason with the round. This applies to Codex test writing (`codex exec`) too. The owner may name a different model or effort for a run, and their choice wins. If it breaks the rule above, say so once, then use it, and log it with the round.
+- **Effort: start by risk, then adapt each round** (owner, 2026-12-14; adaptive since 2026-12-17). The first round uses `high` by default, `xhigh` for critical changes, and `medium` for docs, copy or test-only diffs. Critical means the change touches captured or personal data, privacy or consent gates, auth or access control, encryption or keys, deletion or retention, migrations, money or payments, or a production deploy path. Each later round picks its effort from what the previous round found (see "Adapting effort between rounds"). Log the effort and the reason with every round. This applies to Codex test writing (`codex exec`) too. The owner may name a different model or effort for a run, and their choice wins. If it breaks these rules, say so once, then use it, and log it with the round.
+
+### Adapting effort between rounds
+
+Effort is not fixed for a PR. Before starting a round, sort the previous round's P0 and P1 findings into two kinds:
+
+- **Direct defects**: reachable in normal use, or with one failure or one timing condition (one failed write, one slow response, one overlapping action). These are real bugs; fix them.
+- **Composed chains**: need two or more injected failures in a row (for example a write fails and then a delete fails and then the app relaunches), the app killed between two writes of one step, or several stalled operations lined up in a contrived order. Higher effort finds more of these the longer the loop runs, and each fix adds code that the next round attacks.
+
+Then choose the next round's effort:
+
+| Previous round | Next round |
+| --- | --- |
+| P0/P1 mostly direct defects | Same effort. Raise to `xhigh` if the change is critical and a direct P0 appeared at `high` or below |
+| P0/P1 mostly composed chains | One level lower (`xhigh` to `high`, `high` to `medium`). Fix the direct ones; list the chains for the owner as known limits or a scope change instead of engineering around each |
+| Counts not falling after two rounds at the same effort | One level lower, and tell the owner the loop is not converging; offer a scope or design change |
+| Only P2s, or the round only checks a small fix | `medium` is enough for that fix-only round |
+| A lower-effort round finds a direct P0 | Back up one level for the next round |
+
+Floors: never below `medium` for code, and a critical change gets at least one round at `high` or above on its final head before merge. Record each round's effort and the reason (for example "high: round 15's P0s were mostly multi-failure chains") in the loop log and the round report to the owner.
 
 ### Who wrote the code
 

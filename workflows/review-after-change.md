@@ -25,9 +25,11 @@ Not significant: a commit that only adds or changes tests, only changes docs, or
 | Reviewer | Default model and effort | How it starts |
 |---|---|---|
 | Fresh-context Claude | The `reviewer` agent (`agents/reviewer.md`; vendored at `.claude/agents/reviewer.md`) on the strongest Claude model available, Claude Fable 5.2 by default, at high effort | The main session starts it with the commit range, the spec path and the test command. |
-| Second model family | The Codex CLI, `gpt-6.3-astra` at `high` effort (`xhigh` for critical changes), in a read-only sandbox | `scripts/review.sh <base> [<head>]` (vendored at `harness/scripts/review.sh`). |
+| Second model family | The Codex CLI, `gpt-6.3-astra` in a read-only sandbox, at `high` effort to start (`xhigh` for critical changes, `medium` for docs or tests), then adapted each round (see below) | `scripts/review.sh <base> [<head>]` (vendored at `harness/scripts/review.sh`). |
 
 The model names are defaults. A project overrides the Codex model and effort with `REVIEW_MODEL` and `REVIEW_EFFORT` in the environment that runs `review.sh` (for example `REVIEW_MODEL=<model> scripts/review.sh <base>`), and the Claude model with the model the main session picks when it starts the `reviewer` agent, or with `claude_model` in `agents/reviewer.md`. Write the project's choice in `DECISIONS.md`, so every session uses the same one.
+
+Effort adapts between rounds: sort the previous round's P0/P1 findings into direct defects (normal use, or one failure or timing condition) and composed chains (two or more injected failures, or a kill between writes). Keep the effort while findings are direct defects; step down one level when they are mostly chains or the counts stop falling after two rounds; use `medium` for a small fix-only round; step back up when a lower-effort round finds a direct P0. Never below `medium` for code, and a critical change gets one round at `high` or above on its final head. The full table is in `skills/review-lgtm/SKILL.md`, "Adapting effort between rounds".
 
 How to choose:
 
