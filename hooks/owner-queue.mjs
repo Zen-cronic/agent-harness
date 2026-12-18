@@ -28,7 +28,7 @@
 // For tests: OWNER_QUEUE_GH replaces gh, OWNER_QUEUE_NOW fixes the time, AGENT_HARNESS_STATE_DIR moves state.
 
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync,
 } from 'node:fs';
@@ -681,7 +681,9 @@ export function digest(ctx, gh, now = nowMs()) {
 
 const HELD_CLI = path.join(HARNESS_ROOT, 'scripts', 'held.mjs');
 const SCAN_CLI = path.join(HARNESS_ROOT, 'scripts', 'owner-queue.mjs');
-const safeId = s => String(s || 'no-session').replace(/[^\w.-]/g, '_');
+// A session's state file name: a hash of its whole id, so ids that differ only in punctuation or letter case
+// never share state
+const sessionName = s => createHash('sha256').update(String(s || 'no-session')).digest('hex').slice(0, 32);
 
 function writeJson(file, obj) {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -821,13 +823,13 @@ export function ownerQueueHook(input, warn = () => {}) {
   const now = nowMs();
   const cacheFile = path.join(ctx.stateDir, 'owner-queue-cache.json');
   const cache = readJson(cacheFile, {});
-  const sessionFile = path.join(ctx.stateDir, 'owner-queue-sessions', `${safeId(input.session_id)}.json`);
+  const sessionFile = path.join(ctx.stateDir, 'owner-queue-sessions', `${sessionName(input.session_id)}.json`);
   const session = readJson(sessionFile, {});
 
   if (event === 'Stop') {
     // A block is followed by one free stop (stop_hook_active, or the marker), so it never blocks twice in a
     // row. Only a message that names an item marks it raised; a block alone does not.
-    const marker = path.join(ctx.stateDir, 'owner-queue-sessions', `${safeId(input.session_id)}.blocked`);
+    const marker = path.join(ctx.stateDir, 'owner-queue-sessions', `${sessionName(input.session_id)}.blocked`);
     const message = input.last_assistant_message || '';
     const raised = new Set(session.raised || []);
     const markRaised = items => {
