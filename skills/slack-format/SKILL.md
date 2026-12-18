@@ -235,6 +235,14 @@ owner edits drafts before posting, each with the edit that showed it:
 - **Label long URLs.** Put a short label before a 150-character download link
   (`installer download: https://…`), or for the paste destination hand over the label text and
   say Cmd/Ctrl+Shift+U. Never drop the URL itself.
+- **Pass the cold-reader test: say what changes for the reader, not what the code does.** A
+  release or PR line names the effect in the reader's terms (the prompt it answers, the step it
+  saves, what keeps working) and why they'd care. Drop script and module names, internal terms
+  ("the gate", "verified"), and flags in parentheses; describe a safety default in plain words.
+  The edit that set it: `v2.1, sync_mirrors.py marks the team's mirrors as verified (dry run
+  unless --apply): <PR link>` → `v2.1, a new script answers the "is this mirror safe?" check for
+  every team mirror at once, so you don't have to approve each one by hand. it only shows what
+  it would change until you tell it to apply: <PR link>`.
 - **Keep what does the work.** Numbered steps with a short lead, exact UI labels with `›`, the
   time estimate and a "what fixed looks like" line all survived the edit unchanged. So did a
   four-item numbered list with exact paths, subcommands written out plainly and a scoped
