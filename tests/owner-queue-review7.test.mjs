@@ -133,3 +133,64 @@ test('review 7, finding 2 (fixed): the digest shows the PR results next to a "Co
   assert.ok(r.stdout.includes(prUrl(APP, 12)), brief(r));
   assert.equal(r.stdout.split('\n').filter(l => /^_Could not check: [^\n]*held file[^\n]*_$/.test(l)).length, 1, brief(r));
 }));
+
+// Finding 3 (P1): a gh child that leaves a process holding its output must not keep the hook alive
+
+// A gh that starts a long sleep sharing its output pipes, writes that process id to a file, then waits.
+// With escape set, the sleep runs in its own session, so killing gh's process group does not reach it. With
+// quiet set, the sleep shares no pipe, so only killing the process group stops it.
+function lingeringGh(f, { escape = false, quiet = false } = {}) {
+  const name = escape ? 'escaping' : quiet ? 'quiet' : 'lingering';
+  const file = path.join(f.bin, `${name}-gh.mjs`);
+  const pids = path.join(f.base, `${name}.pid`);
+  writeFileSync(file, `#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const c = spawn('sleep', ['12'], { stdio: ${quiet ? "'ignore'" : "['ignore', 'inherit', 'inherit']"}, detached: ${escape} });
+writeFileSync(${JSON.stringify(pids)}, String(c.pid));
+${escape ? 'c.unref();\n' : ''}setTimeout(() => {}, 12_000);
+`);
+  chmodSync(file, 0o755);
+  return { file, pids };
+}
+
+const killFrom = pids => {
+  if (!existsSync(pids)) return;
+  try { process.kill(Number(readFileSync(pids, 'utf8')), 'SIGKILL'); } catch { /* already gone */ }
+};
+
+test('review 7, finding 3 (fixed): a grandchild holding gh\'s output pipe cannot keep the hook past its deadline', () => withSetup({}, f => {
+  const gh = lingeringGh(f);
+  try {
+    const t = Date.now();
+    const r = f.hook({ OWNER_QUEUE_GH: gh.file, OWNER_QUEUE_BUDGET_MS: '1500' });
+    const took = Date.now() - t;
+    assert.equal(r.status, 0, brief(r));
+    assert.ok(took < 1500 + 2500, `the hook process lived ${took} ms`);
+  } finally { killFrom(gh.pids); }
+}));
+
+test('review 7, finding 3 (fixed): a grandchild in its own session holding gh\'s output cannot keep the hook alive', () => withSetup({}, f => {
+  const gh = lingeringGh(f, { escape: true });
+  try {
+    const t = Date.now();
+    const r = f.hook({ OWNER_QUEUE_GH: gh.file, OWNER_QUEUE_BUDGET_MS: '1500' });
+    const took = Date.now() - t;
+    assert.equal(r.status, 0, brief(r));
+    assert.ok(took < 1500 + 2500, `the hook process lived ${took} ms`);
+  } finally { killFrom(gh.pids); }
+}));
+
+test('review 7, finding 3 (fixed): the gh call that timed out has its whole process group stopped', () => withSetup({}, f => {
+  const gh = lingeringGh(f, { quiet: true });
+  try {
+    const r = f.hook({ OWNER_QUEUE_GH: gh.file, OWNER_QUEUE_BUDGET_MS: '1500' });
+    assert.equal(r.status, 0, brief(r));
+    const pid = Number(readFileSync(gh.pids, 'utf8'));
+    let alive = true;
+    for (let i = 0; i < 20 && alive; i++) {
+      try { process.kill(pid, 0); spawnSync('sleep', ['0.1']); } catch { alive = false; }
+    }
+    assert.equal(alive, false, `the grandchild ${pid} is gone`);
+  } finally { killFrom(gh.pids); }
+}));

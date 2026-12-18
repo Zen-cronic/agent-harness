@@ -70,6 +70,8 @@ export const startedAt = () => Math.min(Date.now(), Math.floor(performance.timeO
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 // One gh call, stopped at the deadline. Resolves { ok, out } or { ok: false, error, timedOut? }; never rejects.
+// gh runs in its own process group, and the whole group is stopped, so a child of gh that holds its output
+// cannot outlive the call; our ends of its pipes are closed too, for a child that left the group.
 function runGh(bin, args, deadline) {
   return new Promise(resolve => {
     const left = Math.floor(deadline - Date.now());
@@ -78,14 +80,21 @@ function runGh(bin, args, deadline) {
     let timer;
     const done = r => { if (!settled) { settled = true; clearTimeout(timer); resolve(r); } };
     let child;
+    const stop = () => {
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+      child.stdout.destroy();
+      child.stderr.destroy();
+    };
     try {
-      child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
+      child = spawn(bin, args, {
+        stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' },
+      });
     } catch (e) {
       done({ ok: false, error: oneLine(e.message) });
       return;
     }
     timer = setTimeout(() => {
-      child.kill('SIGKILL');
+      stop();
       done({ ok: false, timedOut: true, error: NOT_CHECKED });
     }, Math.min(left, 2 ** 31 - 1));
     const out = [];
@@ -94,7 +103,7 @@ function runGh(bin, args, deadline) {
     child.stdout.on('data', d => {
       size += d.length;
       if (size <= GH_OUTPUT_LIMIT) out.push(d);
-      else { child.kill('SIGKILL'); done({ ok: false, error: `gh ${args.slice(0, 2).join(' ')}: output too large` }); }
+      else { stop(); done({ ok: false, error: `gh ${args.slice(0, 2).join(' ')}: output too large` }); }
     });
     child.stderr.on('data', d => { if (err.length < 4096) err += d; });
     child.on('error', e => done({ ok: false, error: e.code === 'ENOENT' ? `${bin} not found` : oneLine(e.message) }));
@@ -620,7 +629,9 @@ export async function runHook() {
   } catch (err) {
     process.stderr.write(`owner-queue: skipped (${oneLine(err.message)})\n`);
   }
-  process.exitCode = 0;
+  // Exit now, whatever handles are still open, once the output is written: nothing may hold the hook open.
+  await Promise.all([process.stdout, process.stderr].map(s => new Promise(r => s.write('', r))));
+  process.exit(0);
 }
 
 if (isMain(import.meta.url)) await runHook();
