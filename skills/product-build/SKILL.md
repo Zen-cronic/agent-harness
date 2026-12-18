@@ -91,7 +91,7 @@ Start the `acceptance-judge` agent with the verbatim spec, the pinned revision, 
 
 The human merges. Never merge, force-push, deploy to production or submit anything without an explicit request in this session.
 
-Handing the human a merge or a decision follows the AGENTS.md rule "What waits on the owner comes first": put it at the top of the report with its link. When you hold the next step on their answer, record it with `$H/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>` (`manual`, or `checks-green:<owner>/<repo>#<N>` when it also waits on CI), so the owner-queue hook raises it again once the blocker clears.
+Handing the human a merge or a decision follows the AGENTS.md rule "What waits on the owner comes first": put it at the top of the report with its link. When you hold the next step on their answer, record it with `$H/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>` (`manual`, or `checks-green:<owner>/<repo>#<N>` when it also waits on CI), so the owner-queue hook raises it again at the next session start after the blocker clears.
 
 ### 9. Advance and keep the lesson
 

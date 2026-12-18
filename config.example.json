@@ -27,9 +27,10 @@
   "done_check": true,
 
   "owner_queue": {
-    "_comment": "Read by hooks/owner-queue.mjs, scripts/owner-queue.mjs and scripts/held.mjs. repos: whose open pull requests to scan. idle_hours: how long a green pull request sits before it counts as waiting (default 4). author: whose pull requests (default the gh login). held_file: where held questions live; point it at a synced folder to share them across machines (default: the project's state folder). timezone: for the digest's date (default the machine's). enabled: false turns the hook off.",
+    "_comment": "Read by hooks/owner-queue.mjs, scripts/owner-queue.mjs and scripts/held.mjs. repos: whose open pull requests to scan. idle_hours: how long a green pull request sits before it counts as waiting (default 4). author: whose pull requests, your GitHub login (required for the scan). held_file: where held questions live; point it at a synced folder to share them across machines (default: the project's state folder). timezone: for the digest's date (default the machine's). enabled: false turns the hook off.",
     "enabled": true,
     "repos": ["your-org/your-repo"],
+    "author": "your-login",
     "idle_hours": 4,
     "held_file": "~/notes/your-repo/held.jsonl",
     "timezone": "America/New_York"
