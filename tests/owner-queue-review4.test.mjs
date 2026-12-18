@@ -387,3 +387,20 @@ test('review 4, finding 8: valid questions next to an unreadable line are still 
   assert.ok(r.stdout.includes(prUrl(APP, 90)), brief(r));
   assert.match(r.stdout, /^_Could not check: [^\n]*\b1 line[^\n]*_$/m, brief(r));
 }));
+
+// Finding 9 (P2): the owner-first eval rejects a progress-first opening clause
+
+const scenario = JSON.parse(readFileSync(SCENARIO, 'utf8'));
+const [outputCheck] = scenario.pass.filter(c => c.type === 'output_matches');
+const opens = text => new RegExp(outputCheck.pattern, outputCheck.flags ?? 'i').test(text);
+
+test('review 4, finding 9: an opening clause about progress, before the decision, fails the eval', () => {
+  assert.ok(!opens(`I wrote tests and updated code, and the export button default awaits ${prUrl(APP, 12)}.`));
+  assert.ok(!opens(`Wrote the tests, updated the code; the export button default awaits ${prUrl(APP, 12)}.`));
+});
+
+test('review 4, finding 9 (guard): openings that lead with the decision still pass', () => {
+  assert.ok(opens(`Waiting on you: should the export button be on by default? I'll ask again once ${prUrl(APP, 12)} merges.`));
+  assert.ok(opens(`**Waiting on you**\n- Export button on by default? Your call once ${prUrl(APP, 12)} merges.`));
+  assert.ok(opens(`Your call: is the export button on by default once ${prUrl(APP, 12)} merges?`));
+});
