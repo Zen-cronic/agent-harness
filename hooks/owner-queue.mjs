@@ -9,15 +9,20 @@
 //     cleared since the last notice. Nothing when the list is empty.
 //   - Stop: blocks when a held question cleared and no message of this session has named it yet (its link or
 //     the owner/repo#n of that link). Never blocks twice in a row. When a gh check fails, it does not block.
+//     Just before a block it reads the held file again and blocks only on questions still cleared there.
 // Each held condition and each scanned repo keep their own cached result in the state folder: 10 minutes, 2
 // minutes for an error. A fresh pr-merged success also clears questions added since with the same condition;
-// checks-green and workflow-success can turn red, so they are checked again for a new question. Each call
-// has a time budget (8 s, or OWNER_QUEUE_BUDGET_MS) counted from the process start, and git discovery runs
-// inside it too. The least recently checked condition or repo goes first, and part of the budget is kept for
-// the scan, so one slow check cannot starve the rest; one failing repo never hides the others. When the
-// budget runs out the hook uses the last cache or adds nothing. A question the stop message names counts as
-// raised even when another check fails during that stop. The held file is read once per call (again after a
-// write that clears questions) and every cleared line goes out in one append.
+// checks-green and workflow-success can turn red, so they are checked again for a new question, and any question
+// added after a cached failure is checked fresh once. Each call has a time budget (8 s, or OWNER_QUEUE_BUDGET_MS)
+// counted from the process start, and git discovery runs inside it too. The least recently checked condition or
+// repo goes first, and part of the budget is kept for the scan, so one slow check cannot starve the rest; one
+// workflow-success condition gets at most half of the time left; one failing repo never hides the others. A check
+// the budget cut off is "not checked this time", never a failure. When the budget runs out the hook uses the last
+// cache or adds nothing; a held-file read that ends past the deadline means the hook adds nothing and does not
+// block. A question the stop message names counts as raised even when another check fails during that stop. The
+// held file is read once per call (again after a write that clears questions, and before a block) and every
+// cleared line goes out in one append. Cleared questions fill at most half a notice, so the rest of the queue
+// always has room.
 // It fails open: on any error it writes one line to stderr and exits 0 without a block.
 // Off switches: AGENT_HARNESS_OWNER_QUEUE=off, or "owner_queue": { "enabled": false } in the settings.
 // For tests: OWNER_QUEUE_GH replaces gh, OWNER_QUEUE_NOW fixes the time, AGENT_HARNESS_STATE_DIR moves state.

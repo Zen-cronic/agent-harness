@@ -14,7 +14,7 @@
 // writers, or two machines appending to one synced file, lose nothing. A line that cannot be read stays in the
 // file; list counts such lines on stderr. check marks items whose condition is now true as cleared and prints
 // them; a gh error leaves the item held, is reported on stderr, and still exits 0. Items the time budget left
-// unchecked are reported too: one stderr line each, and not_checked in --json.
+// unchecked, before or during a gh call, are reported too: one stderr line each, and not_checked in --json.
 
 import process from 'node:process';
 import {
