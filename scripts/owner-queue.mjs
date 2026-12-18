@@ -80,12 +80,13 @@ function main() {
     setupFailed('the settings', err.message);
   }
   if (!ctx) setupFailed('the project', 'not in a git repository: pass --project <name>');
-  const gh = makeGh(startedAt() + budgetMs(CLI_BUDGET_MS)); // the budget counts from the process start
+  const deadline = startedAt() + budgetMs(CLI_BUDGET_MS); // the budget counts from the process start
+  const gh = makeGh(deadline);
 
   if (cmd === 'digest') {
     let text;
     try {
-      text = digest(ctx, gh);
+      text = digest(ctx, gh, nowMs(), deadline);
     } catch (err) {
       setupFailed('the owner queue', err.message);
     }

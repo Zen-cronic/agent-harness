@@ -8,7 +8,8 @@
 //   - UserPromptSubmit: the same list at most once every 30 minutes per session, sooner when a held question
 //     cleared since the last notice. Nothing when the list is empty.
 //   - Stop: blocks when a held question cleared and no message of this session has named it yet (its link or
-//     the owner/repo#n of that link). Never blocks twice in a row. When a gh check fails, it does not block.
+//     the owner/repo#n of that link). Never blocks twice in a row. When a gh check fails or runs out of time,
+//     it does not block.
 //     Just before a block it reads the held file again and blocks only on questions still cleared there.
 // Each held condition and each scanned repo keep their own cached result in the state folder: 10 minutes, 2
 // minutes for an error. A fresh pr-merged success also clears questions added since with the same condition;
@@ -16,11 +17,14 @@
 // added after a cached failure is checked fresh once. Each call has a time budget (8 s, or OWNER_QUEUE_BUDGET_MS)
 // counted from the process start, and git discovery runs inside it too. The least recently checked condition or
 // repo goes first, and part of the budget is kept for the scan, so one slow check cannot starve the rest; one
-// workflow-success condition gets at most half of the time left; one failing repo never hides the others. A check
+// workflow-success condition gets at most half of the time left, each of its gh calls included; one failing repo
+// never hides the others. Every gh call ends a tenth of the budget before the deadline, so the last held-file read
+// still fits. Without an author setting, the scan cache is keyed on the gh login (gh api user). A check
 // the budget cut off is "not checked this time", never a failure. When the budget runs out the hook uses the last
 // cache or adds nothing; a held-file read that ends past the deadline means the hook adds nothing and does not
 // block. A question the stop message names counts as raised even when another check fails during that stop. The
-// held file is read once per call (again after a write that clears questions, and before a block) and every
+// held file is read once per call (again after a write that clears questions, after the scan, and before a
+// block, so a question resolved meanwhile is not shown) and every
 // cleared line goes out in one append. Cleared questions fill at most half a notice, so the rest of the queue
 // always has room.
 // It fails open: on any error it writes one line to stderr and exits 0 without a block.
@@ -47,6 +51,7 @@ const ERROR_CACHE_MS = 2 * MINUTE;
 const NOTICE_EVERY_MS = 30 * MINUTE;
 const HOOK_BUDGET_MS = 8000;
 const SCAN_SHARE = 0.4; // of the hook budget, kept for the scan when it is due
+const READ_SHARE = 0.1; // of the hook budget, kept after the last gh call for the last read of the held file
 const CLI_BUDGET_MS = 120_000;
 const DEFAULT_IDLE_HOURS = 4;
 const CONTEXT_LIMIT = 9500;
@@ -86,11 +91,12 @@ export function budgetMs(fallback) {
 
 const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
 
-// A gh runner with a shared deadline. Each call gets the time left; a call past the deadline fails at once.
+// A gh runner with a shared deadline. Each call gets the time left, up to until when the caller passes an
+// earlier one; a call past the deadline fails at once.
 export function makeGh(deadline) {
   const bin = process.env.OWNER_QUEUE_GH || 'gh';
-  return function gh(args) {
-    const left = deadline - Date.now();
+  return function gh(args, until = deadline) {
+    const left = Math.floor(Math.min(deadline, until) - Date.now()); // spawnSync takes whole milliseconds only
     if (left <= 0) return { ok: false, timedOut: true, notStarted: true, error: 'time budget used up' };
     const r = spawnSync(bin, args, {
       encoding: 'utf8', timeout: left, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024,
@@ -210,18 +216,17 @@ export function classify(pr, now, idleMs) {
 
 const scanRepos = oq => (Array.isArray(oq?.repos) ? [...new Set(oq.repos.map(String).filter(r => /^[\w.-]+\/[\w.-]+$/.test(r)))] : []);
 
-// What one repo's cached scan depends on: the repo, the effective author and idle time, and the gh program
-export function repoKey(ctx, repo) {
-  return JSON.stringify({
-    repo, author: ctx?.oq?.author ? String(ctx.oq.author) : '@me', idle_ms: idleMsOf(ctx?.oq),
-    gh: process.env.OWNER_QUEUE_GH || 'gh',
-  });
+const authorOf = ctx => (ctx?.oq?.author ? String(ctx.oq.author) : '@me');
+
+// What one repo's cached scan depends on: the repo, the author (the hook passes the gh login in place of @me)
+// and idle time, and the gh program
+export function repoKey(ctx, repo, author = authorOf(ctx)) {
+  return JSON.stringify({ repo, author, idle_ms: idleMsOf(ctx?.oq), gh: process.env.OWNER_QUEUE_GH || 'gh' });
 }
 
 // One repo's open pull requests by the author, each with its class. Throws on a gh error.
 // Returns { items, incomplete: a reason when the repo reached PR_LIMIT, else null }.
-function scanRepo(ctx, gh, repo, now) {
-  const author = ctx.oq.author ? String(ctx.oq.author) : '@me';
+function scanRepo(ctx, gh, repo, now, author = authorOf(ctx)) {
   const idleMs = idleMsOf(ctx.oq);
   const prs = ghJson(gh, ['pr', 'list', '--repo', repo, '--author', author, '--state', 'open', '--limit', String(PR_LIMIT),
     '--json', 'number,title,url,isDraft,mergeable,updatedAt,statusCheckRollup']);
@@ -536,13 +541,14 @@ export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infini
     if (Date.now() >= until) { skip(g); continue; }
     let met;
     let used = false;
+    const left = until - Date.now();
+    const condUntil = g.cond.kind === 'workflow-success' && Number.isFinite(left) ? Date.now() + WORKFLOW_SHARE * left : until;
+    // every gh call of this condition ends by its own share of the time, not the whole budget
     const counted = args => {
-      const r = gh(args);
+      const r = gh(args, condUntil);
       if (!r.notStarted) used = true;
       return r;
     };
-    const left = until - Date.now();
-    const condUntil = g.cond.kind === 'workflow-success' && Number.isFinite(left) ? Date.now() + WORKFLOW_SHARE * left : until;
     try {
       met = conditionMet(g.cond, g.items[0], counted, condUntil);
     } catch (err) {
@@ -641,11 +647,12 @@ export function digestFailure(what, now = nowMs()) {
 // the scan. A repo or held check that failed or that the time budget left out, a scan that hit the limit, or
 // lines of the held file that cannot be read (one line with their count) add a "_Could not check: ..._" line, and that line alone is enough to print the digest, so a failure never
 // reads as an empty queue.
-export function digest(ctx, gh, now = nowMs()) {
-  const checked = checkHeld(ctx, gh, now);
+export function digest(ctx, gh, now = nowMs(), until = Infinity) {
+  const checked = checkHeld(ctx, gh, now, { until });
   const scanned = scan(ctx, gh, now);
   const idleMs = idleMsOf(ctx.oq);
-  const held = listHeld(ctx, checked.items);
+  const held = listHeld(ctx); // read again after the scan: a question resolved meanwhile is not shown
+  const open = new Set(held.map(i => i.id));
   const cleared = held.filter(i => i.status === 'cleared');
   const stillHeld = held.filter(i => i.status !== 'cleared');
   const waiting = scanned.items.filter(i => i.class === 'waiting');
@@ -656,8 +663,7 @@ export function digest(ctx, gh, now = nowMs()) {
     ...(unreadable ? [`${unreadable} line(s) of the held file, which are not valid items (they stay in the file; see held.mjs list)`] : []),
     ...(scanned.errors || []).map(e => `pull requests in ${e.repo} (${e.error})`),
     ...(scanned.incomplete ? [`every pull request (${scanned.incomplete_reason})`] : []),
-    ...checked.errors.map(e => `held question ${e.id} (${e.error})`),
-    ...checked.notChecked.map(e => `held question ${e.id} (${e.error})`),
+    ...[...checked.errors, ...checked.notChecked].filter(e => open.has(e.id)).map(e => `held question ${e.id} (${e.error})`),
   ];
   if (!cleared.length && !waiting.length && !blocked.length && !oldHeld.length && !problems.length) return '';
   const lines = [`*Waiting on you: ${dateLine(now, ctx.oq)}*`];
@@ -692,19 +698,29 @@ function writeJson(file, obj) {
 
 const freshRepo = (entry, now) => fresh(entry, now, entry?.error ? ERROR_CACHE_MS : CACHE_MS);
 
+// Whose pull requests the hook scans: owner_queue.author, else the gh login, so a cached scan of one gh
+// account is never shown after a switch to another. null when there is nothing to scan or gh cannot say.
+function scanAuthor(ctx, gh) {
+  if (ctx.oq?.author) return String(ctx.oq.author);
+  if (!scanRepos(ctx.oq).length) return null;
+  const r = gh(['api', 'user', '--jq', '.login']);
+  return (r.ok && oneLine(r.out)) || null;
+}
+
 // Is any repo's scan due? Not without repos, and not while every repo's result or error is fresh.
-function scanIsDue(ctx, cache, now) {
-  return scanRepos(ctx.oq).some(repo => !freshRepo(cache.repos?.[repoKey(ctx, repo)], now));
+function scanIsDue(ctx, cache, now, author) {
+  return scanRepos(ctx.oq).some(repo => !freshRepo(cache.repos?.[repoKey(ctx, repo, author)], now));
 }
 
 // The scan through the cache, one entry per repo (keyed on the repo and the settings that shape its result).
 // A fresh entry is reused; the least recently tried repo goes first. A repo that fails keeps its last items,
 // whatever their age, and is reported; a repo the time budget left out keeps them too and waits for the next
-// call. One repo never hides another's result. Returns { items, error? }.
-function cachedScan(ctx, gh, now, cache) {
+// call. One repo never hides another's result. With no author (gh did not say who is logged in) every repo
+// is reported as not scanned. Returns { items, error? }.
+function cachedScan(ctx, gh, now, cache, author) {
   const repos = scanRepos(ctx.oq);
   const entries = { ...cache.repos };
-  const keys = new Map(repos.map(r => [r, repoKey(ctx, r)]));
+  const keys = new Map(repos.map(r => [r, repoKey(ctx, r, author)]));
   const errors = [];
   const order = [...repos].sort((a, b) => seqOf(entries[keys.get(a)]) - seqOf(entries[keys.get(b)]));
   for (const repo of order) {
@@ -712,7 +728,8 @@ function cachedScan(ctx, gh, now, cache) {
     const last = entries[key];
     if (freshRepo(last, now)) continue;
     try {
-      entries[key] = { at: iso(now), seq: nextSeq(cache), items: scanRepo(ctx, gh, repo, now).items };
+      if (!author) throw new Error('could not read the gh login (gh api user)');
+      entries[key] = { at: iso(now), seq: nextSeq(cache), items: scanRepo(ctx, gh, repo, now, author).items };
     } catch (err) {
       if (err.notStarted) continue;
       const error = oneLine(err.message);
@@ -818,6 +835,8 @@ export function ownerQueueHook(input, warn = () => {}) {
   if (!['SessionStart', 'UserPromptSubmit', 'Stop'].includes(event)) return null;
   const budget = budgetMs(HOOK_BUDGET_MS);
   const deadline = startedAt() + budget;
+  // gh calls end a little before the deadline, so a hung gh call still leaves time for the last held-file read
+  const ghUntil = deadline - Math.round(READ_SHARE * budget);
   const ctx = loadContext({ cwd: input.cwd || process.cwd(), deadline });
   if (!ctx || ctx.oq?.enabled === false) return null;
   const now = nowMs();
@@ -841,7 +860,7 @@ export function ownerQueueHook(input, warn = () => {}) {
       writeJson(sessionFile, { ...session, raised: [...raised] });
       return null;
     }
-    const checked = checkHeld(ctx, makeGh(deadline), now, { cache, until: deadline, items: readHeldBy(ctx, deadline) });
+    const checked = checkHeld(ctx, makeGh(ghUntil), now, { cache, until: ghUntil, items: readHeldBy(ctx, deadline) });
     writeJson(cacheFile, cache);
     // A question this message names counts as raised even when another check failed below.
     const cleared = checked.items.filter(i => i.status === 'cleared');
@@ -849,6 +868,7 @@ export function ownerQueueHook(input, warn = () => {}) {
     writeJson(sessionFile, { ...session, raised: [...raised] });
     const failed = checked.errors.filter(e => e.gh);
     if (failed.length) throw new Error(`no stop check, a held question could not be checked: ${failed[0].id}: ${failed[0].error}`);
+    if (checked.timedOut) throw new Error('no stop check: a held check ran out of time');
     let due = cleared.filter(i => !raised.has(i.id));
     if (!due.length) return null;
     // Another session may have resolved one while gh ran: block only on what the file still says is cleared.
@@ -861,15 +881,19 @@ export function ownerQueueHook(input, warn = () => {}) {
   }
 
   // Part of the budget is kept for the scan when it is due, so slow held checks cannot starve it.
-  const checksUntil = scanIsDue(ctx, cache, now) ? deadline - Math.round(SCAN_SHARE * budget) : deadline;
-  const checked = checkHeld(ctx, makeGh(checksUntil), now, { cache, until: checksUntil, items: readHeldBy(ctx, deadline) });
-  const scanned = cachedScan(ctx, makeGh(deadline), now, cache);
+  const gh = makeGh(ghUntil);
+  const author = scanAuthor(ctx, gh);
+  const checksUntil = scanIsDue(ctx, cache, now, author) ? ghUntil - Math.round(SCAN_SHARE * budget) : ghUntil;
+  const checked = checkHeld(ctx, gh, now, { cache, until: checksUntil, items: readHeldBy(ctx, deadline) });
+  const scanned = cachedScan(ctx, gh, now, cache, author);
   writeJson(cacheFile, cache);
   const failed = checked.errors.filter(e => e.gh);
   if (failed.length || scanned.error) {
     warn(`could not check ${[failed.length && `${failed.length} held question(s) (${failed[0].error})`, scanned.error && `pull requests (${scanned.error})`].filter(Boolean).join(' or ')}`);
   }
-  const held = listHeld(ctx, checked.items);
+  // Read the held file again: a question another session resolved while gh ran is not shown, and a read that
+  // ends past the deadline (this one, or an earlier one in checkHeld) means no notice and no notice record.
+  const held = listHeld(ctx, readHeldBy(ctx, deadline));
   const cleared = held.filter(i => i.status === 'cleared');
   const stillHeld = held.filter(i => i.status !== 'cleared');
   const waiting = scanned.items.filter(i => i.class === 'waiting');

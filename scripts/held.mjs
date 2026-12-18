@@ -96,7 +96,8 @@ function main() {
     else process.stdout.write(items.length ? items.map(i => line(i, now)).join('\n') + '\n' : 'Nothing held.\n');
     return;
   }
-  const res = checkHeld(ctx, makeGh(startedAt() + budgetMs(CLI_BUDGET_MS)), now); // the budget counts from the process start
+  const deadline = startedAt() + budgetMs(CLI_BUDGET_MS); // the budget counts from the process start
+  const res = checkHeld(ctx, makeGh(deadline), now, { until: deadline });
   for (const e of res.errors) process.stderr.write(`held: ${e.id} stays held, check failed: ${e.error}\n`);
   for (const e of res.notChecked) process.stderr.write(`held: ${e.id} stays held, ${e.error}; run check again\n`);
   if (opts.json) process.stdout.write(JSON.stringify({ cleared: res.cleared, errors: res.errors, not_checked: res.notChecked }, null, 2) + '\n');
