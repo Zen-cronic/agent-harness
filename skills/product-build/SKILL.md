@@ -91,7 +91,7 @@ Start the `acceptance-judge` agent with the verbatim spec, the pinned revision, 
 
 If the PR, or any other open PR this session owns, conflicts with its base, merge the base in the same turn without asking (review-lgtm, "Conflicts with the base"); it is never an item for the user.
 
-The human merges. Never merge, force-push, deploy to production or submit anything without an explicit request in this session.
+The human merges, unless the user's notes for the project grant a standing merge approval for PRs the agent builds: then merge as soon as the last review round has no P0 or P1 and CI on the head is green, in the same turn, and never list it as waiting on the user. Never force-push, deploy to production or submit anything without an explicit request in this session (a merge that deploys counts as a deploy unless the notes say otherwise).
 
 Handing the human a merge or a decision follows the AGENTS.md rule "What waits on the owner comes first": put it at the top of the report with its link. When you hold the next step on their answer, record it with `$H/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>` (`manual`, or `checks-green:<owner>/<repo>#<N>` when it also waits on CI), so the owner-queue hook raises it again at the next session start after the blocker clears.
 

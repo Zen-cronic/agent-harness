@@ -128,7 +128,7 @@ Skill `pr-brief`: push the branch, open the PR from the template with the proof 
 
 ## 9. Human merge
 
-The human reviews and merges. The agent never merges, force-pushes or deploys to production without an explicit request in the session.
+The human reviews and merges, unless the project's notes grant the agent a standing merge approval for PRs it builds (then it merges once the last review round has no P0 or P1 and CI is green). The agent never force-pushes or deploys to production without an explicit request in the session.
 
 ## 10. Keep the lesson
 

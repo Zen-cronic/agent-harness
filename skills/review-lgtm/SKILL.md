@@ -118,7 +118,7 @@ If the hook refuses a round, stop. Don't reach the same review by another tool, 
 ## 0. Ground rules
 
 - **Invoking this skill authorizes** commits and normal pushes of fixes to this PR's branch, starting CI under the rules of section 5, and **routine in-thread replies to reviewer comments** under section 3 (for example "Done in `<sha>`: <what changed>"), at most one per comment.
-  - Never force-push, rebase shared history, merge the PR, close, approve, re-request review, resolve a reviewer's thread, or convert to or from a draft. Merging the base branch *into* the PR branch to clear a conflict is allowed and expected (section 1, "Conflicts with the base").
+  - Never force-push, rebase shared history, merge the PR (unless the project's notes grant a standing merge approval; then merge once LGTM and CI are green), close, approve, re-request review, resolve a reviewer's thread, or convert to or from a draft. Merging the base branch *into* the PR branch to clear a conflict is allowed and expected (section 1, "Conflicts with the base").
   - Substantial reviewer replies (section 3) are drafts: show the exact text to the owner and post only after their OK.
   - Never add other labels, or post any other GitHub comment (a top-level PR comment, a review, a new inline thread) or any chat message, unless the user asks for that specific action.
   - A human owns merge.
