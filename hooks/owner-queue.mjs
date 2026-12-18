@@ -50,6 +50,7 @@ const QUESTION_LIMIT = 300; // characters of a question in a notice or a stop re
 const LINK_LIMIT = 500; // characters of a link in a notice or a stop reason
 const PR_LIMIT = 1000; // open pull requests listed per repo
 const RUN_PAGE = 100; // workflow runs read per workflow-success check
+const CLEARED_SHARE = 0.5; // of a notice, the most that cleared questions may fill
 const MAX_RUN_MS = 35 * 24 * HOUR; // GitHub cancels any workflow run after 35 days, waiting and approvals included
 
 // Time
@@ -455,8 +456,9 @@ function remember(cache, key, data, now) {
 
 const NOT_CHECKED = 'not checked: time budget used up';
 
-// R2: evaluate held items. Items that share a condition are checked once. The held file is read once, and
-// the cleared lines for every condition now true are appended in one write at the end.
+// R2: evaluate held items. Items that share a condition are checked once. The held file is read once (or
+// opts.items, what the caller just read), and the cleared lines for every condition now true are appended in
+// one write at the end.
 // With opts.cache (an object this updates), each condition keeps its own result: a fresh one is reused, and
 // the least recently checked condition goes first. A fresh success clears items added since only for
 // pr-merged, which cannot change back; checks-green and workflow-success can turn red, so a new item with
@@ -467,8 +469,8 @@ const NOT_CHECKED = 'not checked: time budget used up';
 // items the time budget left out. cleared holds only items still cleared after this call's write, so an item
 // another session resolved meanwhile is not reported. items is every item of the file after that write, as
 // readHeld returns it, so a caller need not read the file again. Never throws on a gh error.
-export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infinity } = {}) {
-  const res = { cleared: [], errors: [], notChecked: [], timedOut: false, skipped: 0, items: readHeld(ctx.heldFile) };
+export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infinity, items = null } = {}) {
+  const res = { cleared: [], errors: [], notChecked: [], timedOut: false, skipped: 0, items: items ?? readHeld(ctx.heldFile) };
   const patches = [];
   const later = it => res.notChecked.push({ id: it.id, error: NOT_CHECKED });
   const clear = g => {
@@ -684,7 +686,7 @@ function fitRows(head, rows, tail, limit) {
   const shown = new Set();
   let used = 0;
   for (const r of rows) {
-    if (used + r.line.length + 1 > room) continue;
+    if (r.capped || used + r.line.length + 1 > room) continue;
     lines.push(r.line);
     used += r.line.length + 1;
     if (r.key || r.id) shown.add(r.key || r.id);
@@ -704,17 +706,25 @@ function linkText(link) {
 
 const prKey = i => `pr:${i.url}`;
 
-// Cleared questions first, in the order given. Then waiting pull requests and held questions: those this
-// session has not been shown first, then the least recently shown (shownOrder: keys, oldest first), so a queue
-// too long for one notice comes through in turn and nothing is left out for good.
+// Cleared questions first, in the order given, filling at most CLEARED_SHARE of the notice. Then waiting pull
+// requests and held questions: those this session has not been shown first, then the least recently shown
+// (shownOrder: keys, oldest first), so a queue too long for one notice comes through in turn and nothing is
+// left out for good, however many questions cleared.
 function noticeText(cleared, waiting, held, now, shownOrder = []) {
+  let clearedRoom = Math.floor(CLEARED_SHARE * CONTEXT_LIMIT);
+  const clearedRow = i => {
+    const line = `- blocker cleared, ask again now: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (id ${i.id})`;
+    const capped = line.length + 1 > clearedRoom;
+    if (!capped) clearedRoom -= line.length + 1;
+    return { id: i.id, line, capped };
+  };
   const pos = new Map(shownOrder.map((k, n) => [k, n]));
   const rest = [
     ...waiting.map(i => ({ pr: true, key: prKey(i), line: `- ${i.repo}#${i.number} ${clip(i.title, QUESTION_LIMIT)} ${linkText(i.url)} (${i.reason})` })),
     ...held.map(i => ({ id: i.id, key: i.id, line: `- held: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (waiting for ${i.unblock}, held ${duration(now - (Date.parse(i.added_at) || now))}, id ${i.id})` })),
   ].sort((a, b) => (pos.get(a.key) ?? -1) - (pos.get(b.key) ?? -1));
   const rows = [
-    ...cleared.map(i => ({ id: i.id, line: `- blocker cleared, ask again now: ${clip(i.question, QUESTION_LIMIT)} ${linkText(i.link)} (id ${i.id})` })),
+    ...cleared.map(clearedRow),
     ...rest,
   ];
   const tail = '\n\nStart your next status update with these items and their links. ' +
@@ -732,6 +742,14 @@ function stopReason(items, now) {
   const tail = '\n\nPut each question to the owner again now, at the top of your reply, with its link. ' +
     `When the owner answers, run: node "${HELD_CLI}" resolve <id>. This check blocks only once in a row.`;
   return fitRows(head, rows, tail, REASON_LIMIT).text;
+}
+
+// The held file, read for the hook. A read that ends past the deadline (a stalled synced folder) throws, so the
+// hook adds nothing and never blocks this time; the questions wait for the next call.
+function readHeldBy(ctx, deadline) {
+  const items = readHeld(ctx.heldFile);
+  if (Date.now() >= deadline) throw new Error('time budget used up reading the held file');
+  return items;
 }
 
 // When this process started: the time budget covers loading settings and finding the repo too.
@@ -767,7 +785,7 @@ export function ownerQueueHook(input, warn = () => {}) {
       writeJson(sessionFile, { ...session, raised: [...raised] });
       return null;
     }
-    const checked = checkHeld(ctx, makeGh(deadline), now, { cache, until: deadline });
+    const checked = checkHeld(ctx, makeGh(deadline), now, { cache, until: deadline, items: readHeldBy(ctx, deadline) });
     writeJson(cacheFile, cache);
     // A question this message names counts as raised even when another check failed below.
     const cleared = checked.items.filter(i => i.status === 'cleared');
@@ -775,15 +793,20 @@ export function ownerQueueHook(input, warn = () => {}) {
     writeJson(sessionFile, { ...session, raised: [...raised] });
     const failed = checked.errors.filter(e => e.gh);
     if (failed.length) throw new Error(`no stop check, a held question could not be checked: ${failed[0].id}: ${failed[0].error}`);
-    const due = cleared.filter(i => !raised.has(i.id));
+    let due = cleared.filter(i => !raised.has(i.id));
     if (!due.length) return null;
+    // Another session may have resolved one while gh ran: block only on what the file still says is cleared.
+    const status = new Map(readHeld(ctx.heldFile).map(i => [i.id, i.status]));
+    due = due.filter(i => status.get(i.id) === 'cleared');
+    if (!due.length) return null;
+    if (Date.now() >= deadline) throw new Error('no stop check: time budget used up');
     writeJson(marker, { at: iso(now) });
     return { decision: 'block', reason: stopReason(due, now) };
   }
 
   // Part of the budget is kept for the scan when it is due, so slow held checks cannot starve it.
   const checksUntil = scanIsDue(ctx, cache, now) ? deadline - Math.round(SCAN_SHARE * budget) : deadline;
-  const checked = checkHeld(ctx, makeGh(checksUntil), now, { cache, until: checksUntil });
+  const checked = checkHeld(ctx, makeGh(checksUntil), now, { cache, until: checksUntil, items: readHeldBy(ctx, deadline) });
   const scanned = cachedScan(ctx, makeGh(deadline), now, cache);
   writeJson(cacheFile, cache);
   const failed = checked.errors.filter(e => e.gh);
