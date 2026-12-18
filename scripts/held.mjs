@@ -7,14 +7,15 @@
 //   node scripts/held.mjs check [--json] [--project <name>]
 //   node scripts/held.mjs resolve <id> [--project <name>]
 //
-// Conditions: manual (the default), pr-merged:<owner/repo>#<n>, checks-green:<owner/repo>#<n>,
-// workflow-success:<owner/repo>@<branch>/<workflow file or name>.
+// Conditions: manual (the default), pr-merged:<owner/repo>#<n>, checks-green:<owner/repo>#<n>.
 // The file is JSON lines at owner_queue.held_file, else held.jsonl in the project's state folder. Every command
 // only appends: add writes the item, check and resolve write a patch line for it. Lines are folded by id, so two
 // writers, or two machines appending to one synced file, lose nothing. A line that cannot be read stays in the
 // file; list counts such lines on stderr. check marks items whose condition is now true as cleared and prints
 // them; a gh error leaves the item held, is reported on stderr, and still exits 0. Items the time budget left
-// unchecked, before or during a gh call, are reported too: one stderr line each, and not_checked in --json.
+// unchecked are reported too (one stderr line each, not_checked in --json), and so are items whose condition
+// this version cannot check, such as an older workflow-success one (unsupported in --json): they stay held
+// until resolved by hand.
 
 import process from 'node:process';
 import {
@@ -50,7 +51,7 @@ function line(i, now) {
   return `- ${i.id} ${i.question} ${i.link} (waiting for ${i.unblock}, held ${duration(now - (Date.parse(i.added_at) || now))})`;
 }
 
-function main() {
+async function main() {
   let opts;
   try {
     opts = parseArgs(process.argv.slice(2));
@@ -97,11 +98,15 @@ function main() {
     return;
   }
   const deadline = startedAt() + budgetMs(CLI_BUDGET_MS); // the budget counts from the process start
-  const res = checkHeld(ctx, makeGh(deadline), now, { until: deadline });
+  const res = await checkHeld(ctx, makeGh(deadline), now);
   for (const e of res.errors) process.stderr.write(`held: ${e.id} stays held, check failed: ${e.error}\n`);
   for (const e of res.notChecked) process.stderr.write(`held: ${e.id} stays held, ${e.error}; run check again\n`);
-  if (opts.json) process.stdout.write(JSON.stringify({ cleared: res.cleared, errors: res.errors, not_checked: res.notChecked }, null, 2) + '\n');
+  for (const e of res.unsupported) process.stderr.write(`held: ${e.id} stays held, condition ${e.unblock} is not supported; resolve it by hand\n`);
+  if (opts.json) {
+    const out = { cleared: res.cleared, errors: res.errors, not_checked: res.notChecked, unsupported: res.unsupported };
+    process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+  }
   else for (const i of res.cleared) process.stdout.write(`cleared ${line(i, now).slice(2)}\n`);
 }
 
-main();
+await main();

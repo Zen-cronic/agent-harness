@@ -5,17 +5,19 @@
 //   node scripts/owner-queue.mjs scan   [--project <name>] [--json]
 //   node scripts/owner-queue.mjs digest [--project <name>]
 //
-// scan reads owner_queue.repos, idle_hours (default 4) and author (default the gh login) from the project's
-// settings. It prints Markdown grouped by class, waiting first, or {generated_at, items} with --json. No
-// owner_queue setting means no items. Each repo stands alone: a repo whose gh call fails is listed in errors
+// scan reads owner_queue.repos, idle_hours (default 4) and author (required) from the project's settings. It
+// prints Markdown grouped by class, waiting first, or {generated_at, items} with --json. No owner_queue setting
+// means no items. Without author nothing is scanned: one line says to set it (skipped in --json), exit code 0.
+// Each repo stands alone: a repo whose gh call fails is listed in errors
 // ([{repo, error}]) and joined into the error field (--json), or written as one stderr line after the Markdown
 // of the other repos; the exit code stays 0.
 // Each repo lists up to 1000 open pull requests; a repo with more makes the scan incomplete: --json adds
 // incomplete: true and incomplete_reason, and Markdown ends with an "Incomplete:" line.
 // digest prints Slack mrkdwn with bare URLs only: held questions whose blocker cleared, green idle pull
 // requests, blocked ones and questions still held. A repo or held check that failed, or that the time budget
-// left out, and lines of the held file that cannot be read (one line, with their count), add a
-// "_Could not check: <what>_" line, which alone is enough to print the digest; the exit code stays 0. It prints
+// left out, a scan skipped for want of author, and lines of the held file that cannot be read (one line, with
+// their count), add a "_Could not check: <what>_" line, which alone is enough to print the digest; the exit
+// code stays 0. It prints
 // nothing only when nothing waits and every check ran. When the digest cannot run at all (settings that do not
 // parse, no project, a held file it cannot read), it still prints the date and a "_Could not check: <what>_"
 // line on stdout, with exit code 0. Posting it is left to whatever schedules it.
@@ -58,7 +60,7 @@ function markdown(res, ctx) {
   return out.join('\n');
 }
 
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const cmd = opts._[0];
   if (opts.help || !['scan', 'digest'].includes(cmd)) {
@@ -86,21 +88,24 @@ function main() {
   if (cmd === 'digest') {
     let text;
     try {
-      text = digest(ctx, gh, nowMs(), deadline);
+      text = await digest(ctx, gh, nowMs());
     } catch (err) {
       setupFailed('the owner queue', err.message);
     }
     process.stdout.write(text);
     return;
   }
-  const res = scan(ctx, gh);
+  const res = await scan(ctx, gh);
   if (opts.json) {
-    const { timedOut: _t, ...out } = res;
-    process.stdout.write(JSON.stringify(out, null, 2) + '\n');
+    process.stdout.write(JSON.stringify(res, null, 2) + '\n');
+    return;
+  }
+  if (res.skipped) {
+    process.stdout.write(`${res.skipped}\n`);
     return;
   }
   if (!res.error || res.items.length) process.stdout.write(markdown(res, ctx));
   if (res.error) process.stderr.write(`owner-queue: could not list pull requests (${res.error})\n`);
 }
 
-main();
+await main();

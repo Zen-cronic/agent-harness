@@ -62,18 +62,10 @@ const SCAN_PRS = [
   pr(APP, 15, 'Someone else\'s change', { author: 'other-dev', idle: hours(20) }), // not the author's
 ];
 
-// A run of a workflow, for workflow-success conditions.
-const wfRun = (workflowFile, workflowName, conclusion, startMin, endMin, branch = 'main', id = 0) => ({
-  repo: APP, workflowFile, workflowName, headBranch: branch, event: 'push',
-  status: conclusion ? 'completed' : 'in_progress', conclusion,
-  createdAt: ago(startMin), startedAt: ago(startMin), updatedAt: ago(endMin),
-  databaseId: id || Math.floor(startMin * 1000 + endMin), url: `https://github.com/${APP}/actions/runs/${startMin}`,
-});
-
 // Harness
 
 // A temp repo with settings, a fake gh data file and a held file. Returns helpers bound to it.
-function setup({ prs = SCAN_PRS, runs = [], ownerQueue = {}, settings, held = [], heldFile = true } = {}) {
+function setup({ prs = SCAN_PRS, ownerQueue = {}, settings, held = [], heldFile = true } = {}) {
   const base = fixture({ settings: { commands: {} } });
   const f = { ...base };
   f.data = path.join(f.base, 'gh-data.json');
@@ -84,8 +76,8 @@ function setup({ prs = SCAN_PRS, runs = [], ownerQueue = {}, settings, held = []
   // Any call to a real `gh` on PATH fails loudly: the code must use OWNER_QUEUE_GH.
   writeFileSync(path.join(f.bin, 'gh'), '#!/bin/sh\necho "real gh called: honour OWNER_QUEUE_GH" >&2\nexit 3\n');
   chmodSync(path.join(f.bin, 'gh'), 0o755);
-  f.writeData = d => writeFileSync(f.data, JSON.stringify({ viewer: ME, prs: [], runs: [], ...d }));
-  f.writeData({ prs, runs });
+  f.writeData = d => writeFileSync(f.data, JSON.stringify({ prs: [], ...d }));
+  f.writeData({ prs });
   const oq = { repos: [APP, API], idle_hours: 4, author: ME, ...(heldFile ? { held_file: f.heldFile } : {}), ...ownerQueue };
   writeFileSync(path.join(f.config, 'demo-app.json'), JSON.stringify(settings === undefined ? { owner_queue: oq } : settings));
   if (held.length) writeFileSync(f.heldFile, held.map(h => JSON.stringify(h)).join('\n') + '\n');
@@ -173,13 +165,6 @@ function contextOf(r) {
     return text;
   }
 }
-const blockOf = r => {
-  assert.equal(r.status, 0, brief(r));
-  const text = (r.stdout || '').trim();
-  if (!text) return null;
-  const o = JSON.parse(text);
-  return o.decision === 'block' ? o : null;
-};
 const sessionStart = (f, extra = {}, env = {}) => f.hook({ hook_event_name: 'SessionStart', source: 'startup', ...extra }, env);
 const prompt = (f, now, extra = {}, env = {}) =>
   f.hook({ hook_event_name: 'UserPromptSubmit', prompt: 'next step please', ...extra }, { OWNER_QUEUE_NOW: now, ...env });
@@ -250,11 +235,16 @@ test('R1: the waiting reason states the idle time, as in "checks green, idle 7h"
   assert.match(item(scanItems(f), APP, 12).reason, /idle 7\s?h/);
 }));
 
-test('R1: without an author setting, the scan uses the gh viewer login', () => withSetup({ ownerQueue: { author: undefined } }, f => {
+test('R1: without an author setting, the scan is skipped with one line that says to set author', () => withSetup({ ownerQueue: { author: undefined } }, f => {
+  // Revised after review round 6 (scope cut by the owner): author is required; the gh login is not looked up.
   assert.ok(!('author' in JSON.parse(readFileSync(path.join(f.config, 'demo-app.json'), 'utf8')).owner_queue));
-  const items = scanItems(f);
-  assert.equal(item(items, APP, 15), undefined, 'a PR by another author is not listed');
-  assert.equal(item(items, APP, 12)?.class, 'waiting');
+  const out = json(f.scan());
+  assert.deepEqual(out.items, []);
+  assert.match(String(out.skipped || ''), /owner_queue\.author/);
+  const r = f.scan([]);
+  assert.equal(r.status, 0, brief(r));
+  assert.equal(`${r.stdout}${r.stderr}`.trim().split('\n').length, 1, brief(r));
+  assert.match(r.stdout, /set owner_queue\.author/, brief(r));
 }));
 
 test('R1: Markdown output groups items by class, waiting first', () => withSetup({}, f => {
@@ -445,47 +435,37 @@ test('R2: checks-green clears only when every check passed or was skipped, with 
   assert.deepEqual(ids.map(id => byId.get(id).status), ['held', 'held', 'held'], 'pending, no checks and a failure stay held');
 }));
 
-test('R2: workflow-success needs a success after added_at and after the latest failure', () => withSetup({
-  runs: [
-    // after-add.yml: success after the item was added
-    wfRun('after-add.yml', 'After add', 'success', 30, 25),
-    // before-add.yml: the latest success finished before the item was added
-    wfRun('before-add.yml', 'Before add', 'success', 120, 115),
-    // fixed.yml: failed after the add, then a later success
-    wfRun('fixed.yml', 'Fixed', 'failure', 50, 45), wfRun('fixed.yml', 'Fixed', 'success', 20, 15),
-    // broke.yml: succeeded after the add, then the latest run failed
-    wfRun('broke.yml', 'Broke', 'success', 50, 45), wfRun('broke.yml', 'Broke', 'failure', 20, 15),
-  ],
-}, f => {
-  const T0 = ago(60);
-  const id = wf => add(f, `https://github.com/${APP}/actions/workflows/${wf}`, `Deploy after ${wf}?`, `workflow-success:${APP}@main/${wf}`, T0);
-  const afterAdd = id('after-add.yml');
-  const beforeAdd = id('before-add.yml');
-  const fixed = id('fixed.yml');
-  const broke = id('broke.yml');
-  const r = f.held(['check']);
-  assert.equal(r.status, 0, brief(r));
-  const byId = heldById(f);
-  assert.equal(byId.get(afterAdd).status, 'cleared', 'success after added_at');
-  assert.equal(byId.get(beforeAdd).status, 'held', 'a success from before the item was added does not count');
-  assert.equal(byId.get(fixed).status, 'cleared', 'success after the latest failure');
-  assert.equal(byId.get(broke).status, 'held', 'the latest run failed');
+test('R2: add refuses workflow-success, which this version no longer checks', () => withSetup({}, f => {
+  // Revised after review round 6 (scope cut by the owner): workflow-success was removed.
+  const r = f.held(['add', '--link', LINK_A, '--question', 'Ship it?', '--unblock', `workflow-success:${APP}@main/release.yml`]);
+  assert.notEqual(r.status, 0, brief(r));
+  assert.ok(!existsSync(f.heldFile) || heldLines(f).length === 0);
 }));
 
-test('R2: workflow-success matches the workflow by name and only on the named branch', () => withSetup({
-  runs: [
-    wfRun('nightly.yml', 'Nightly build', 'success', 30, 25),
-    wfRun('deploy.yml', 'Deploy', 'success', 30, 25, 'feat/other'),
-  ],
+test('R2: an older workflow-success item stays held, is named as not supported, and check still exits 0', () => withSetup({
+  held: [heldItem('h-wf-1', LINK_A, 'Announce the release?', { unblock: `workflow-success:${APP}@main/release.yml` })],
 }, f => {
-  const T0 = ago(60);
-  const byName = add(f, LINK_A, 'Nightly ok, ship?', `workflow-success:${APP}@main/Nightly build`, T0);
-  const otherBranch = add(f, LINK_B, 'Deploy ok, ship?', `workflow-success:${APP}@main/deploy.yml`, T0);
-  const r = f.held(['check']);
+  const r = f.held(['check', '--json']);
   assert.equal(r.status, 0, brief(r));
-  const byId = heldById(f);
-  assert.equal(byId.get(byName).status, 'cleared', 'the workflow named by its name');
-  assert.equal(byId.get(otherBranch).status, 'held', 'a success on another branch does not count');
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(out.unsupported.map(i => i.id), ['h-wf-1']);
+  assert.deepEqual(out.errors, [], 'not a failure');
+  assert.equal(r.stderr.trim().split('\n').filter(l => l.includes('h-wf-1')).length, 1, brief(r));
+  assert.match(r.stderr, /not supported/, brief(r));
+  assert.equal(heldById(f).get('h-wf-1').status, 'held');
+}));
+
+test('R2: the notice and the digest name an older workflow-success item as not supported, once each', () => withSetup({
+  prs: [pr(APP, 13, 'Fix login redirect', { checks: PENDING })],
+  held: [heldItem('h-wf-1', LINK_A, 'Announce the release?', { added: hours(6), unblock: `workflow-success:${APP}@main/release.yml` })],
+}, f => {
+  const ctx = contextOf(sessionStart(f));
+  assert.equal(ctx.split('not supported').length - 1, 1, ctx.slice(0, 600));
+  assert.ok(ctx.includes('h-wf-1'), ctx.slice(0, 600));
+  const r = f.digest();
+  assert.equal(r.status, 0, brief(r));
+  assert.equal(r.stdout.split('not supported').length - 1, 1, brief(r));
+  assert.doesNotMatch(r.stdout, /Could not check/, brief(r));
 }));
 
 test('R2: a gh error during check leaves the item held, is reported and exits 0', () => withSetup({
@@ -561,114 +541,35 @@ test('R3: SessionStart adds nothing when nothing waits', () => withSetup({ prs: 
   assert.equal(contextOf(sessionStart(f)), '');
 }));
 
-test('R3: UserPromptSubmit sends the list at most once every 30 minutes per session', () => withSetup({ prs: QUIET_PRS, held: [HELD_MANUAL] }, f => {
-  assert.match(contextOf(prompt(f, NOW)), /Waiting on you:/, 'first prompt');
-  assert.equal(contextOf(prompt(f, later(5))), '', '5 minutes later');
-  assert.equal(contextOf(prompt(f, later(25))), '', '25 minutes later');
-  assert.match(contextOf(prompt(f, later(5), { session_id: 's2' })), /Waiting on you:/, 'another session has its own clock');
-  assert.match(contextOf(prompt(f, later(31))), /Waiting on you:/, '31 minutes later');
-}));
-
-test('R3: UserPromptSubmit sends an item that cleared since the last notice, inside the 30 minutes', () => withSetup({
-  prs: [pr(APP, 13, 'Fix login redirect', { checks: PENDING }), pr(APP, 40, 'Release fix')],
-  held: [{ ...CLEARED, status: 'held', cleared_at: undefined }, HELD_MANUAL],
-}, f => {
-  assert.doesNotMatch(contextOf(prompt(f, NOW)), /blocker cleared/);
-  f.writeData({ prs: [pr(APP, 13, 'Fix login redirect', { checks: PENDING }), pr(APP, 40, 'Release fix', { state: 'MERGED' })] });
-  // 12 minutes on: past the 10-minute cache, inside the 30-minute throttle.
-  const ctx = contextOf(prompt(f, later(12)));
-  assert.ok(ctx.includes(`blocker cleared, ask again now: ${CLEARED.question} ${CLEARED.link}`), ctx.slice(0, 400));
-  // DERIVED: once that item has been sent, the throttle holds again.
-  assert.equal(contextOf(prompt(f, later(14))), '');
-}));
-
-test('R3: UserPromptSubmit sends nothing when the list is empty', () => withSetup({ prs: [pr(APP, 13, 'Fix login redirect', { checks: PENDING })] }, f => {
-  assert.equal(contextOf(prompt(f, NOW)), '');
-}));
-
-test('R3: Stop blocks once when a cleared item is not mentioned, and asks for the question again', () => withSetup({ prs: QUIET_PRS, held: [CLEARED] }, f => {
-  const b = blockOf(stop(f, 'Updated the README and pushed the branch.'));
-  assert.ok(b, 'blocks');
-  assert.equal(typeof b.reason, 'string');
-  assert.ok(b.reason.includes(CLEARED.link) || b.reason.includes(`${APP}#40`), `names the item: ${b.reason.slice(0, 300)}`);
-  // DERIVED: "asks the agent to put the question to the owner again" read as quoting the question.
-  assert.ok(b.reason.includes(CLEARED.question), b.reason.slice(0, 300));
-}));
-
-test('R3: Stop does not block when the message contains the item link', () => withSetup({ prs: QUIET_PRS, held: [CLEARED] }, f => {
-  assert.equal(blockOf(stop(f, `The fix merged, so: ${CLEARED.question} ${CLEARED.link}`)), null);
-}));
-
-test('R3: Stop does not block when the message contains the owner/repo#n form', () => withSetup({ prs: QUIET_PRS, held: [CLEARED] }, f => {
-  assert.equal(blockOf(stop(f, `${APP}#40 merged. Shall I cut the release?`)), null);
-}));
-
-test('R3: Stop never blocks twice in a row: stop_hook_active, then the marker', () => withSetup({ prs: QUIET_PRS, held: [CLEARED] }, f => {
-  const msg = 'Refactored the parser.';
-  assert.equal(blockOf(stop(f, msg, { stop_hook_active: true })), null, 'stop_hook_active');
-  assert.ok(blockOf(stop(f, msg)), 'the first plain stop blocks');
-  assert.equal(blockOf(stop(f, msg)), null, 'the marker from that block lets the next stop through');
-}));
-
-test('R3: once a turn mentions a cleared item, that session is not blocked for it again', () => withSetup({ prs: QUIET_PRS, held: [CLEARED] }, f => {
-  assert.equal(blockOf(stop(f, `Asking again: ${CLEARED.question} ${CLEARED.link}`)), null);
-  assert.equal(blockOf(stop(f, 'Waiting for your answer; meanwhile I tidied the tests.')), null, 'raised in s1 already');
-  assert.ok(blockOf(stop(f, 'Tidied the tests.', { session_id: 's2' })), 'another session has not raised it');
-}));
-
-test('R3: Stop does not block for items that are still held', () => withSetup({ prs: QUIET_PRS, held: [HELD_MANUAL] }, f => {
-  assert.equal(blockOf(stop(f, 'Refactored the parser.')), null);
-}));
-
-test('R3: Stop evaluates held conditions itself, so a blocker that just cleared blocks the turn', () => withSetup({
-  prs: QUIET_PRS, held: [{ ...CLEARED, status: 'held', cleared_at: undefined }],
-}, f => {
-  // DERIVED: the spec caches the hook's "check results", so the hook runs check; PR 40 is merged in the fake.
-  const b = blockOf(stop(f, 'Refactored the parser.'));
-  assert.ok(b, 'blocks');
-  assert.ok(b.reason.includes(CLEARED.link) || b.reason.includes(`${APP}#40`), b.reason.slice(0, 300));
+test('R3: UserPromptSubmit and Stop add nothing and never block', () => withSetup({ prs: QUIET_PRS, held: [CLEARED, HELD_MANUAL] }, f => {
+  // Revised after review round 6 (scope cut by the owner): the notice comes only at SessionStart.
+  for (const r of [prompt(f, NOW), stop(f, 'Refactored the parser.')]) {
+    assert.equal(r.status, 0, brief(r));
+    assert.equal(r.stdout.trim(), '', brief(r));
+  }
 }));
 
 test('R3: AGENT_HARNESS_OWNER_QUEUE=off turns the hook off', () => withSetup({ held: [CLEARED, HELD_MANUAL] }, f => {
   const off = { AGENT_HARNESS_OWNER_QUEUE: 'off' };
   assert.equal(contextOf(sessionStart(f, {}, off)), '');
-  assert.equal(contextOf(prompt(f, NOW, {}, off)), '');
-  assert.equal(blockOf(stop(f, 'Refactored the parser.', {}, off)), null);
 }));
 
 test('R3: owner_queue.enabled false turns the hook off', () => withSetup({ ownerQueue: { enabled: false }, held: [CLEARED, HELD_MANUAL] }, f => {
   assert.equal(contextOf(sessionStart(f)), '');
-  assert.equal(contextOf(prompt(f, NOW)), '');
-  assert.equal(blockOf(stop(f, 'Refactored the parser.')), null);
 }));
 
 test('R3: a broken settings file fails open with one stderr line', () => withSetup({ held: [CLEARED] }, f => {
   writeFileSync(path.join(f.config, 'demo-app.json'), '{not json');
-  for (const r of [sessionStart(f), stop(f, 'Refactored the parser.')]) {
-    assert.equal(r.status, 0, brief(r));
-    assert.equal(r.stdout.trim(), '', brief(r));
-    assert.equal(r.stderr.trim().split('\n').length, 1, brief(r));
-  }
+  const r = sessionStart(f);
+  assert.equal(r.status, 0, brief(r));
+  assert.equal(r.stdout.trim(), '', brief(r));
+  assert.equal(r.stderr.trim().split('\n').length, 1, brief(r));
 }));
 
 test('R3: input that is not JSON fails open', () => withSetup({ held: [CLEARED] }, f => {
   const r = f.hook('not json');
   assert.equal(r.status, 0, brief(r));
   assert.equal(r.stdout.trim(), '');
-}));
-
-test('R3: a gh error never blocks a turn', () => withSetup({
-  prs: QUIET_PRS, held: [{ ...CLEARED, status: 'held', cleared_at: undefined }],
-}, f => {
-  const r = stop(f, 'Refactored the parser.', {}, { FAKE_GH_FAIL: '1' });
-  assert.equal(blockOf(r), null, brief(r));
-  assert.equal(r.status, 0);
-}));
-
-test('R3: scan results are cached for 10 minutes', () => withSetup({ prs: SCAN_PRS }, f => {
-  assert.ok(contextOf(sessionStart(f)).includes(prUrl(APP, 12)));
-  const ctx = contextOf(sessionStart(f, { session_id: 's2' }, { FAKE_GH_FAIL: '1', OWNER_QUEUE_NOW: later(5) }));
-  assert.ok(ctx.includes(prUrl(APP, 12)), `served from the cache while gh is down: ${ctx.slice(0, 200)}`);
 }));
 
 test('R3: a gh call that hangs past the budget ends the hook quickly with nothing to add', () => withSetup({ prs: SCAN_PRS }, f => {
@@ -679,26 +580,6 @@ test('R3: a gh call that hangs past the budget ends the hook quickly with nothin
   assert.equal(r.status, 0, brief(r));
   assert.ok(took < 6000, `took ${took} ms`);
   assert.equal(contextOf(r), '');
-}));
-
-test('R3: when the budget runs out, the hook uses the last cache', () => withSetup({ prs: SCAN_PRS }, f => {
-  // DERIVED: same budget override as above.
-  assert.ok(contextOf(sessionStart(f)).includes(prUrl(APP, 12)));
-  const t = Date.now();
-  const r = sessionStart(f, { session_id: 's2' }, { FAKE_GH_SLEEP: '30', OWNER_QUEUE_BUDGET_MS: '1000', OWNER_QUEUE_NOW: later(15) });
-  const took = Date.now() - t;
-  assert.ok(took < 6000, `took ${took} ms`);
-  assert.ok(contextOf(r).includes(prUrl(APP, 12)), brief(r));
-}));
-
-test('R3: a gh call that hangs never blocks Stop', () => withSetup({
-  prs: QUIET_PRS, held: [{ ...CLEARED, status: 'held', cleared_at: undefined }],
-}, f => {
-  // DERIVED: same budget override as above.
-  const t = Date.now();
-  const r = stop(f, 'Refactored the parser.', {}, { FAKE_GH_SLEEP: '30', OWNER_QUEUE_BUDGET_MS: '1000' });
-  assert.ok(Date.now() - t < 6000, `took ${Date.now() - t} ms`);
-  assert.equal(blockOf(r), null, brief(r));
 }));
 
 // R4. Digest
