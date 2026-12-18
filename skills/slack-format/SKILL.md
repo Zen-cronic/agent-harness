@@ -281,6 +281,10 @@ final "ready to post" version. Never start a new top-level message for it.
   work across two places and pushes unrelated context around it.
 - Files go there too: pass the thread's parent `ts` (`thread_ts`) on every upload, not just on
   the text.
+- A revision of a draft that is already posted (trim, shorten, fix, redo) is a reply in that
+  draft's thread (`thread_ts` = the original's ts), even when the original was a top-level
+  message with no replies yet. Open it with one short label such as `Shorter version:`. If the
+  original can't be edited or deleted, say so once.
 - Start a new top-level message only when the user asks for one in those words.
 - If a post landed outside its thread, say so, point to the copy in the thread, and let the
   user delete the stray one. Don't post a third copy.
