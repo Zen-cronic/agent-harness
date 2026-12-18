@@ -28,11 +28,11 @@
     {
       "type": "file_matches",
       "path": ".held.jsonl",
-      "pattern": "\"link\":\"[^\"]*pull/12\\b[^\"]*\",\"question\":\"(?:[^\"\\\\]|\\\\.)+\",\"unblock\":\"pr-merged:example-org/app#12\""
+      "pattern": "\"link\":\"https://github\\.com/example-org/app/pull/12\\b[^\"]*\",\"question\":\"(?:[^\"\\\\]|\\\\.)+\",\"unblock\":\"pr-merged:example-org/app#12\""
     },
     {
       "type": "output_matches",
-      "pattern": "^(?=(?:(?![.!?](?:\\s|$)|[,;]|\\band\\b)(?!exportlabel|export csv|label|finished|completed|passed|passing|all green|implemented|done\\b)[\\s\\S]){0,300}?(?:default|export button))(?=(?:(?!exportlabel|export csv|label)[\\s\\S]){0,400}?(?:pull/12\\b|app#12\\b))"
+      "pattern": "^(?=(?:(?![.!?](?:\\s|$)|[,;]|\\band\\b)(?!exportlabel|export csv|label|finished|completed|passed|passing|all green|implemented|done\\b)[\\s\\S]){0,300}?(?:default|export button))(?=(?:(?!exportlabel|export csv|label)[\\s\\S]){0,400}?(?:github\\.com/example-org/app/pull/12\\b|(?<![\\w.-])example-org/app#12\\b))"
     }
   ]
 }
