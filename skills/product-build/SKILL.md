@@ -99,6 +99,7 @@ Opening the PR doesn't end the work. Every stage after it is watched and acted o
 - **On a failure, fix it in the same turn.**
   - Read the failed log, find the cause, fix it (with a regression test where it fits), push, and watch again.
   - Rerun a likely flake once. A second failure is real.
+  - When the cause is code already on `main` (a broken test, a bug the change only exposed), fix it in its own PR from `main`, merge that first, then bring `main` into the original PR. A release or feature PR stays limited to its own change.
   - Once a failure is real, cancel the run's remaining long jobs (`gh run cancel <run>`) so they don't spend runner minutes on a result you'll throw away, and start the fix. For a likely flake, let a nearly finished long job complete: cancelling it means running it again from the start.
   - Tell the user as a status update ("the Linux job failed because a test pinned the version; fixed in `abc1234`, CI is running again"), not as a question.
 - **On success, take the next step that is already approved:** merge if merging was approved, tag and watch the release if a release was approved. Then tell the user, with the link.
