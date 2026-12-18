@@ -100,7 +100,7 @@ When the file is missing, the hooks and `compose-check.sh` read a repo-local `.a
 | `pr-brief` | Open or update a PR with its CI and review results and light and dark screenshots, plus an optional Notion write-up with an explainer embed and a team-chat draft |
 | `review-lgtm` | Drive a PR to LGTM from a reviewer on another harness and model (a review bot is an extra signal), answer reviewer threads, then report what still blocks merge |
 | `team-message` | Write a Slack or Discord message in the right format and tone, drafted or posted only with approval |
-| `slack-format` | Format text for Slack: mrkdwn, code-block tables and Block Kit table blocks |
+| `slack-format` | Format text for Slack: plain text, bullets for several items and every PR and resource linked for teammate messages; mrkdwn, code-block tables and Block Kit table blocks for code that posts |
 | `team-brief` | Write a periodic team recap from chat, meetings, GitHub and Notion |
 | `weekly-standup` | Write a personal weekly brief from agent transcripts, git, PRs, meetings and chat |
 | `product-signals` | Read PostHog and Sentry and return a ranked, evidence-backed fix list as JSON |

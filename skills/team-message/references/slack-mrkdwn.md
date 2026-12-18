@@ -1,5 +1,7 @@
 # Slack mrkdwn
 
+Reference for code that posts. A message for teammates uses only links, mentions and bullets from this table; the rest stays plain text (skill `slack-format`).
+
 Source: Slack's formatting guide, https://docs.slack.dev/messaging/formatting-message-text (checked 2026-11-29), and `chat.postMessage`, https://docs.slack.dev/reference/methods/chat.postMessage.
 
 | Want | Write | Notes |

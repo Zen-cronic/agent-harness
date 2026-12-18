@@ -24,11 +24,10 @@ Use the platform the user names. Otherwise use the one the project's settings co
 
 ## Slack
 
-Formatting is Slack mrkdwn, not Markdown. Full table: `references/slack-mrkdwn.md`.
+A message for teammates is plain text plus links (skill `slack-format`): no bold, italic, strikethrough, code blocks, inline code or blockquotes. Several items (PRs, steps, options, changes) go as bullets, `• ` unordered or `1.` for ordered steps, one per line with its link; a single item stays a sentence. Every PR, issue, commit, doc, dashboard, release or file you mention carries its full URL, never `PR 12` alone; teammates and their agents read it without your context. Slack's own syntax (mrkdwn, not Markdown) is in `references/slack-mrkdwn.md`; of it, a teammate message uses only links, mentions and bullets.
 
-- `*bold*`, `_italic_`, `~strike~`, `` `code` ``, fenced code blocks.
-- Links: `<https://example.com|link text>`. Mentions: `<@U012AB3CD>` for a person, `<#C123ABC456>` for a channel.
-- **No headings.** Use a bold or italic line as a label instead.
+- Links: `<https://example.com|link text>` when posted through the API or MCP, a bare URL after its label when pasted. Mentions: `<@U012AB3CD>` for a person, `<#C123ABC456>` for a channel.
+- **No headings.** A label is a plain line ending in a colon.
 - Bullets: start lines with `•` or `-`.
 - Escape only `&`, `<` and `>` as `&amp;`, `&lt;`, `&gt;` in plain text.
 - Keep it well under 4,000 characters. Slack truncates past 40,000.
@@ -58,7 +57,7 @@ The script refuses text over 2,000 characters, suppresses embeds unless `--embed
 
 1. Opener: what happened or what you need, with the main link inline.
 2. One to four short bullets: what it is, what it is not, the result.
-3. Optional label lines (`_Results_` in Slack, `**Results**` or `### Results` in Discord) with short bullets.
+3. Optional label lines (a plain `results:` in Slack, `**Results**` or `### Results` in Discord) with short bullets.
 4. Close with the ask (person plus action) or the next step. No sign-off line in chat.
 
 ## Report

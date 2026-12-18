@@ -5,9 +5,11 @@ The house tone for PR and release announcements in a team channel. The author's 
 ## Shape
 
 1. **Destination line** (draft only, removed when posting): `To #team, new message` or `Thread reply to <link>`. Add `(replaces the <date> draft)` when it supersedes one.
-2. **Opener:** lowercase `hey all,` then one clause that says what happened and links the PR inline. A merged follow-up may open with an italic line instead: `_Update: PR #142 is merged_`.
-3. **What it is:** one or two bullets. Where it lives (a path in backticks) and what it is not.
-4. **Italic section labels** on their own line, each followed by short bullets: `_Results (<context>)_`, `_Why this was run_`, `_Since the last update_`, or a feature name with its PR link in a release post.
+2. **Opener:** lowercase `hey all,` then one clause that says what happened and links the PR inline. A merged follow-up may open with a plain line instead: `update: PR 142 is merged` plus its URL.
+3. **What it is:** one or two bullets. Where it lives (a plain path) and what it is not.
+4. **Plain section labels** on their own line, ending in a colon, each followed by short `• ` bullets: `results (<context>):`, `why this was run:`, `since the last update:`, or a feature name with its PR link in a release post.
+
+Plain text throughout (skill `slack-format`, owner rules 2026-12-18): no bold, italic, backticks or code blocks in the message; several items go as bullets (`• ` unordered, `1.` for ordered steps), one per line; and every PR, issue, commit, doc or file mentioned carries its full URL.
 5. **Close** with the write-up link (`notion page: <title link>` or a `write-up:` bullet), then for an open PR one plain line: `Still needed before merge: ...`. A release post ends with the install steps (`to install: unzip, open the DMG, ...`).
 
 ## Voice
@@ -27,12 +29,12 @@ To #team, new message
 
 hey all, the CSV importer fix is up for review: <https://github.com/OWNER/REPO/pull/170|#170>
 
-• A small change in `tools/csv-import` so dates in other formats stop reading as unknown
+• A small change in tools/csv-import so dates in other formats stop reading as unknown
 • Synthetic files only, no real customer data
-_Results_
+results:
 • 38/40 rows parsed (was 31/40). The two misses have no date column
-_Since the last update_
-• Review bot is happy with the latest commit. CI is red only in one test that fails on main too
+since the last update:
+• Review bot is happy with the latest commit. CI is red only in one test that fails on main too: https://github.com/OWNER/REPO/actions/runs/123
 write-up: <https://www.notion.so/...|Dates in any format>
 Still needed before merge: a privacy review of the new log line
 ```
