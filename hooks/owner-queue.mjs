@@ -29,6 +29,7 @@ const HOUR = 60 * MINUTE;
 const HOOK_BUDGET_MS = 8000;
 export const CLI_BUDGET_MS = 120_000;
 const GH_AT_ONCE = 4; // gh calls running at the same time
+const GH_PER_KIND = GH_AT_ONCE - 1; // of those, the most one kind (held checks or the scan) may take
 const GH_OUTPUT_LIMIT = 32 * 1024 * 1024;
 const DEFAULT_IDLE_HOURS = 4;
 const CONTEXT_LIMIT = 9500;
@@ -106,25 +107,30 @@ function runGh(bin, args, deadline) {
 }
 
 // A gh runner with one deadline: at most GH_AT_ONCE calls run at a time, and a call still waiting for its turn
-// at the deadline never starts.
+// at the deadline never starts. gh(args, kind): one kind ('held' or 'scan') takes at most GH_PER_KIND of them,
+// so calls of one kind that hang always leave the other kind a slot.
 export function makeGh(deadline) {
   const bin = process.env.OWNER_QUEUE_GH || 'gh';
   let running = 0;
+  const byKind = new Map();
   const queue = [];
-  return async function gh(args) {
-    if (running >= GH_AT_ONCE) await new Promise(r => queue.push(r));
+  const busy = kind => running >= GH_AT_ONCE || (byKind.get(kind) || 0) >= GH_PER_KIND;
+  return async function gh(args, kind = '') {
+    while (busy(kind)) await new Promise(r => queue.push(r));
     running++;
+    byKind.set(kind, (byKind.get(kind) || 0) + 1);
     try {
       return await runGh(bin, args, deadline);
     } finally {
       running--;
-      queue.shift()?.();
+      byKind.set(kind, byKind.get(kind) - 1);
+      queue.splice(0).forEach(r => r()); // every waiter looks again: the free slot may suit only another kind
     }
   };
 }
 
-async function ghJson(gh, args) {
-  const r = await gh(args);
+async function ghJson(gh, args, kind) {
+  const r = await gh(args, kind);
   if (!r.ok) throw Object.assign(new Error(r.error), { timedOut: Boolean(r.timedOut) });
   try {
     return JSON.parse(r.out);
@@ -232,7 +238,7 @@ const scanRepos = oq => (Array.isArray(oq?.repos) ? [...new Set(oq.repos.map(Str
 async function scanRepo(ctx, gh, repo, author, now) {
   const idleMs = idleMsOf(ctx.oq);
   const prs = await ghJson(gh, ['pr', 'list', '--repo', repo, '--author', author, '--state', 'open', '--limit', String(PR_LIMIT),
-    '--json', 'number,title,url,isDraft,mergeable,updatedAt,statusCheckRollup']);
+    '--json', 'number,title,url,isDraft,mergeable,updatedAt,statusCheckRollup'], 'scan');
   const list = Array.isArray(prs) ? prs : [];
   const items = list.map(pr => {
     const c = classify(pr, now, idleMs);
@@ -388,11 +394,11 @@ const unsupported = it => !parseUnblock(it.unblock);
 // Is the condition true now? Throws on a gh error.
 async function conditionMet(cond, gh) {
   if (cond.kind === 'pr-merged') {
-    const pr = await ghJson(gh, ['pr', 'view', String(cond.number), '--repo', cond.repo, '--json', 'state,mergedAt']);
+    const pr = await ghJson(gh, ['pr', 'view', String(cond.number), '--repo', cond.repo, '--json', 'state,mergedAt'], 'held');
     return String(pr.state || '').toUpperCase() === 'MERGED' || Boolean(pr.mergedAt);
   }
   if (cond.kind === 'checks-green') {
-    const pr = await ghJson(gh, ['pr', 'view', String(cond.number), '--repo', cond.repo, '--json', 'statusCheckRollup']);
+    const pr = await ghJson(gh, ['pr', 'view', String(cond.number), '--repo', cond.repo, '--json', 'statusCheckRollup'], 'held');
     const sum = summarizeChecks(pr.statusCheckRollup);
     return sum.count > 0 && !sum.failed.length && !sum.pending.length;
   }
