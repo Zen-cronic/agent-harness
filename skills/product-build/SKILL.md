@@ -75,7 +75,7 @@ Run what applies, and say which you skipped and why: `security-pass` (endpoints,
 
 ### 6. Independent review
 
-- **Second model, preferred:** `$H/scripts/review.sh <base> <head>` runs the reviewer's instructions through the Codex CLI in a read-only sandbox and prints the report path. From Codex, start a Claude reviewer instead. Never let the author's model review its own change as the only review.
+- **Second model, preferred:** `$H/scripts/review.sh <base> <head>` runs the reviewer's instructions through the Codex CLI in a read-only sandbox and prints the report path. Set `REVIEW_EFFORT` per round: start by risk, then adapt from the previous round's findings (review-lgtm, "Adapting effort between rounds"): step down when the P0/P1s are mostly multi-failure chains or the counts stop falling, and say which effort ran and why. From Codex, start a Claude reviewer instead. Never let the author's model review its own change as the only review.
 - **No second model available:** start the `reviewer` agent in a new session with only the diff range, the spec path and the test command, and label the result a same-model review.
 
 Each finding goes back to the builder as a numbered fix list. Re-review the new range. Stop when the review has no P0 or P1 left, or after 3 rounds, and then report what remains to the user instead of looping.
@@ -93,7 +93,25 @@ The human merges. Never merge, force-push, deploy to production or submit anythi
 
 Handing the human a merge or a decision follows the AGENTS.md rule "What waits on the owner comes first": put it at the top of the report with its link. When you hold the next step on their answer, record it with `$H/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>` (`manual`, or `checks-green:<owner>/<repo>#<N>` when it also waits on CI), so the owner-queue hook raises it again at the next session start after the blocker clears.
 
-### 9. Advance and keep the lesson
+### 9. See it through
+
+Opening the PR doesn't end the work. Every stage after it is watched and acted on without a new request from the user: CI on the PR, the merge, the deploy it starts, the release build.
+
+- **Watch every run you start or depend on** in the background, and read the result as soon as it ends. When the watch finishes, that is the moment to act.
+- **On a failure, fix it in the same turn.**
+  - Read the failed log, find the cause, fix it (with a regression test where it fits), push, and watch again.
+  - Rerun a likely flake once. A second failure is real.
+  - When the cause is code already on `main` (a broken test, a bug the change only exposed), fix it in its own PR from `main`, merge that first, then bring `main` into the original PR. A release or feature PR stays limited to its own change.
+  - Once a failure is real, cancel the run's remaining long jobs (`gh run cancel <run>`) so they don't spend runner minutes on a result you'll throw away, and start the fix. For a likely flake, let a nearly finished long job complete: cancelling it means running it again from the start.
+  - Tell the user as a status update ("the Linux job failed because a test pinned the version; fixed in `abc1234`, CI is running again"), not as a question.
+- **On success, take the next step that is already approved:** merge if merging was approved, tag and watch the release if a release was approved. Then tell the user, with the link.
+- **Stop and ask only when:**
+  - the next step needs an approval not yet given (a merge, a production deploy, a release);
+  - the fix would change someone else's design or what a test means;
+  - the same failure comes back after a fix.
+- **Never leave the user waiting in silence.** If you held something on a question, ask it again in the same turn its blocker clears.
+
+### 10. Advance and keep the lesson
 
 Update the checkpoint, name the next task, and stop: one run does one task unless the user asked for more. For each problem solved on the way, `attempts-log` picks the strongest cheap form: a regression test, then a lint, hook or CI rule, then a proposed hard rule, then a note.
 
@@ -111,7 +129,7 @@ When a new feature or surface is asked for close to a deadline or a release, say
 
 ## What the user gets back
 
-One report. It opens with what waits on the user (a merge, a decision, a held question), each with its link. Then: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
+One report. It opens with what waits on the user (a merge, a decision, a held question), each with its link. Then: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; how each run after it ended (CI, deploy, release) and what was fixed on the way; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
 
 ## Stop and hand back when
 

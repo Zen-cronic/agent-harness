@@ -12,14 +12,15 @@
 # review-focus.md). The report goes to <git common dir>/agent-harness/reviews/<range>.md,
 # one row is added to log.tsv in the same folder, and the report path is printed last.
 #
-# Environment: REVIEW_MODEL (default gpt-6.3-astra), REVIEW_EFFORT (default high; use xhigh for critical changes),
+# Environment: REVIEW_MODEL (default gpt-6.3-astra), REVIEW_EFFORT (default high; xhigh for critical changes, medium for docs/tests;
+# adapt it each round from the previous findings, see skills/review-lgtm "Adapting effort"),
 # REVIEW_FOCUS (path to the risk list), REVIEW_SPEC (path to the spec, default SPEC.md).
 # Exit codes: 0 report written, 1 review failed, 2 setup problem (no codex CLI, not a repo).
 # See workflows/review-after-change.md for when to run it and what to do with a finding.
 
 set -euo pipefail
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
   "") usage >&2; exit 1 ;;
