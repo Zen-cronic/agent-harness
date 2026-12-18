@@ -50,6 +50,8 @@ const QUESTION_LIMIT = 300; // characters of a question in a notice or a stop re
 const LINK_LIMIT = 500; // characters of a link in a notice or a stop reason
 const PR_LIMIT = 1000; // open pull requests listed per repo
 const RUN_PAGE = 100; // workflow runs read per workflow-success check
+const TIE_LIMIT = 1000; // workflow runs read for one second that fills a whole page
+const WORKFLOW_SHARE = 0.5; // of the time left, the most one workflow-success condition may use in a call
 const CLEARED_SHARE = 0.5; // of a notice, the most that cleared questions may fill
 const MAX_RUN_MS = 35 * 24 * HOUR; // GitHub cancels any workflow run after 35 days, waiting and approvals included
 
@@ -387,18 +389,20 @@ function runsAllowSuccess(runs, addedAt) {
 // workflow-success: reads every run that could matter, a page of RUN_PAGE at a time, newest first. GitHub
 // cancels any run after 35 days, so a run that started more than 35 days before the item was added ended
 // before it, and before any success that counts: the pages stop there (--created), or at a page that already
-// reaches back that far. The next page asks for runs created up to the oldest one seen. Past until, or when a
-// full page brings no run not seen before, it throws: not checked this time, or not provable.
+// reaches back that far. The next page asks for runs created up to the oldest one seen, that second included,
+// and runs already seen are dropped. A full page with no new run means every run on it started in that one
+// second: that second is read whole (up to TIE_LIMIT runs), and the pages go on below it. Past until it throws
+// (not checked this time); a second with TIE_LIMIT runs or more, or a gh that ignores --created, cannot be
+// proven and throws too.
 function workflowSucceeded(cond, item, gh, until) {
   const addedAt = Date.parse(item.added_at) || 0;
   const since = addedAt - MAX_RUN_MS;
   const seen = new Set();
   const runs = [];
-  let created = `>=${isoSec(since)}`;
-  for (;;) {
+  const read = (created, limit) => {
     if (Date.now() >= until) throw outOfTime();
     const page = ghJson(gh, ['run', 'list', '--repo', cond.repo, '--branch', cond.branch, '--workflow', cond.workflow,
-      '--created', created, '--limit', String(RUN_PAGE), '--json', 'databaseId,status,conclusion,createdAt,updatedAt']);
+      '--created', created, '--limit', String(limit), '--json', 'databaseId,status,conclusion,createdAt,updatedAt']);
     const list = Array.isArray(page) ? page : [];
     let added = 0;
     for (const r of list) {
@@ -409,14 +413,30 @@ function workflowSucceeded(cond, item, gh, until) {
       added++;
     }
     runs.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    return { list, added };
+  };
+  let created = `>=${isoSec(since)}`;
+  let tied = null;
+  for (;;) {
+    const { list, added } = read(created, RUN_PAGE);
     if (!runsAllowSuccess(runs, addedAt)) return false;
     const oldest = Math.min(...list.map(r => Date.parse(r.createdAt) || 0));
     if (list.length < RUN_PAGE || oldest < since) return true;
-    if (!added) {
+    if (added) {
+      created = `${isoSec(since)}..${isoSec(oldest)}`;
+      continue;
+    }
+    if (tied === oldest) { // the same second again: this gh does not filter on --created
       throw Object.assign(new Error(`cannot read further back: a full page of ${RUN_PAGE} runs of ${cond.workflow} on ` +
         `${cond.branch} held no run not seen before; use checks-green, or resolve it by hand`), { unproven: true });
     }
-    created = `${isoSec(since)}..${isoSec(oldest)}`;
+    tied = oldest;
+    if (read(`${isoSec(oldest)}..${isoSec(oldest)}`, TIE_LIMIT).list.length >= TIE_LIMIT) {
+      throw Object.assign(new Error(`cannot read further back: ${TIE_LIMIT} or more runs of ${cond.workflow} on ` +
+        `${cond.branch} started in one second; use checks-green, or resolve it by hand`), { unproven: true });
+    }
+    if (!runsAllowSuccess(runs, addedAt)) return false;
+    created = `${isoSec(since)}..${isoSec(oldest - 1000)}`;
   }
 }
 
@@ -460,10 +480,12 @@ const NOT_CHECKED = 'not checked: time budget used up';
 // opts.items, what the caller just read), and the cleared lines for every condition now true are appended in
 // one write at the end.
 // With opts.cache (an object this updates), each condition keeps its own result: a fresh one is reused, and
-// the least recently checked condition goes first. A fresh success clears items added since only for
-// pr-merged, which cannot change back; checks-green and workflow-success can turn red, so a new item with
-// such a condition is checked again. opts.until is a Date.now() time after which no check starts and no more
-// items are cleared; the ones left wait for the next call.
+// the least recently checked condition goes first. An item added after that result is checked fresh, once.
+// A fresh success clears items added since only for pr-merged, which cannot change back; checks-green and
+// workflow-success can turn red, so they are checked again. opts.until is a Date.now() time after which no
+// check starts and no more items are cleared; the ones left wait for the next call. One workflow-success
+// condition may use at most WORKFLOW_SHARE of the time left. A condition cut off by the time budget is "not
+// checked", caches no result, and goes after the others next time when it used any time.
 // Returns { cleared, errors: [{ id, error, gh }], notChecked: [{ id, error }], timedOut, skipped, items }. gh is
 // true for a gh failure in this call, false for a condition that cannot be read or proven. notChecked lists the
 // items the time budget left out. cleared holds only items still cleared after this call's write, so an item
@@ -500,23 +522,38 @@ export function checkHeld(ctx, gh, now = nowMs(), { cache = null, until = Infini
   for (const g of order) {
     const last = cache?.conditions?.[g.key];
     if (cache && freshCondition(last, now)) {
-      // items added since a merge clear without asking gh again; a success that can change back is checked again
-      if (last.met !== true) continue;
-      if (g.cond.kind === 'pr-merged') { clear(g); continue; }
+      // items added since a merge clear without asking gh again; a success that can change back is checked
+      // again; a failure or error is reused unless an item was added after it
+      if (last.met === true && g.cond.kind === 'pr-merged') { clear(g); continue; }
+      const added = g.items.some(it => (Date.parse(it.added_at) || 0) > Date.parse(last.at));
+      if (last.met !== true && !added) continue;
     }
     if (Date.now() >= until) { skip(g); continue; }
     let met;
+    let used = false;
+    const counted = args => {
+      const r = gh(args);
+      if (!r.notStarted) used = true;
+      return r;
+    };
+    const left = until - Date.now();
+    const condUntil = g.cond.kind === 'workflow-success' && Number.isFinite(left) ? Date.now() + WORKFLOW_SHARE * left : until;
     try {
-      met = conditionMet(g.cond, g.items[0], gh, until);
+      met = conditionMet(g.cond, g.items[0], counted, condUntil);
     } catch (err) {
-      if (err.notStarted) { skip(g); continue; }
+      if (err.notStarted || err.timedOut) {
+        // the time budget ran out: not checked this time, no result kept, and the others go first next time
+        if (err.timedOut && !err.notStarted) res.timedOut = true;
+        skip(g);
+        if (cache && used) cache.conditions = { ...cache.conditions, [g.key]: { ...last, seq: nextSeq(cache) } };
+        continue;
+      }
       const error = oneLine(err.message);
       if (err.unproven) {
         for (const it of g.items) res.errors.push({ id: it.id, error, gh: false });
         if (cache) remember(cache, g.key, { met: false, note: error }, now);
         continue;
       }
-      if (err.timedOut) res.timedOut = true;
       for (const it of g.items) res.errors.push({ id: it.id, error, gh: true });
       if (cache) remember(cache, g.key, { error }, now);
       continue;
