@@ -446,6 +446,26 @@ export function refOf(item) {
   return m ? `${m[1]}#${m[2]}` : null;
 }
 
+// Checks the held questions and scans at the same time; the two stand alone. A held file that cannot be read
+// or appended to does not lose the scan: it comes back once, as heldError, with no held items. The held file is
+// read again after the checks, so a question resolved meanwhile is not shown.
+// Returns { checked, scanned, held (listHeld order), skipped (unreadable lines), heldError }.
+async function checkAndScan(ctx, gh, now) {
+  const [c, s] = await Promise.allSettled([checkHeld(ctx, gh, now), scan(ctx, gh, now)]);
+  const checked = c.value || { cleared: [], errors: [], notChecked: [], unsupported: [] };
+  let heldError = c.status === 'rejected' ? oneLine(c.reason?.message) : null;
+  let held = [];
+  let skipped = 0;
+  try {
+    const parsed = parseHeld(readText(ctx.heldFile));
+    held = listHeld(ctx, parsed.items.filter(i => i.question));
+    skipped = parsed.skipped;
+  } catch (err) {
+    heldError ||= oneLine(err.message);
+  }
+  return { checked, scanned: s.value, held, skipped, heldError };
+}
+
 // Digest (R4)
 
 // Text from GitHub or a question goes to Slack as plain text: no "<", so no link syntax and no mention.
@@ -474,19 +494,19 @@ const NOT_SUPPORTED = 'not supported, resolve it by hand';
 // questions and scans at the same time. A repo or held check that failed or that the deadline left out, a scan
 // that hit the limit or was skipped, and lines of the held file that cannot be read (one line with their count)
 // add a "_Could not check: ..._" line, and that line alone is enough to print the digest, so a failure never
-// reads as an empty queue. Throws when the held file cannot be read; the CLI turns that into digestFailure.
+// reads as an empty queue. A held file that cannot be read or appended to is one more such line; the pull
+// requests still show.
 export async function digest(ctx, gh, now = nowMs()) {
-  const [checked, scanned] = await Promise.all([checkHeld(ctx, gh, now), scan(ctx, gh, now)]);
+  const { checked, scanned, held, skipped: unreadable, heldError } = await checkAndScan(ctx, gh, now);
   const idleMs = idleMsOf(ctx.oq);
-  const held = listHeld(ctx); // read again after the checks: a question resolved meanwhile is not shown
   const open = new Set(held.map(i => i.id));
   const cleared = held.filter(i => i.status === 'cleared');
   const stillHeld = held.filter(i => i.status !== 'cleared');
   const waiting = scanned.items.filter(i => i.class === 'waiting');
   const blocked = scanned.items.filter(i => i.class === 'blocked');
   const oldHeld = stillHeld.filter(i => now - (Date.parse(i.added_at) || now) >= idleMs);
-  const unreadable = skippedLines(ctx);
   const problems = [
+    ...(heldError ? [`held questions (${heldError})`] : []),
     ...(unreadable ? [`${unreadable} line(s) of the held file, which are not valid items (they stay in the file; see held.mjs list)`] : []),
     ...(scanned.skipped ? [`pull requests (${scanned.skipped})`] : []),
     ...(scanned.errors || []).map(e => `pull requests in ${e.repo} (${e.error})`),
@@ -575,16 +595,15 @@ export async function ownerQueueHook(input, warn = () => {}) {
   const ctx = loadContext({ cwd: input.cwd || process.cwd(), deadline });
   if (!ctx || ctx.oq?.enabled === false) return null;
   const now = nowMs();
-  const gh = makeGh(deadline);
-  const [checked, scanned] = await Promise.all([checkHeld(ctx, gh, now), scan(ctx, gh, now)]);
+  const { checked, scanned, held, heldError } = await checkAndScan(ctx, makeGh(deadline), now);
   const problems = [
+    heldError && `held questions (${heldError})`,
     checked.errors.length && `${checked.errors.length} held question(s) (${checked.errors[0].error})`,
     checked.notChecked.length && `${checked.notChecked.length} held question(s) (${NOT_CHECKED})`,
     scanned.skipped && `pull requests (${scanned.skipped})`,
     scanned.error && `pull requests (${scanned.error})`,
   ].filter(Boolean);
   if (problems.length) warn(`could not check ${problems.join(' or ')}`);
-  const held = listHeld(ctx); // read again after the checks: a question resolved meanwhile is not shown
   const cleared = held.filter(i => i.status === 'cleared');
   const stillHeld = held.filter(i => i.status !== 'cleared');
   const waiting = scanned.items.filter(i => i.class === 'waiting');

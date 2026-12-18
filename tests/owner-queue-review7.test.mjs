@@ -94,3 +94,42 @@ test('review 7, finding 1 (guard): four hung repos still leave the held checks a
     assert.match(contextOf(r), /blocker cleared, ask again now: Release now\?/, brief(r));
   });
 });
+
+// Finding 2 (P1): a held-file failure must not throw away the pull-request results
+
+const throughFile = f => path.join(f.repo, 'README.md', 'held.jsonl'); // README.md is a file: ENOTDIR
+
+test('review 7, finding 2 (fixed): a held file that cannot be read still shows the PR results, with one warning', () => withSetup({
+  prs: [pr(APP, 12, 'Green and idle')],
+}, f => {
+  writeFileSync(path.join(f.config, 'demo-app.json'), JSON.stringify({ owner_queue: { repos: [APP], author: ME, held_file: throughFile(f) } }));
+  const r = f.hook();
+  assert.equal(r.status, 0, brief(r));
+  assert.ok(contextOf(r).includes(prUrl(APP, 12)), brief(r));
+  assert.equal(r.stderr.trim().split('\n').length, 1, brief(r));
+  assert.equal((r.stderr.match(/held file/g) || []).length, 1, `the failure is reported once: ${brief(r)}`);
+}));
+
+test('review 7, finding 2 (fixed): a held file that cannot be appended to still shows the PR results and the held question', () => withSetup({
+  prs: [pr(APP, 12, 'Green and idle'), pr(APP, 5, 'Blocker', { state: 'MERGED' })],
+  held: [heldItem('h-m', prUrl(APP, 40), 'Release now?', `pr-merged:${APP}#5`)],
+}, f => {
+  chmodSync(f.heldFile, 0o444);
+  const r = f.hook();
+  chmodSync(f.heldFile, 0o644);
+  assert.equal(r.status, 0, brief(r));
+  const seen = contextOf(r);
+  assert.ok(seen.includes(prUrl(APP, 12)), brief(r));
+  assert.ok(seen.includes(prUrl(APP, 40)), `the question is still shown as held: ${brief(r)}`);
+  assert.match(r.stderr, /could not check[^\n]*held/i, brief(r));
+}));
+
+test('review 7, finding 2 (fixed): the digest shows the PR results next to a "Could not check" line for the held file', () => withSetup({
+  prs: [pr(APP, 12, 'Green and idle')],
+}, f => {
+  writeFileSync(path.join(f.config, 'demo-app.json'), JSON.stringify({ owner_queue: { repos: [APP], author: ME, held_file: throughFile(f) } }));
+  const r = f.digest();
+  assert.equal(r.status, 0, brief(r));
+  assert.ok(r.stdout.includes(prUrl(APP, 12)), brief(r));
+  assert.equal(r.stdout.split('\n').filter(l => /^_Could not check: [^\n]*held file[^\n]*_$/.test(l)).length, 1, brief(r));
+}));
