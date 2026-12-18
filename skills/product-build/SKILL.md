@@ -91,7 +91,23 @@ Start the `acceptance-judge` agent with the verbatim spec, the pinned revision, 
 
 The human merges. Never merge, force-push, deploy to production or submit anything without an explicit request in this session.
 
-### 9. Advance and keep the lesson
+### 9. See it through
+
+Opening the PR doesn't end the work. Every stage after it is watched and acted on without a new request from the user: CI on the PR, the merge, the deploy it starts, the release build.
+
+- **Watch every run you start or depend on** in the background, and read the result as soon as it ends. When the watch finishes, that is the moment to act.
+- **On a failure, fix it in the same turn.**
+  - Read the failed log, find the cause, fix it (with a regression test where it fits), push, and watch again.
+  - Rerun a likely flake once. A second failure is real.
+  - Tell the user as a status update ("the Linux job failed because a test pinned the version; fixed in `abc1234`, CI is running again"), not as a question.
+- **On success, take the next step that is already approved:** merge if merging was approved, tag and watch the release if a release was approved. Then tell the user, with the link.
+- **Stop and ask only when:**
+  - the next step needs an approval not yet given (a merge, a production deploy, a release);
+  - the fix would change someone else's design or what a test means;
+  - the same failure comes back after a fix.
+- **Never leave the user waiting in silence.** If you held something on a question, ask it again in the same turn its blocker clears.
+
+### 10. Advance and keep the lesson
 
 Update the checkpoint, name the next task, and stop: one run does one task unless the user asked for more. For each problem solved on the way, `attempts-log` picks the strongest cheap form: a regression test, then a lint, hook or CI rule, then a proposed hard rule, then a note.
 
@@ -109,7 +125,7 @@ When a new feature or surface is asked for close to a deadline or a release, say
 
 ## What the user gets back
 
-One report: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
+One report: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; how each run after it ended (CI, deploy, release) and what was fixed on the way; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
 
 ## Stop and hand back when
 
