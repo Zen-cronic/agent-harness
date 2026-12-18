@@ -89,6 +89,8 @@ Start the `acceptance-judge` agent with the verbatim spec, the pinned revision, 
 - **`land`:** from the worktree, run `$H/scripts/land.sh` in the background and read its output. It rebases on `main`, runs each test file, refuses a branch that turns a file red that was green on `main`, fast-forwards and pushes `main`, then starts a review of the landed range. Pushing `main` this way needs the user's yes in this session, the same as any push.
 - **`pr`:** split the commits with `commit-split`, then `pr-brief` pushes the branch and opens the PR with the proof (commands and results on the head). On a repo with a review bot, or when the user asks, continue with `review-lgtm`.
 
+If the PR, or any other open PR this session owns, conflicts with its base, merge the base in the same turn without asking (review-lgtm, "Conflicts with the base"); it is never an item for the user.
+
 The human merges. Never merge, force-push, deploy to production or submit anything without an explicit request in this session.
 
 Handing the human a merge or a decision follows the AGENTS.md rule "What waits on the owner comes first": put it at the top of the report with its link. When you hold the next step on their answer, record it with `$H/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>` (`manual`, or `checks-green:<owner>/<repo>#<N>` when it also waits on CI), so the owner-queue hook raises it again at the next session start after the blocker clears.

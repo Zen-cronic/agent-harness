@@ -162,6 +162,9 @@ Note in the log if the branch is behind the base. Updating a branch that is only
 
 Log each conflict, how it was resolved and why.
 
+**When: the same turn you see it, on every PR you own.** The trigger is any sign of a conflict on any open PR this session owns or builds, not only the one under review: the session-start owner-queue digest's merge-conflict section, `gh pr view` showing `mergeable: CONFLICTING` or `mergeStateStatus: DIRTY`, a failed merge in CI, or the user asking. Start the merge that turn, in a background agent if the session is busy with other work. Never park it as a to-do, a "next step", or a "waiting on you" item: it needs no approval, so listing it only delays it.
+
+
 ## 2. One round
 
 Start every round with section 3's step 1: collect the human, CODEOWNER and external reviewer comments. Reviewer comments that need a code change join the round's batch with the cross-harness reviewer's findings (and the bot's, when it reviewed this head), under the same verify, regression-test and local-gate rules, and their replies go out after the push.

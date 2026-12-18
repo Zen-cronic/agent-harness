@@ -611,6 +611,22 @@ test('R4: the digest starts with the date, then cleared, waiting and blocked ite
   assert.ok(!r.stdout.includes(prUrl(APP, 13)) && !r.stdout.includes(prUrl(API, 8)), 'no in_progress PRs');
 }));
 
+test('R4: a merge-conflict PR is listed under an agent-action label, apart from failed checks', () => withSetup({}, f => {
+  const r = f.digest();
+  assert.equal(r.status, 0, brief(r));
+  const lines = r.stdout.trimEnd().split('\n');
+  const labelOf = url => {
+    const i = lines.findIndex(l => l.startsWith('• ') && l.includes(url));
+    assert.ok(i > 0, `${url} has a bullet: ${brief(r)}`);
+    for (let k = i - 1; k >= 0; k--) if (/^_[^_].*_$/.test(lines[k].trim())) return lines[k].trim();
+    return '';
+  };
+  const conflictLabel = labelOf(prUrl(APP, 14));
+  assert.match(conflictLabel, /merge conflict/i);
+  assert.match(conflictLabel, /no need to ask/i, 'the label tells the agent to act, not to ask the owner');
+  assert.equal(labelOf(prUrl(API, 7)), '_Blocked_', 'a failed check without a conflict stays under Blocked');
+}));
+
 test('R4: the digest uses bare URLs only, no Slack link syntax or mentions', () => withSetup({ held: [CLEARED] }, f => {
   const r = f.digest();
   assert.equal(r.status, 0, brief(r));

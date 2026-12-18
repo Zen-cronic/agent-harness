@@ -224,6 +224,8 @@ export function summarizeChecks(entries) {
   return sum;
 }
 
+export const CONFLICT_LABEL = 'Merge conflict: agent merges the base in now, pre-approved, no need to ask';
+
 const names = list => [...new Set(list)].slice(0, 3).join(', ') + (new Set(list).size > 3 ? ', ...' : '');
 
 // R1: one class per pull request, with a short reason
@@ -234,7 +236,7 @@ export function classify(pr, now, idleMs) {
   const draft = pr.isDraft ? 'draft, ' : '';
   if (conflict || checks.failed.length) {
     const why = [conflict && 'merge conflict', checks.failed.length && `failed check: ${names(checks.failed)}`].filter(Boolean);
-    return { class: 'blocked', reason: draft + why.join('; ') };
+    return { class: 'blocked', conflict, reason: draft + why.join('; ') };
   }
   if (checks.pending.length) return { class: 'in_progress', reason: `${draft}checks pending: ${names(checks.pending)}` };
   const green = checks.count ? 'checks green' : 'no checks';
@@ -255,7 +257,7 @@ async function scanRepo(ctx, gh, repo, author, now) {
     const c = classify(pr, now, idleMs);
     return {
       repo, number: pr.number, title: pr.title || '', url: pr.url || `https://github.com/${repo}/pull/${pr.number}`,
-      draft: Boolean(pr.isDraft), class: c.class, reason: c.reason, updated_at: pr.updatedAt,
+      draft: Boolean(pr.isDraft), class: c.class, conflict: Boolean(c.conflict), reason: c.reason, updated_at: pr.updatedAt,
     };
   });
   const incomplete = list.length >= PR_LIMIT ? `${repo}: ${PR_LIMIT} or more open pull requests, only the ${PR_LIMIT} newest were checked` : null;
@@ -533,7 +535,10 @@ export async function digest(ctx, gh, now = nowMs()) {
   const bullet = (title, url, reason) => `• ${slackSafe(title)} ${slackSafe(url)} (${slackSafe(reason)})`;
   section('Blocker cleared, ask again', cleared.map(i => bullet(i.question, i.link, `blocker cleared: ${i.unblock}`)));
   section('Green and idle, waiting on you', waiting.map(i => bullet(i.title, i.url, i.reason)));
-  section('Blocked', blocked.map(i => bullet(i.title, i.url, i.reason)));
+  // A merge conflict is agent work, not an owner decision: merging the base into the PR branch is pre-approved
+  // (review-lgtm, "Conflicts with the base"), so the label tells the agent to do it now rather than ask.
+  section(CONFLICT_LABEL, blocked.filter(i => i.conflict).map(i => bullet(i.title, i.url, i.reason)));
+  section('Blocked', blocked.filter(i => !i.conflict).map(i => bullet(i.title, i.url, i.reason)));
   section('Still held on a question', stillHeld.map(i => bullet(i.question, i.link,
     unsupported(i) ? `held ${heldFor(i, now)}, condition ${i.unblock} ${NOT_SUPPORTED}` : `held ${heldFor(i, now)}`)));
   if (problems.length) {
