@@ -131,7 +131,7 @@ When a new feature or surface is asked for close to a deadline or a release, say
 
 ## What the user gets back
 
-One report. It opens with what waits on the user (a merge, a decision, a held question), each with its link. Then: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; how each run after it ended (CI, deploy, release) and what was fixed on the way; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task).
+One report. It opens with what waits on the user (a merge, a decision, a held question), each with its link. Then: the spec ids and the test that covers each, with its result; the builder's commits; each check command and its last output lines; the review rounds and what was fixed; which hooks were active; the land result or the PR link; how each run after it ended (CI, deploy, release) and what was fixed on the way; the checkpoint path; and what's still open (tests the builder questioned, skipped checks, review findings left, the next task). Name every PR, issue, commit and run by its full URL, never by number alone, so it can be clicked from a terminal. For a PR or issue that isn't yours, first look up who is behind it (the author account, whether that account is a person or an agent, the human who drives or reviews it, and who owns that area) and check its own description before repeating a claim about it.
 
 ## Stop and hand back when
 
