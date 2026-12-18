@@ -623,8 +623,8 @@ export function digestFailure(what, now = nowMs()) {
 }
 
 // Slack mrkdwn for the owner's self-DM, or '' when nothing waits and every check ran. Runs check first, then
-// the scan. A repo or held check that failed or that the time budget left out, or a scan that hit the limit,
-// adds a "_Could not check: ..._" line, and that line alone is enough to print the digest, so a failure never
+// the scan. A repo or held check that failed or that the time budget left out, a scan that hit the limit, or
+// lines of the held file that cannot be read (one line with their count) add a "_Could not check: ..._" line, and that line alone is enough to print the digest, so a failure never
 // reads as an empty queue.
 export function digest(ctx, gh, now = nowMs()) {
   const checked = checkHeld(ctx, gh, now);
@@ -636,7 +636,9 @@ export function digest(ctx, gh, now = nowMs()) {
   const waiting = scanned.items.filter(i => i.class === 'waiting');
   const blocked = scanned.items.filter(i => i.class === 'blocked');
   const oldHeld = stillHeld.filter(i => now - (Date.parse(i.added_at) || now) >= idleMs);
+  const unreadable = skippedLines(ctx);
   const problems = [
+    ...(unreadable ? [`${unreadable} line(s) of the held file, which are not valid items (they stay in the file; see held.mjs list)`] : []),
     ...(scanned.errors || []).map(e => `pull requests in ${e.repo} (${e.error})`),
     ...(scanned.incomplete ? [`every pull request (${scanned.incomplete_reason})`] : []),
     ...checked.errors.map(e => `held question ${e.id} (${e.error})`),

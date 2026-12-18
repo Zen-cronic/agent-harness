@@ -370,3 +370,20 @@ test('review 4, finding 7 (guard): Stop still does not block when a check times 
   const r = stop(f, 'Tidied the tests.', { OWNER_QUEUE_GH: SLOW_GH, SLOW_GH_MATCH: 'run list', SLOW_GH_SLEEP: '30', OWNER_QUEUE_BUDGET_MS: '1500' });
   assert.equal(blockOf(r), null, brief(r));
 }));
+
+// Finding 8 (P2): the digest reports held-file lines it could not read
+
+test('review 4, finding 8: a held file with an unreadable line prints a "Could not check" line with the count', () => withSetup({}, f => {
+  writeFileSync(f.heldFile, '{"id":"h-cut","question":"Ship it?","li\n');
+  const r = f.digest();
+  assert.equal(r.status, 0, brief(r));
+  assert.match(r.stdout, /^_Could not check: [^\n]*\b1 line[^\n]*_$/m, brief(r));
+}));
+
+test('review 4, finding 8: valid questions next to an unreadable line are still listed, with the count', () => withSetup({}, f => {
+  const good = heldItem('h-good', prUrl(APP, 90), 'Keep the old export?', { status: 'cleared', cleared: 5, unblock: `pr-merged:${APP}#40` });
+  writeFileSync(f.heldFile, `${JSON.stringify(good)}\n{"id":"h-cut","li\n`);
+  const r = f.digest();
+  assert.ok(r.stdout.includes(prUrl(APP, 90)), brief(r));
+  assert.match(r.stdout, /^_Could not check: [^\n]*\b1 line[^\n]*_$/m, brief(r));
+}));
