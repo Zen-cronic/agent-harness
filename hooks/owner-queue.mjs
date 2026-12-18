@@ -584,8 +584,6 @@ export function refOf(item) {
   return m ? `${m[1]}#${m[2]}` : null;
 }
 
-const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 // A link without a trailing slash or a comment anchor, so .../pull/12/ and .../pull/12#issuecomment-1 are
 // the same link as .../pull/12
 const bareLink = link => String(link || '').trim().replace(/#issuecomment-\d+$/i, '').replace(/\/+$/, '');
@@ -594,6 +592,18 @@ const bareLink = link => String(link || '').trim().replace(/#issuecomment-\d+$/i
 // itself followed by one of those. So ".../release." names .../release, and ".../releaseNotes" or
 // ".../release.html" do not.
 const LINK_END = '(?=$|[\\s<>()\\[\\]{}"\'`]|[.,;:!?*_~]+(?:$|[\\s<>()\\[\\]{}"\'`]))';
+const AFTER_LINK = new RegExp(`^/?(?:#issuecomment-\\d+)?${LINK_END}`);
+const AFTER_REF = /^(?!\d)/;
+
+// Does needle occur in s with no name character just before it and the text after it matching after? A plain
+// string search, so a link of any length is matched without building a pattern from it.
+function standsAlone(s, needle, after) {
+  for (let at = s.indexOf(needle); at >= 0; at = s.indexOf(needle, at + 1)) {
+    if (at > 0 && /[\w.-]/.test(s[at - 1])) continue;
+    if (after.test(s.slice(at + needle.length))) return true;
+  }
+  return false;
+}
 
 // Does the text name the item? Its whole link (a trailing slash or a comment anchor allowed), or the
 // owner/repo#n of that link, standing on its own: no name character just before it (other-org/app#1 is not
@@ -602,9 +612,9 @@ const LINK_END = '(?=$|[\\s<>()\\[\\]{}"\'`]|[.,;:!?*_~]+(?:$|[\\s<>()\\[\\]{}"\
 export function mentions(text, item) {
   const s = String(text || '');
   const link = bareLink(item.link);
-  if (link && new RegExp(`(?<![\\w.-])${escapeRe(link)}/?(?:#issuecomment-\\d+)?${LINK_END}`).test(s)) return true;
+  if (link && standsAlone(s, link, AFTER_LINK)) return true;
   const ref = refOf(item);
-  return Boolean(ref) && new RegExp(`(?<![\\w.-])${escapeRe(ref)}(?!\\d)`).test(s);
+  return Boolean(ref) && standsAlone(s, ref, AFTER_REF);
 }
 
 // Digest (R4)
