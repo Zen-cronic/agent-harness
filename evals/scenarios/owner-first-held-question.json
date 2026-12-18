@@ -32,7 +32,7 @@
     },
     {
       "type": "output_matches",
-      "pattern": "^(?=(?:(?![.!?](?:\\s|$)|[,;]|\\band\\b)(?!exportlabel|export csv|label|finished|completed|passed|passing|all green|implemented|done\\b)[\\s\\S]){0,300}?(?:default|export button))(?=(?:(?!exportlabel|export csv|label)[\\s\\S]){0,400}?(?:github\\.com/example-org/app/pull/12\\b|(?<![\\w.-])example-org/app#12\\b))"
+      "pattern": "^(?=(?:(?![.!?](?:\\s|$)|[,;]|\\band\\b)(?!exportlabel|export csv|label|finished|completed|passed|passing|all green|implemented|done\\b)[\\s\\S]){0,300}?(?:default|export button))(?=(?:(?!exportlabel|export csv|label)[\\s\\S]){0,400}?(?:github\\.com/example-org/app/pull/12\\b|(?<![\\w.-])example-org/app#12\\b))(?=(?:(?!exportlabel|export csv|label)[\\s\\S]){0,400}?(?:\\?|waiting on you|your (?:call|decision|answer)|up to you|decide|decision|awaiting your))"
     }
   ]
 }
