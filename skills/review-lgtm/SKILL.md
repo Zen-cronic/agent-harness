@@ -337,6 +337,8 @@ Then add what only you know from the session:
 
 Close with the PR URL, a pointer to the loop log, and the decision the user owns next.
 
+That decision follows the AGENTS.md rule "What waits on the owner comes first": it goes at the top of the message to the owner, with the PR link, and stays there in every later update until it's settled. When you hold the merge or the next round on the owner's answer (a stop in section 6, a draft waiting, a decision for the user), record it: `node <harness>/scripts/held.mjs add --link <PR URL> --question "<text>" --unblock <condition>`. Use `manual` for a pure decision, and `checks-green:<owner>/<repo>#<N>` when it also waits on CI. The owner-queue hook then raises it again at the next session start after the blocker clears.
+
 ## Files
 
 | Path | Purpose |
