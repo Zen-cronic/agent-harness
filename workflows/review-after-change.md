@@ -41,7 +41,7 @@ How to choose:
 ## What the reviewer is given
 
 - The commit range (`<base>..<head>`), or the whole tree for a full review.
-- The spec (`SPEC.md` or the path the project uses) and the decisions file (`DECISIONS.md`).
+- The spec (`SPEC.md` or the path the project uses, passed to `review.sh` as `REVIEW_SPEC`) and the decisions file (`DECISIONS.md`). Updated 2026-12-21: keep the spec in a durable folder, not a session temp folder: `review.sh` stops with exit 2 when `REVIEW_SPEC` names a missing file.
 - The reviewer instructions in the `reviewer` agent definition.
 - The project's own risk list, when it has one (below).
 

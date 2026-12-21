@@ -31,7 +31,7 @@ The coordinator owns the spec questions, the checkpoint, the merge request to th
 - No spec file: write a short numbered spec (R1, R2, ...) from the request, show it, and wait for the user's yes before step 1. The human owns the spec.
 - `full`: run the extra checks in step 5 and the acceptance judge in step 7.
 - `land`: finish with `land.sh` (needs a `land` block in settings). `pr`: finish with a pull request. When neither is given, use `land` if the project's settings have a `land` block, otherwise `pr`.
-- `resume`: read the checkpoint, list what was running (background agents, dev servers, loops), relaunch it, say so in one line, and continue from the checkpoint's next task.
+- `resume`: read the checkpoint, and check that every file it names (the spec, fix lists, PR body drafts, probe scripts) still exists. Rebuild a missing one from the session transcript before any agent starts (The checkpoint, below). Then list what was running (background agents, dev servers, loops), relaunch it, say so in one line, and continue from the checkpoint's next task.
 
 ## Settings and scripts
 
@@ -40,7 +40,7 @@ The coordinator owns the spec questions, the checkpoint, the merge request to th
 
 ## Every brief states its limits first
 
-Each agent reads its brief once, so put these at the top (AGENTS.md, "Briefing another agent"): the paths it owns, the branch or worktree, whether it may commit (yes for test-writer and builder), push, open a PR, merge or deploy (no, unless the user said so in this session), the check commands, the time and cost cap, and what to report. Stage explicit paths only. The packet fields are in [references/work-packet.md](references/work-packet.md).
+Each agent reads its brief once, so put these at the top (AGENTS.md, "Briefing another agent"): the paths it owns, the branch or worktree, whether it may commit (yes for test-writer and builder), push, open a PR, merge or deploy (no, unless the user said so in this session), the check commands, the time and cost cap, and what to report. Name the spec and fix list by their absolute paths in the build-notes folder (The checkpoint, below), never in the session scratchpad. Stage explicit paths only. The packet fields are in [references/work-packet.md](references/work-packet.md).
 
 ## Two kinds of packet
 
@@ -75,7 +75,7 @@ Run what applies, and say which you skipped and why: `security-pass` (endpoints,
 
 ### 6. Independent review
 
-- **Second model, preferred:** `$H/scripts/review.sh <base> <head>` runs the reviewer's instructions through the Codex CLI in a read-only sandbox and prints the report path. Set `REVIEW_EFFORT` per round: start by risk, then adapt from the previous round's findings (review-lgtm, "Adapting effort between rounds"): step down when the P0/P1s are mostly multi-failure chains or the counts stop falling, and say which effort ran and why. From Codex, start a Claude reviewer instead. Never let the author's model review its own change as the only review.
+- **Second model, preferred:** `REVIEW_SPEC=<absolute spec path> $H/scripts/review.sh <base> <head>` runs the reviewer's instructions through the Codex CLI in a read-only sandbox and prints the report path. Set `REVIEW_EFFORT` per round: start by risk, then adapt from the previous round's findings (review-lgtm, "Adapting effort between rounds"): step down when the P0/P1s are mostly multi-failure chains or the counts stop falling, and say which effort ran and why. From Codex, start a Claude reviewer instead. Never let the author's model review its own change as the only review.
 - **No second model available:** start the `reviewer` agent in a new session with only the diff range, the spec path and the test command, and label the result a same-model review.
 
 Each finding goes back to the builder as a numbered fix list. Re-review the new range. Stop when the review has no P0 or P1 left, or after 3 rounds, and then report what remains to the user instead of looping.
@@ -124,6 +124,19 @@ Keep one checkpoint file per build (the project's notes may name it; default `BU
 - Update it when durable state changes: an accepted task, a new or cleared blocker, a changed list of human actions, or a fact about the repo, a provider or a deployment that a resuming session must know. Skip turn-by-turn narration.
 - A blocker entry carries the exact steps a human can run to clear it (the page, the command, the expected result), not just the error.
 - The status line at the top changes in the same edit as the record below it.
+
+### Build notes: keep what the build needs out of the scratchpad
+
+The session scratchpad (a temp folder) can be cleared by a reboot or a cleanup while a build is still open. Anything a build needs after the current turn goes in a durable build-notes folder instead:
+
+- the spec, change requests and each round's fix list;
+- PR body drafts;
+- probe scripts a later review round runs again;
+- review reports that aren't saved anywhere else.
+
+The project's notes choose the folder. The default is `BUILD_NOTES/` at the repo root, listed in `.git/info/exclude` like the checkpoint. `git clean -x` deletes excluded folders, so a project may prefer a folder outside the repo. The scratchpad is only for throwaway output: logs and one-off probes.
+
+The checkpoint, every brief and `REVIEW_SPEC` name these files by absolute path. On resume, check each path the checkpoint names before relaunching anything. A missing file is rebuilt first, from the session transcript: the coordinator's own commands that wrote it (a heredoc such as `cat > <path>`), or a subagent's read of it in the session's `subagents/*.jsonl`. Then point the checkpoint at the durable copy.
 
 ## Late changes
 
