@@ -14,13 +14,14 @@
 #
 # Environment: REVIEW_MODEL (default gpt-6.3-astra), REVIEW_EFFORT (default high; xhigh for critical changes, medium for docs/tests;
 # adapt it each round from the previous findings, see skills/review-lgtm "Adapting effort"),
-# REVIEW_FOCUS (path to the risk list), REVIEW_SPEC (path to the spec, default SPEC.md).
-# Exit codes: 0 report written, 1 review failed, 2 setup problem (no codex CLI, not a repo).
+# REVIEW_FOCUS (path to the risk list), REVIEW_SPEC (path to the spec, default SPEC.md; when set, the
+# file must exist, else exit 2. Keep it in a durable folder, never a session scratchpad).
+# Exit codes: 0 report written, 1 review failed, 2 setup problem (no codex CLI, not a repo, no spec).
 # See workflows/review-after-change.md for when to run it and what to do with a finding.
 
 set -euo pipefail
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
   "") usage >&2; exit 1 ;;
@@ -49,6 +50,12 @@ reviewer="$(first "$top/.claude/agents/reviewer.md" "$top/agents/reviewer.md" \
 }
 focus_file="$(first "${REVIEW_FOCUS:-}" "$top/harness/review-focus.md" "$top/review-focus.md")" || focus_file=""
 spec="${REVIEW_SPEC:-SPEC.md}"
+# A spec named on purpose must exist. A missing one (a cleared temp folder, a typo) would let the
+# review run without the spec and look like a normal round.
+if [ -n "${REVIEW_SPEC:-}" ] && [ ! -f "$REVIEW_SPEC" ]; then
+  echo "review: REVIEW_SPEC names $REVIEW_SPEC, which does not exist. Restore the spec to a durable path (not a session temp folder) and run again." >&2
+  exit 2
+fi
 
 if [ "$1" = "--full" ]; then
   head="$(git rev-parse --short HEAD)"
