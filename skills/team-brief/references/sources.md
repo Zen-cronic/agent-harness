@@ -48,6 +48,12 @@ Bot approval or CI success establishes checks/review evidence, not team consensu
 production reliability. Verify release/tag inclusion before saying a merged change shipped.
 If no GitHub access is available, preserve the Slack report as reported, with the gap noted.
 
+## Attachments
+
+Files posted in chat (screenshots, videos, audio, documents) are read on every run, not only
+when a conclusion depends on them. The method for each kind is in
+[attachments.md](attachments.md).
+
 ## Notion and linked documents
 
 Use the native connector to fetch linked decision pages, specifications, design questions,

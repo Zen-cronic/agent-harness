@@ -62,9 +62,12 @@ If search is empty but an ID is known, try reading that channel and verify its n
 4. Record who said what, explicit responses, decisions, objections, owners, blockers,
    next actions, and source permalinks. Reactions can show lightweight support. Silence,
    thumbs-up counts, or one leader's preference do not establish team-wide agreement.
-5. Read linked screenshots/files when a conclusion depends on them and the connector
-   supports it. A failed attachment read is unverified evidence, not proof of absence.
-   Do not imply a linked video, document, or screenshot was inspected if only its caption was.
+5. Read every attachment posted in the window, in messages and threads: view images and
+   screenshots, watch videos through extracted frames and a local transcript of their
+   audio, and read text, PDF and code files. Follow
+   [references/attachments.md](references/attachments.md). A failed read is unverified
+   evidence, not proof of absence. Never imply a video, document or screenshot was
+   inspected when only its caption was.
 
 If the team chat cannot be read, disclose the reason and produce a clearly labeled partial brief
 from available sources. Do not replace missing chat evidence with a claimed consensus.
@@ -81,7 +84,8 @@ reconsidered directions, ownership, and action items as primary evidence alongsi
 Separate formal decisions from informal exploration and honor speaker-attribution warnings.
 Link meetings to matching Slack threads, but retain substantive meeting-only discussions.
 Record missing transcripts and uncertain dates. Do not treat a missing transcript as proof
-that no meeting or decision occurred.
+that no meeting or decision occurred. Screens shown during a meeting are not files: when one
+matters, say it was shown but not posted, and what would settle it.
 
 ## Corroborate and add context
 
@@ -206,7 +210,8 @@ What goes in each section (500 to 800 words in all, fewer when asked for a brief
 - **Open questions:** unresolved questions, unassigned work and blockers, with who is waiting
   on whom when known.
 - **Sources and gaps:** channels and date coverage, thread pagination completion, meeting
-  files, PRs and pages inspected, unavailable sources, and attachments not reviewed.
+  files, PRs and pages inspected, unavailable sources, each attachment read and how, and
+  each attachment not read, with the reason.
 
 Place clickable Slack/PR/Notion citations beside material claims. For local meetings,
 link the file with a `#L<line>` anchor (for example `[51:17](<path>.txt#L151)`. A `:151`
