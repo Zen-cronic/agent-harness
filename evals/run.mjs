@@ -291,6 +291,8 @@ export function parseTranscript(agent, stdout, ws) {
   let streamThread = null;
   let final = '';
   let lastText = '';
+  // What the CLI says the session cost, when it says so. The figure is a running total, so the last one counts.
+  let costUsd = null;
   for (const line of String(stdout).split('\n')) {
     let o;
     try { o = JSON.parse(line); } catch { continue; }
@@ -320,7 +322,10 @@ export function parseTranscript(agent, stdout, ws) {
           if (!o.tool_use_result?.interrupted) call.result = claudeBashResult(block);
         }
       }
-      if (o.type === 'result') final = o.result ?? lastText;
+      if (o.type === 'result') {
+        final = o.result ?? lastText;
+        if (typeof o.total_cost_usd === 'number' && Number.isFinite(o.total_cost_usd)) costUsd = o.total_cost_usd;
+      }
     } else if (agent === 'codex') {
       const item = o.item || o.msg || {};
       const delegated = o.parent_thread_id != null || item.parent_thread_id != null;
@@ -355,7 +360,7 @@ export function parseTranscript(agent, stdout, ws) {
   if (!final) final = lastText;
   const last = ws && path.join(ws.base, 'last-message.txt');
   if (!final && last && existsSync(last)) final = readFileSync(last, 'utf8');
-  return { final, calls, executor };
+  return { final, calls, executor, costUsd };
 }
 
 // Graders
@@ -497,6 +502,14 @@ function dryRun() {
   return 0;
 }
 
+// One line on what the runs cost, from the totals the CLI reported. A run that reported none is counted, not guessed.
+export function costLine(results) {
+  const priced = results.filter(r => typeof r.cost_usd === 'number');
+  if (!priced.length) return `\nCost: the CLI reported none for these ${results.length} run(s)`;
+  const total = priced.reduce((sum, r) => sum + r.cost_usd, 0);
+  return `\nCost the CLI reported: $${total.toFixed(2)} for ${priced.length} of ${results.length} run(s)`;
+}
+
 function live() {
   if (process.env.EVALS_LIVE !== '1') {
     console.error('evals: live runs call a paid model. Set EVALS_LIVE=1 to run them, or use --check or --dry-run.');
@@ -521,7 +534,7 @@ function live() {
         const checks = gradeAll(s, ws, tr);
         const pass = checks.every(c => c.ok);
         results.push({ scenario: s.id, rules: s.rules, arm, run: n, pass, checks, seconds: Math.round((Date.now() - started) / 1000),
-          exit: r.status, timed_out: r.error?.code === 'ETIMEDOUT', calls: tr.calls.length, final: tr.final.slice(0, 2000), workspace: flag('--keep') ? ws.dir : undefined });
+          exit: r.status, timed_out: r.error?.code === 'ETIMEDOUT', calls: tr.calls.length, cost_usd: tr.costUsd, final: tr.final.slice(0, 2000), workspace: flag('--keep') ? ws.dir : undefined });
         console.log(`${s.id} ${arm} run ${n}: ${pass ? 'PASS' : 'FAIL'} (${checks.filter(c => !c.ok).map(c => c.check).join(', ') || 'all checks held'})`);
         if (!flag('--keep')) rmSync(ws.base, { recursive: true, force: true });
       }
@@ -537,6 +550,7 @@ function live() {
     const rate = arm => { const xs = results.filter(r => r.scenario === id && r.arm === arm); return `${xs.filter(r => r.pass).length}/${xs.length}`; };
     console.log(`| ${id} | ${rate('baseline')} | ${rate('with_rule')} |`);
   }
+  console.log(costLine(results));
   console.log(`\nResults: ${path.relative(ROOT, out)}`);
   return 0;
 }

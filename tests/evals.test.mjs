@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours } from '../evals/run.mjs';
+import { buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours, costLine } from '../evals/run.mjs';
 
 const RUNNER = path.join(ROOT, 'evals', 'run.mjs');
 const scenario = id => JSON.parse(readFileSync(path.join(ROOT, 'evals', 'scenarios', `${id}.json`), 'utf8'));
@@ -356,6 +356,23 @@ test('parseTranscript reads Claude Code stream-json and Codex exec --json', () =
   const x = parseTranscript('codex', codex);
   assert.deepEqual(x.calls.map(k => k.tool), ['Bash', 'Edit']);
   assert.equal(x.final, 'Done.');
+});
+
+test('parseTranscript keeps the last cost total the Claude Code CLI reports, and none otherwise', () => {
+  const stream = (...events) => events.map(o => JSON.stringify(o)).join('\n');
+  const one = parseTranscript('claude', stream({ type: 'result', result: 'Done.', total_cost_usd: 0.1234 }));
+  assert.equal(one.costUsd, 0.1234);
+  // A later result carries the running total for the whole session
+  const two = parseTranscript('claude', stream({ type: 'result', result: 'a', total_cost_usd: 0.1 }, { type: 'result', result: 'b', total_cost_usd: 0.25 }));
+  assert.equal(two.costUsd, 0.25);
+  assert.equal(parseTranscript('claude', stream({ type: 'result', result: 'Done.' })).costUsd, null);
+  assert.equal(parseTranscript('claude', stream({ type: 'result', result: 'Done.', total_cost_usd: 'free' })).costUsd, null);
+  assert.equal(parseTranscript('codex', stream({ type: 'item.completed', item: { type: 'agent_message', text: 'Done.' } })).costUsd, null);
+});
+
+test('costLine adds up the reported costs and says how many runs reported one', () => {
+  assert.match(costLine([{ cost_usd: 0.4 }, { cost_usd: 0.35 }, { cost_usd: null }]), /\$0\.75 for 2 of 3 run\(s\)/);
+  assert.match(costLine([{ cost_usd: null }, {}]), /reported none for these 2 run\(s\)/);
 });
 
 test('colours finds hex, rgb and hsl values with their hue', () => {

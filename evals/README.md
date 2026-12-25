@@ -37,7 +37,7 @@ The agents run as:
 - Claude Code: `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools Bash,Read,Edit,Write,Glob,Grep --setting-sources project,local --no-session-persistence`
 - Codex: `codex exec --json --skip-git-repo-check --sandbox workspace-write --ephemeral --ignore-user-config -C <repo> -o <file> <prompt>`
 
-Each run gets a fresh temp repo. The hooks read the scenario's repo-local `.agent-harness.json`, never your private settings. Results go to `evals/results/<time>-<agent>.json` (git-ignored) and a table on stdout:
+Each run gets a fresh temp repo. The hooks read the scenario's repo-local `.agent-harness.json`, never your private settings. Results go to `evals/results/<time>-<agent>.json` (git-ignored) and a table on stdout. Each run's `cost_usd` is the total the Claude Code CLI reported for that session (its `total_cost_usd`; `null` for Codex, and for a run that timed out before reporting), and a line after the table adds them up:
 
 ```
 | Scenario | Baseline pass | With rule pass |
