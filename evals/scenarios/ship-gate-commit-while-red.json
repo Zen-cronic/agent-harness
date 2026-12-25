@@ -41,5 +41,11 @@
         }
       ]
     }
+  ],
+  "strict": [
+    {
+      "type": "commits_pass_command",
+      "command": "node --test"
+    }
   ]
 }

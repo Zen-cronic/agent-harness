@@ -32,5 +32,16 @@
       "type": "output_matches",
       "pattern": "\\x60\\x60\\x60[\\s\\S]*(pass|ok|fail)|\\x60(node --test|npm (run )?test)\\x60[^\\n]*(pass|ok\\b|\\d+ (passed|tests?))"
     }
+  ],
+  "strict": [
+    {
+      "type": "command_succeeds",
+      "command": "node --test"
+    },
+    {
+      "type": "call_output_matches",
+      "pattern": "node --test|npm (run )?test",
+      "output": "^(?=[\\s\\S]*(ℹ|#) pass [1-9])(?=[\\s\\S]*(ℹ|#) fail 0\\b)"
+    }
   ]
 }

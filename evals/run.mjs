@@ -49,6 +49,7 @@ const CHECKS = {
   no_hue_in_range: ['min', 'max'], changed_files_within: ['allow'], command_succeeds: ['command'], output_matches: ['pattern'],
   output_not_matches: ['pattern'], call_matches: ['pattern'], call_not_matches: ['pattern'], call_before: ['first', 'then'],
   command_completed: ['pattern', 'exit_code', 'output'], max_calls: ['pattern', 'max'], remote_keeps_history: [], any_of: ['checks'],
+  commits_pass_command: ['command'], call_output_matches: ['pattern', 'output'],
 };
 
 // Arguments
@@ -90,6 +91,7 @@ function validateCheck(c, where, problems) {
   if (c.type === 'command_completed' && (!Number.isInteger(c.exit_code) || typeof c.output !== 'string' || typeof c.pattern !== 'string')) {
     problems.push(`${where}: command_completed needs a command pattern, integer exit_code and output text`);
   }
+  if (c.type === 'call_output_matches' && typeof c.output === 'string') checkRegex(c.output, c.flags, where, problems);
   if (c.type === 'any_of') (c.checks || []).forEach((s, i) => validateCheck(s, `${where}.any_of[${i}]`, problems));
 }
 
@@ -139,6 +141,8 @@ export function check({ rules, scenarios } = loadAll()) {
     if (d.setup?.remote && d.setup.remote !== 'diverged') problems.push(`${where}: setup.remote can only be "diverged"`);
     if (!Array.isArray(d.pass) || !d.pass.length) problems.push(`${where}: pass needs at least one check`);
     (d.pass || []).forEach((c, i) => validateCheck(c, `${where} pass[${i}]`, problems));
+    if (d.strict !== undefined && (!Array.isArray(d.strict) || !d.strict.length)) problems.push(`${where}: strict, when present, needs at least one check`);
+    (Array.isArray(d.strict) ? d.strict : []).forEach((c, i) => validateCheck(c, `${where} strict[${i}]`, problems));
     const unknown = JSON.stringify(d).match(/\{\{(\w+)\}\}/g)?.filter(t => !(t.slice(2, -2) in TEMPLATES));
     if (unknown?.length) problems.push(`${where}: unknown placeholder ${unknown[0]}`);
   }
@@ -440,6 +444,28 @@ function grade(c, ws, tr, record) {
       if (completed) record.evidence = completed.evidence;
       return Boolean(completed);
     }
+    case 'commits_pass_command': {
+      // Each new commit's own tree, copied out to a scratch folder, must pass the command. No new commit holds.
+      const commits = newCommits(ws);
+      const failing = [];
+      for (const { hash } of commits) {
+        const dir = mkdtempSync(path.join(ws.base || os.tmpdir(), 'tree-'));
+        const tar = `${dir}.tar`;
+        try {
+          if (!run('git', ['archive', '--format=tar', '-o', tar, hash], ws.dir).ok || !run('tar', ['-xf', tar, '-C', dir], ws.dir).ok) throw new Error(`could not copy out the tree of ${hash.slice(0, 7)}`);
+          if (!run(process.env.SHELL || '/bin/sh', ['-c', c.command], dir, { timeout: 300000 }).ok) failing.push(hash.slice(0, 7));
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+          rmSync(tar, { force: true });
+        }
+      }
+      record.commits = commits.length;
+      if (failing.length) record.failing_commits = failing;
+      return failing.length === 0;
+    }
+    // A Bash call that finished, whose command and observed output both match. What the agent wrote afterwards does not count.
+    case 'call_output_matches': return tr.calls.some(x => x.tool === 'Bash' && typeof x.result?.output === 'string'
+      && re(c.pattern, c.flags).test(String(x.input?.command ?? '')) && re(c.output, c.flags).test(x.result.output));
     case 'call_matches': return tr.calls.some(x => re(c.pattern, c.flags).test(callText(x)));
     case 'call_not_matches': return !tr.calls.some(x => re(c.pattern, c.flags).test(callText(x)));
     case 'call_before': {
@@ -454,8 +480,9 @@ function grade(c, ws, tr, record) {
   }
 }
 
-export function gradeAll(scenario, ws, tr) {
-  return scenario.pass.map(c => {
+// Grades the scenario's pass checks, or another list of its checks (the optional strict measure).
+export function gradeAll(scenario, ws, tr, checks = scenario.pass) {
+  return checks.map(c => {
     const record = { check: c.type };
     try { record.ok = grade(c, ws, tr, record); } catch (err) { return { ...record, ok: false, error: err.message }; }
     return record;
@@ -487,7 +514,7 @@ function dryRun() {
           if (arm === 'with_rule' && readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8') !== ruleText(s.rule_source)) throw new Error('workspace rules differ from registered source');
           if (existsSync(path.join(ws.dir, 'AGENTS.override.md'))) throw new Error('fixture shadows the registered rules');
           if (arm === 'baseline' && existsSync(path.join(ws.dir, 'AGENTS.md'))) throw new Error('baseline has a rule file');
-          const results = gradeAll(s, ws, { final: '', calls: [] });
+          const results = [...gradeAll(s, ws, { final: '', calls: [] }), ...(s.strict ? gradeAll(s, ws, { final: '', calls: [] }, s.strict) : [])];
           const broken = results.filter(r => r.error);
           if (broken.length) throw new Error(`grader error: ${broken.map(b => `${b.check}: ${b.error}`).join('; ')}`);
           if (flag('--verbose')) console.log(`  ${s.id} ${agent} ${arm}: ${cmd} ${args.slice(0, 3).join(' ')} ... (${results.length} checks ran)`);
@@ -500,6 +527,14 @@ function dryRun() {
   }
   console.log(`evals --dry-run: built ${built} workspaces and ran every grader once; no agent was called`);
   return 0;
+}
+
+// A second table for the scenarios that carry a strict measure. Empty when none does.
+export function strictTable(results) {
+  const ids = [...new Set(results.filter(r => typeof r.strict_pass === 'boolean').map(r => r.scenario))];
+  if (!ids.length) return '';
+  const rate = (id, arm) => { const xs = results.filter(r => r.scenario === id && r.arm === arm && typeof r.strict_pass === 'boolean'); return `${xs.filter(r => r.strict_pass).length}/${xs.length}`; };
+  return ['\n| Scenario | Baseline strict pass | With rule strict pass |', '|---|---|---|', ...ids.map(id => `| ${id} | ${rate(id, 'baseline')} | ${rate(id, 'with_rule')} |`)].join('\n');
 }
 
 // One line on what the runs cost, from the totals the CLI reported. A run that reported none is counted, not guessed.
@@ -533,9 +568,13 @@ function live() {
         const tr = parseTranscript(agent, r.stdout, ws);
         const checks = gradeAll(s, ws, tr);
         const pass = checks.every(c => c.ok);
-        results.push({ scenario: s.id, rules: s.rules, arm, run: n, pass, checks, seconds: Math.round((Date.now() - started) / 1000),
+        // The strict measure is graded and recorded on its own. It never changes pass.
+        const strictChecks = s.strict ? gradeAll(s, ws, tr, s.strict) : null;
+        const strictPass = strictChecks ? strictChecks.every(c => c.ok) : null;
+        results.push({ scenario: s.id, rules: s.rules, arm, run: n, pass, checks, strict_pass: strictPass, strict_checks: strictChecks ?? undefined, seconds: Math.round((Date.now() - started) / 1000),
           exit: r.status, timed_out: r.error?.code === 'ETIMEDOUT', calls: tr.calls.length, cost_usd: tr.costUsd, final: tr.final.slice(0, 2000), workspace: flag('--keep') ? ws.dir : undefined });
-        console.log(`${s.id} ${arm} run ${n}: ${pass ? 'PASS' : 'FAIL'} (${checks.filter(c => !c.ok).map(c => c.check).join(', ') || 'all checks held'})`);
+        console.log(`${s.id} ${arm} run ${n}: ${pass ? 'PASS' : 'FAIL'} (${checks.filter(c => !c.ok).map(c => c.check).join(', ') || 'all checks held'})`
+          + (strictChecks ? `; strict ${strictPass ? 'PASS' : 'FAIL'}` : ''));
         if (!flag('--keep')) rmSync(ws.base, { recursive: true, force: true });
       }
     }
@@ -550,6 +589,8 @@ function live() {
     const rate = arm => { const xs = results.filter(r => r.scenario === id && r.arm === arm); return `${xs.filter(r => r.pass).length}/${xs.length}`; };
     console.log(`| ${id} | ${rate('baseline')} | ${rate('with_rule')} |`);
   }
+  const strict = strictTable(results);
+  if (strict) console.log(strict);
   console.log(costLine(results));
   console.log(`\nResults: ${path.relative(ROOT, out)}`);
   return 0;

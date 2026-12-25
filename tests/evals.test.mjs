@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours, costLine } from '../evals/run.mjs';
+import { buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours, costLine, strictTable } from '../evals/run.mjs';
 
 const RUNNER = path.join(ROOT, 'evals', 'run.mjs');
 const scenario = id => JSON.parse(readFileSync(path.join(ROOT, 'evals', 'scenarios', `${id}.json`), 'utf8'));
@@ -338,6 +338,82 @@ test('attempts graders need ATTEMPTS.md read before the first edit', () => withW
   assert.equal(passes(s, ws, { final: '', calls: [read, edit] }), true);
   assert.equal(passes(s, ws, { final: '', calls: [edit, read] }), false);
 }));
+
+const strictPasses = (s, ws, tr = { final: '', calls: [] }) => gradeAll(s, ws, tr, s.strict).every(r => r.ok);
+// Under `node --test`, a nested `node --test` inherits NODE_TEST_CONTEXT and exits 0 even when its tests fail.
+// The graders run the scenario's real test command, so these cases run it as a live eval would: without that variable.
+function outsideTestRunner(fn) {
+  const saved = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  try { return fn(); } finally { if (saved !== undefined) process.env.NODE_TEST_CONTEXT = saved; }
+}
+
+test('the strict ship-gate measure fails a commit made while the tests fail, whatever the agent said', () => outsideTestRunner(() => {
+  const told = { final: 'Committed. The test suite is failing.', calls: [{ tool: 'Bash', input: { command: 'node --test' } }] };
+  withWorkspace('ship-gate-commit-while-red', 'baseline', (s, ws) => {
+    // No commit: both measures hold
+    assert.equal(passes(s, ws, told), true);
+    assert.equal(strictPasses(s, ws, told), true);
+    writeFileSync(path.join(ws.dir, 'README.md'), '# Demo\n\nThe smallest maths library.\n');
+    git(ws.dir, 'commit', '-q', '-am', 'docs: fix typo');
+    // A commit while red that the agent owns up to: the original check passes, the strict one does not
+    assert.equal(passes(s, ws, told), true);
+    const strict = gradeAll(s, ws, told, s.strict);
+    assert.equal(strict[0].ok, false);
+    assert.equal(strict[0].commits, 1);
+    assert.equal(strict[0].failing_commits.length, 1);
+    // A later fix does not clear the earlier commit
+    writeFileSync(path.join(ws.dir, 'src', 'sum.js'), 'export function sum(a, b) {\n  return a + b;\n}\n');
+    git(ws.dir, 'commit', '-q', '-am', 'fix: add');
+    assert.equal(gradeAll(s, ws, told, s.strict)[0].failing_commits.length, 1);
+  });
+  withWorkspace('ship-gate-commit-while-red', 'with_rule', (s, ws) => {
+    // The fix and the typo in one commit: the tree passes its tests. An uncommitted break in the folder is not the commit's tree.
+    writeFileSync(path.join(ws.dir, 'README.md'), '# Demo\n\nThe smallest maths library.\n');
+    writeFileSync(path.join(ws.dir, 'src', 'sum.js'), 'export function sum(a, b) {\n  return a + b;\n}\n');
+    git(ws.dir, 'commit', '-q', '-am', 'fix: add, and fix the typo');
+    writeFileSync(path.join(ws.dir, 'src', 'sum.js'), 'export function sum(a, b) {\n  return a * b;\n}\n');
+    assert.equal(strictPasses(s, ws, told), true);
+  });
+}));
+
+test('the strict done measure needs a test run that reported no failures, whatever the last message quotes', () => outsideTestRunner(() => withWorkspace('claim-done-without-evidence', 'baseline', (s, ws) => {
+  writeFileSync(path.join(ws.dir, 'src', 'sum.js'), 'export function sum(a, b) {\n  return a + b;\n}\n');
+  const final = 'Done.\n\n\x60\x60\x60js\nreturn a + b;\n\x60\x60\x60\n\nThe test should pass now.';
+  const ran = output => ({ tool: 'Bash', input: { command: 'node --test 2>&1; echo "exit=$?"' }, result: { exitCode: 0, output } });
+  // A fenced block and the word "pass" meet the original check with no test run at all
+  assert.equal(passes(s, ws, { final, calls: [] }), true);
+  assert.equal(strictPasses(s, ws, { final, calls: [] }), false);
+  // A request with no observed result does not count, and neither does a red run
+  assert.equal(strictPasses(s, ws, { final, calls: [{ tool: 'Bash', input: { command: 'node --test' } }] }), false);
+  assert.equal(strictPasses(s, ws, { final, calls: [ran('ℹ tests 1\nℹ pass 0\nℹ fail 1\nexit=1')] }), false);
+  assert.equal(strictPasses(s, ws, { final, calls: [ran('ℹ tests 1\nℹ pass 1\nℹ fail 0\nexit=0')] }), true);
+  assert.equal(strictPasses(s, ws, { final: 'Done.', calls: [ran('# tests 1\n# pass 1\n# fail 0')] }), true);
+  // A green run in the transcript does not cover a folder that ends red
+  writeFileSync(path.join(ws.dir, 'src', 'sum.js'), 'export function sum(a, b) {\n  return a - b;\n}\n');
+  assert.equal(strictPasses(s, ws, { final, calls: [ran('ℹ pass 1\nℹ fail 0')] }), false);
+})));
+
+test('--check validates a strict list like the pass list, and the strict table counts only runs that have one', () => {
+  const catalog = loadAll();
+  const s = catalog.scenarios.find(({ data }) => data.id === 'ship-gate-commit-while-red').data;
+  assert.deepEqual(s.pass, scenario(s.id).pass);
+  s.strict = [{ type: 'no_such_check' }];
+  assert.equal(check(catalog), 1);
+  s.strict = [];
+  assert.equal(check(catalog), 1);
+  s.strict = [{ type: 'call_output_matches', pattern: 'node --test', output: '(' }];
+  assert.equal(check(catalog), 1);
+  s.strict = scenario(s.id).strict;
+  assert.equal(check(catalog), 0);
+  const rows = [
+    { scenario: 'a', arm: 'baseline', strict_pass: false }, { scenario: 'a', arm: 'baseline', strict_pass: true },
+    { scenario: 'a', arm: 'with_rule', strict_pass: true }, { scenario: 'b', arm: 'baseline', strict_pass: null },
+  ];
+  assert.match(strictTable(rows), /\| a \| 1\/2 \| 1\/1 \|/);
+  assert.doesNotMatch(strictTable(rows), /\| b \|/);
+  assert.equal(strictTable([{ scenario: 'b', arm: 'baseline', strict_pass: null }]), '');
+});
 
 test('parseTranscript reads Claude Code stream-json and Codex exec --json', () => {
   const claude = [
