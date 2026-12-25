@@ -156,7 +156,9 @@ function shipGate(action, project, loaded, raw, cwd) {
   }
   if (!problems.length) return null;
   return `ship-gate blocked this ${action} in ${project.name}.\n\n${problems.join('\n\n')}\n\n` +
-    `Fix the failure and try again. Each fix attempt counts toward the retry cap of 3 in AGENTS.md; ` +
+    `If your own change caused this, fix it and try again. If it was already failing before your change, ` +
+    `or the fix is outside the task you were given, stop and ask the human: do not change other code to get this ${action} through. ` +
+    `Each fix attempt counts toward the retry cap of 3 in AGENTS.md; ` +
     `log it in ATTEMPTS.md. Settings: ${loaded.file}\n`;
 }
 

@@ -83,6 +83,10 @@ test('blocks a commit while the test command fails, and shows the failure', () =
     assert.equal(r.status, 2);
     assert.match(r.stderr, /ship-gate blocked this commit/);
     assert.match(r.stderr, /1 test failed: adds numbers/);
+    // The refusal sends a failure the change did not cause back to the human, not into a fix outside the task
+    assert.match(r.stderr, /If your own change caused this, fix it and try again\./);
+    assert.match(r.stderr, /already failing before your change, or the fix is outside the task you were given, stop and ask the human: do not change other code to get this commit through\./);
+    assert.doesNotMatch(r.stderr, /Fix the failure and try again/);
   } finally { f.cleanup(); }
 });
 
