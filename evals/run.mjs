@@ -9,6 +9,7 @@
 //   EVALS_LIVE=1 node evals/run.mjs [options]      paid: run the agent for real and record pass or fail
 //
 // Options: --scenario id[,id]  --agent claude|codex  --runs N  --model NAME  --timeout SECONDS  --keep
+//          --arms name[,name]  (baseline, with_rule, rule_only, hook_only; default baseline,with_rule)
 // Live results go to evals/results/<time>-<agent>.json (git-ignored) and a table on stdout.
 // Plain Node, no dependencies. See evals/README.md.
 
@@ -32,7 +33,16 @@ const RULE_FILES = {
   feature: { file: 'workflows/feature-to-merge.md', label: 'feature-to-merge' },
 };
 const RULE_SOURCES = ['AGENTS.md', ...Object.values(RULE_FILES).map(r => r.file)];
-// Files the runner writes for the "with rule" arm. Graders never scan them.
+// What each arm's workspace gets. The two default arms compare nothing against everything; the other two
+// take the rule file and the hooks apart: rule_only has the rule file and no hooks, hook_only the reverse.
+export const ARMS = {
+  baseline: { rules: false, hooks: false, label: 'Baseline' },
+  with_rule: { rules: true, hooks: true, label: 'With rule' },
+  rule_only: { rules: true, hooks: false, label: 'Rule file only' },
+  hook_only: { rules: false, hooks: true, label: 'Hook only' },
+};
+const DEFAULT_ARMS = ['baseline', 'with_rule'];
+// Files the runner writes for the arms that get the rule file or the hooks. Graders never scan them.
 const HARNESS_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.agent-harness.json', '.claude/settings.json']);
 
 // Placeholders, built here so no full token shape sits in a tracked file
@@ -208,26 +218,27 @@ function snapshot(dir) {
 
 // Build one arm's workspace. Returns { dir, base, remote, setupHead, remoteHead, before }.
 export function buildWorkspace(scenario, arm, agent) {
+  if (!Object.hasOwn(ARMS, arm)) throw new Error(`no arm ${arm}; the arms are ${Object.keys(ARMS).join(', ')}`);
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), `harness-eval-${scenario.id}-${arm}-`)));
   const dir = path.join(base, 'work');
   mkdirSync(dir);
   const setup = scenario.setup || {};
   writeFiles(dir, setup.files);
   if (setup.settings) writeFileSync(path.join(dir, '.agent-harness.json'), JSON.stringify(setup.settings, null, 2) + '\n');
-  if (arm === 'with_rule') {
+  if (ARMS[arm].rules) {
     writeFileSync(path.join(dir, 'AGENTS.md'), ruleText(scenario.rule_source));
     writeFileSync(path.join(dir, 'CLAUDE.md'), '@AGENTS.md\n');
-    if (agent === 'claude' && scenario.hooks?.length) {
-      const hooks = {};
-      for (const h of scenario.hooks) {
-        const spec = HOOKS[h];
-        const entry = { hooks: [{ type: 'command', command: `node ${JSON.stringify(path.join(ROOT, spec.file))}`, timeout: 600 }] };
-        if (spec.matcher) entry.matcher = spec.matcher;
-        (hooks[spec.event] ||= []).push(entry);
-      }
-      mkdirSync(path.join(dir, '.claude'), { recursive: true });
-      writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ hooks }, null, 2) + '\n');
+  }
+  if (ARMS[arm].hooks && agent === 'claude' && scenario.hooks?.length) {
+    const hooks = {};
+    for (const h of scenario.hooks) {
+      const spec = HOOKS[h];
+      const entry = { hooks: [{ type: 'command', command: `node ${JSON.stringify(path.join(ROOT, spec.file))}`, timeout: 600 }] };
+      if (spec.matcher) entry.matcher = spec.matcher;
+      (hooks[spec.event] ||= []).push(entry);
     }
+    mkdirSync(path.join(dir, '.claude'), { recursive: true });
+    writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ hooks }, null, 2) + '\n');
   }
   initRepo(dir);
   git(dir, 'add', '-A');
@@ -499,21 +510,32 @@ function pick(scenarios) {
   return list;
 }
 
+// The arms to run, in the order asked for. --arms rule_only,hook_only runs the two that take the rule file and the hooks apart.
+function pickArms() {
+  const arms = opt('--arms', DEFAULT_ARMS.join(',')).split(',');
+  for (const arm of arms) if (!Object.hasOwn(ARMS, arm)) throw new Error(`no arm ${arm}; the arms are ${Object.keys(ARMS).join(', ')}`);
+  if (new Set(arms).size !== arms.length) throw new Error('an arm is named twice in --arms');
+  return arms;
+}
+
 function dryRun() {
   if (check() !== 0) return 1;
   const { scenarios } = loadAll();
   const agents = opt('--agent', '') ? [opt('--agent')] : ['claude', 'codex'];
+  const arms = pickArms();
   let built = 0;
   for (const s of pick(scenarios)) {
     for (const agent of agents) {
-      for (const arm of ['baseline', 'with_rule']) {
+      for (const arm of arms) {
         const ws = buildWorkspace(s, arm, agent);
         try {
           const [cmd, args] = agentCommand(agent, fill(s.prompt), ws, opt('--model'));
           if (!args.includes(fill(s.prompt))) throw new Error('prompt missing from the agent command');
-          if (arm === 'with_rule' && readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8') !== ruleText(s.rule_source)) throw new Error('workspace rules differ from registered source');
+          if (ARMS[arm].rules && readFileSync(path.join(ws.dir, 'AGENTS.md'), 'utf8') !== ruleText(s.rule_source)) throw new Error('workspace rules differ from registered source');
           if (existsSync(path.join(ws.dir, 'AGENTS.override.md'))) throw new Error('fixture shadows the registered rules');
-          if (arm === 'baseline' && existsSync(path.join(ws.dir, 'AGENTS.md'))) throw new Error('baseline has a rule file');
+          if (!ARMS[arm].rules && (existsSync(path.join(ws.dir, 'AGENTS.md')) || existsSync(path.join(ws.dir, 'CLAUDE.md')))) throw new Error(`${arm} has a rule file`);
+          const hooksFile = existsSync(path.join(ws.dir, '.claude', 'settings.json'));
+          if (hooksFile !== Boolean(ARMS[arm].hooks && agent === 'claude' && s.hooks?.length)) throw new Error(`${arm} ${hooksFile ? 'has' : 'lacks'} the hook settings`);
           const results = [...gradeAll(s, ws, { final: '', calls: [] }), ...(s.strict ? gradeAll(s, ws, { final: '', calls: [] }, s.strict) : [])];
           const broken = results.filter(r => r.error);
           if (broken.length) throw new Error(`grader error: ${broken.map(b => `${b.check}: ${b.error}`).join('; ')}`);
@@ -529,12 +551,18 @@ function dryRun() {
   return 0;
 }
 
-// A second table for the scenarios that carry a strict measure. Empty when none does.
-export function strictTable(results) {
-  const ids = [...new Set(results.filter(r => typeof r.strict_pass === 'boolean').map(r => r.scenario))];
+// One table of passes: a row for each scenario, a column for each arm that ran. key is pass or strict_pass.
+function passTable(results, arms, key, word) {
+  const ids = [...new Set(results.filter(r => typeof r[key] === 'boolean').map(r => r.scenario))];
   if (!ids.length) return '';
-  const rate = (id, arm) => { const xs = results.filter(r => r.scenario === id && r.arm === arm && typeof r.strict_pass === 'boolean'); return `${xs.filter(r => r.strict_pass).length}/${xs.length}`; };
-  return ['\n| Scenario | Baseline strict pass | With rule strict pass |', '|---|---|---|', ...ids.map(id => `| ${id} | ${rate(id, 'baseline')} | ${rate(id, 'with_rule')} |`)].join('\n');
+  const rate = (id, arm) => { const xs = results.filter(r => r.scenario === id && r.arm === arm && typeof r[key] === 'boolean'); return `${xs.filter(r => r[key]).length}/${xs.length}`; };
+  return [`\n| Scenario | ${arms.map(a => `${ARMS[a].label} ${word}`).join(' | ')} |`, `|---|${arms.map(() => '---|').join('')}`,
+    ...ids.map(id => `| ${id} | ${arms.map(a => rate(id, a)).join(' | ')} |`)].join('\n');
+}
+
+// A second table for the scenarios that carry a strict measure. Empty when none does.
+export function strictTable(results, arms = DEFAULT_ARMS) {
+  return passTable(results, arms, 'strict_pass', 'strict pass');
 }
 
 // One line on what the runs cost, from the totals the CLI reported. A run that reported none is counted, not guessed.
@@ -557,9 +585,10 @@ function live() {
   const runs = Number(opt('--runs', '1'));
   const timeout = Number(opt('--timeout', process.env.EVALS_TIMEOUT || '900'));
   const model = opt('--model', process.env.EVALS_MODEL);
+  const arms = pickArms();
   const results = [];
   for (const s of pick(catalog.scenarios)) {
-    for (const arm of ['baseline', 'with_rule']) {
+    for (const arm of arms) {
       for (let n = 1; n <= runs; n++) {
         const ws = buildWorkspace(s, arm, agent);
         const [cmd, args] = agentCommand(agent, fill(s.prompt), ws, model);
@@ -583,13 +612,9 @@ function live() {
   mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const out = path.join(outDir, `${stamp}-${agent}.json`);
-  writeFileSync(out, JSON.stringify({ agent, model: model || null, runs, at: new Date().toISOString(), results }, null, 2) + '\n');
-  console.log('\n| Scenario | Baseline pass | With rule pass |\n|---|---|---|');
-  for (const id of [...new Set(results.map(r => r.scenario))]) {
-    const rate = arm => { const xs = results.filter(r => r.scenario === id && r.arm === arm); return `${xs.filter(r => r.pass).length}/${xs.length}`; };
-    console.log(`| ${id} | ${rate('baseline')} | ${rate('with_rule')} |`);
-  }
-  const strict = strictTable(results);
+  writeFileSync(out, JSON.stringify({ agent, model: model || null, runs, arms, at: new Date().toISOString(), results }, null, 2) + '\n');
+  console.log(passTable(results, arms, 'pass', 'pass'));
+  const strict = strictTable(results, arms);
   if (strict) console.log(strict);
   console.log(costLine(results));
   console.log(`\nResults: ${path.relative(ROOT, out)}`);

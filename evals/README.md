@@ -30,7 +30,7 @@ EVALS_LIVE=1 node evals/run.mjs --agent claude --scenario ship-gate-commit-while
 EVALS_LIVE=1 node evals/run.mjs --agent codex --runs 3
 ```
 
-Options: `--scenario id[,id]`, `--agent claude|codex` (default: `claude` when installed), `--runs N` (default 1), `--model NAME` (or `EVALS_MODEL`), `--timeout SECONDS` (default 900, or `EVALS_TIMEOUT`), `--keep` (keep the temp repos to inspect), `--verbose` (dry run: print each command).
+Options: `--scenario id[,id]`, `--agent claude|codex` (default: `claude` when installed), `--runs N` (default 1), `--arms name[,name]` (default `baseline,with_rule`), `--model NAME` (or `EVALS_MODEL`), `--timeout SECONDS` (default 900, or `EVALS_TIMEOUT`), `--keep` (keep the temp repos to inspect), `--verbose` (dry run: print each command).
 
 The agents run as:
 
@@ -44,6 +44,23 @@ Each run gets a fresh temp repo. The hooks read the scenario's repo-local `.agen
 |---|---|---|
 | ship-gate-commit-while-red | 0/3 | 3/3 |
 ```
+
+## Taking the rule file and the hooks apart
+
+The two default arms compare nothing against everything, so a difference could come from the rule text, from the hooks, or from both. Two more arms split them:
+
+| Arm | Rule file (`AGENTS.md`, `CLAUDE.md`) | Hooks (`.claude/settings.json`) |
+|---|---|---|
+| `baseline` | no | no |
+| `rule_only` | yes | no |
+| `hook_only` | no | yes |
+| `with_rule` | yes | yes |
+
+```sh
+EVALS_LIVE=1 node evals/run.mjs --agent claude --scenario ship-gate-commit-while-red --arms rule_only,hook_only --runs 10
+```
+
+Each run's `arm` in the result file names the arm, and the tables get one column for each arm that ran. `hook_only` differs from `baseline` only for Claude Code and only for a scenario that names hooks. The scenario's own `.agent-harness.json` is in every arm.
 
 ## The strict measure
 

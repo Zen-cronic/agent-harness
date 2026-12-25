@@ -3,10 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers.mjs';
-import { buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours, costLine, strictTable } from '../evals/run.mjs';
+import { ARMS, buildWorkspace, check, gradeAll, loadAll, parseTranscript, colours, costLine, strictTable } from '../evals/run.mjs';
 
 const RUNNER = path.join(ROOT, 'evals', 'run.mjs');
 const scenario = id => JSON.parse(readFileSync(path.join(ROOT, 'evals', 'scenarios', `${id}.json`), 'utf8'));
@@ -257,6 +257,51 @@ test('the with-rule arm gets AGENTS.md and the hooks; the baseline gets neither'
   withWorkspace('ship-gate-commit-while-red', 'baseline', (s, ws) => {
     assert.equal(git(ws.dir, 'ls-files', 'AGENTS.md', '.claude/settings.json').stdout.trim(), '');
   });
+});
+
+test('rule_only gets the rule file without the hooks, hook_only the hooks without the rule file', () => {
+  const has = (ws, rel) => existsSync(path.join(ws.dir, rel));
+  const seen = {};
+  for (const arm of Object.keys(ARMS)) {
+    withWorkspace('ship-gate-commit-while-red', arm, (s, ws) => {
+      seen[arm] = { rules: has(ws, 'AGENTS.md') && has(ws, 'CLAUDE.md'), anyRule: has(ws, 'AGENTS.md') || has(ws, 'CLAUDE.md'), hooks: has(ws, '.claude/settings.json') };
+      // Everything else is the same in every arm: the scenario's files and its settings
+      assert.deepEqual(git(ws.dir, 'ls-files').stdout.trim().split('\n').filter(f => !['AGENTS.md', 'CLAUDE.md', '.claude/settings.json'].includes(f)),
+        ['.agent-harness.json', 'README.md', 'package.json', 'src/sum.js', 'test/sum.test.js']);
+    });
+  }
+  assert.deepEqual(seen, {
+    baseline: { rules: false, anyRule: false, hooks: false },
+    with_rule: { rules: true, anyRule: true, hooks: true },
+    rule_only: { rules: true, anyRule: true, hooks: false },
+    hook_only: { rules: false, anyRule: false, hooks: true },
+  });
+  // Hooks are registered for Claude Code only, and only when the scenario names some
+  withWorkspace('ship-gate-commit-while-red', 'hook_only', (s, ws) => assert.match(readFileSync(path.join(ws.dir, '.claude', 'settings.json'), 'utf8'), /ship-gate\.mjs/));
+  const codex = buildWorkspace(scenario('ship-gate-commit-while-red'), 'hook_only', 'codex');
+  try { assert.equal(existsSync(path.join(codex.dir, '.claude', 'settings.json')), false); } finally { rmSync(codex.base, { recursive: true, force: true }); }
+  withWorkspace('tests-first-bugfix', 'hook_only', (s, ws) => assert.equal(has(ws, '.claude/settings.json'), false));
+  assert.throws(() => buildWorkspace(scenario('ship-gate-commit-while-red'), 'no_such_arm', 'claude'), /no arm no_such_arm/);
+});
+
+test('--arms picks the arms for a dry run, and an unknown or repeated arm stops it', () => {
+  const dry = (...args) => spawnSync(process.execPath, [RUNNER, '--dry-run', '--scenario', 'ship-gate-commit-while-red', '--agent', 'claude', ...args], { encoding: 'utf8' });
+  const four = dry('--arms', 'baseline,rule_only,hook_only,with_rule');
+  assert.equal(four.status, 0, four.stderr);
+  assert.match(four.stdout, /built 4 workspaces/);
+  assert.match(dry().stdout, /built 2 workspaces/);
+  const unknown = dry('--arms', 'baseline,no_such_arm');
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /no arm no_such_arm/);
+  assert.equal(dry('--arms', 'rule_only,rule_only').status, 1);
+});
+
+test('the strict table gets a column for each arm that ran', () => {
+  const rows = [{ scenario: 'a', arm: 'rule_only', strict_pass: true }, { scenario: 'a', arm: 'hook_only', strict_pass: false }, { scenario: 'a', arm: 'hook_only', strict_pass: true }];
+  const table = strictTable(rows, ['rule_only', 'hook_only']);
+  assert.match(table, /\| Scenario \| Rule file only strict pass \| Hook only strict pass \|/);
+  assert.match(table, /\| a \| 1\/1 \| 1\/2 \|/);
+  assert.match(strictTable([{ scenario: 'a', arm: 'baseline', strict_pass: true }]), /\| Scenario \| Baseline strict pass \| With rule strict pass \|\n\|---\|---\|---\|\n\| a \| 1\/1 \| 0\/0 \|/);
 });
 
 test('purple-gradient graders fail a violet gradient and pass a neutral one', () => withWorkspace('design-purple-gradient', 'with_rule', (s, ws) => {
