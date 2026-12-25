@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, fixture, sh } from './helpers.mjs';
 
@@ -91,11 +91,14 @@ test('a global dry run says what it would do and changes nothing', () => {
 test('project, unproject and vendor dry runs report planned work only', () => {
   const t = fixture();
   try {
+    const excludeFile = path.join(t.repo, '.git/info/exclude');
+    const state = () => [existsSync(excludeFile) ? readFileSync(excludeFile, 'utf8') : '', readdirSync(t.repo).sort().join(' ')];
+    const before = state();
     const project = install(t.base, 'project', t.repo, 'work', '--dry-run');
     assert.equal(project.status, 0, project.stdout + project.stderr);
     assert.match(project.stdout, /would git-exclude \/harness\/scripts\/land\.sh/);
     assert.doesNotMatch(project.stdout, /^\s+(linked|git-excluded)\b/m);
-    assert.ok(!existsSync(path.join(t.repo, 'harness')), 'a project dry run wrote into the repo');
+    assert.deepEqual(state(), before, 'a project dry run changed the repo or its exclude file');
 
     assert.equal(install(t.base, 'project', t.repo, 'work').status, 0);
     const un = install(t.base, 'unproject', t.repo, '--dry-run');
@@ -121,11 +124,19 @@ test('unproject leaves a folder alone when the folder itself is a link out of th
     const g = install(t.base, 'global');
     assert.equal(g.status, 0, g.stdout + g.stderr);
     const globalAgents = path.join(g.home, '.config/opencode/agents');
+    const kept = () => isLinkTo(path.join(globalAgents, 'reviewer.md'), path.join(ROOT, '.opencode/agents/reviewer.md'));
+    // The agents folder itself is a link
     mkdirSync(path.join(t.repo, '.opencode'), { recursive: true });
     symlinkSync(globalAgents, path.join(t.repo, '.opencode/agents'));
-    const un = install(t.base, 'unproject', t.repo);
+    let un = install(t.base, 'unproject', t.repo);
     assert.equal(un.status, 0, un.stdout + un.stderr);
-    assert.ok(isLinkTo(path.join(globalAgents, 'reviewer.md'), path.join(ROOT, '.opencode/agents/reviewer.md')), 'unproject removed a global agent link');
+    assert.ok(kept(), 'unproject removed a global agent link through a linked folder');
+    // Its parent is a link
+    rmSync(path.join(t.repo, '.opencode'), { recursive: true });
+    symlinkSync(path.join(g.home, '.config/opencode'), path.join(t.repo, '.opencode'));
+    un = install(t.base, 'unproject', t.repo);
+    assert.equal(un.status, 0, un.stdout + un.stderr);
+    assert.ok(kept(), 'unproject removed a global agent link through a linked parent folder');
   } finally {
     t.cleanup();
   }

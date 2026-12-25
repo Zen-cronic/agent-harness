@@ -240,8 +240,9 @@ cmd_unproject() {
   local d l
   for d in "$root/.agents/skills" "$root/.claude/skills" "$root/.claude/agents" "$root/.codex/agents" "$root/.opencode/agents" "$root/harness/workflows" "$root/harness/scripts"; do
     [ -d "$d" ] || continue
-    # A folder that is itself a link leads out of the repo, for example to a tool's global folder: leave it alone
-    [ -L "$d" ] && continue
+    # A folder that is a link, or sits under one, can lead out of the repo, for example to a
+    # tool's global folder. Only clear folders that really are inside the repo.
+    case "$(cd "$d" && pwd -P)/" in "$root"/*) ;; *) continue ;; esac
     for l in "$d"/*; do
       [ -L "$l" ] || continue
       case "$(readlink "$l")" in "$REPO"/*) run rm "$l"; say "  $(did "removed" "would remove") $(tilde "$l")";; esac

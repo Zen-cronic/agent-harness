@@ -146,7 +146,9 @@ test('asks before a recursive delete outside temp folders, allows build folders 
   const tilde = env => runHook('ship-gate.mjs', { tool_name: 'Bash', cwd: f.repo, tool_input: { command: 'rm -rf ~/projects/old' } }, f, [], env);
   const home = tilde({ HOME: '/home/user', TMPDIR: '/tmp' });
   assert.ok(asked(home), `rm -rf ~/projects/old should ask; got ${home.status} ${home.stdout} ${home.stderr}`);
-  assert.equal(tilde({ HOME: '/tmp/home', TMPDIR: '/tmp' }).stdout, '', 'a home folder inside /tmp is scratch');
+  const scratch = tilde({ HOME: '/tmp/home', TMPDIR: '/tmp' });
+  assert.equal(scratch.status, 0, `a home folder inside /tmp is scratch; got ${scratch.status} ${scratch.stderr}`);
+  assert.equal(scratch.stdout, '', 'a home folder inside /tmp is scratch');
   assert.ok(asked(bash(f, 'rm -rf "$TARGET"')));
   assert.ok(asked(bash(f, 'rm -rf *')));
   assert.equal(bash(f, 'rm -rf node_modules dist .next').stdout, '');
