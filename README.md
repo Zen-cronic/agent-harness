@@ -12,10 +12,12 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 
 ## Install
 
+Needs git, bash and Node 20 or later. Nothing to `npm install`: the hooks, scripts and tests use only Node's standard library. Optional: the Codex CLI for `scripts/review.sh`, gitleaks for the secret scan, and ShellCheck, Python 3 and Docker for `npm run ci`.
+
 ```sh
 git clone https://github.com/Zen-cronic/agent-harness.git
 cd agent-harness
-./install.sh global --dry-run     # see what it would link
+./install.sh global --dry-run     # see what it would link; changes nothing
 ./install.sh global               # link skills and agents for every tool
 ./install.sh status
 ```
@@ -24,7 +26,9 @@ cd agent-harness
 |---|---|---|
 | Claude Code | `~/.claude/skills` | `~/.claude/agents/*.md` |
 | Codex | `~/.agents/skills` | `~/.codex/agents/*.toml` |
-| OpenCode | `~/.claude/skills`, `~/.agents/skills` | |
+| OpenCode | `~/.claude/skills`, `~/.agents/skills` | `~/.config/opencode/agents/*.md` |
+
+`global` links skills and agents only. The hooks (the commit gate and the rest) run only once they are registered: by hand as shown under [Hooks](#hooks), or for one repo with `./install.sh vendor <repo-path>`, which copies the harness in and registers the hooks in that repo's `.claude/settings.json`.
 
 Notes on behaviour specific to one tool, such as Claude Code's session-wide plan mode, are in [tools/](tools/README.md).
 
@@ -72,6 +76,41 @@ To commit the harness with a project, so a clone of that repo contains it (a tak
 It copies real files, never links: the profile's skills into `.claude/skills` (and `.agents/skills` with `--codex`), its agents into `.claude/agents`, `AGENTS.md` and `CLAUDE.md`, the hooks, `compose-check.sh`, `recovery-timing.mjs`, `check-clean.sh`, `review.sh`, `land.sh`, `new-worktree.sh`, `check-doc-links.mjs` and the profile's workflows into `harness/`, a `.claude/settings.json` that registers the hooks by `$CLAUDE_PROJECT_DIR` paths, a repo-local `.agent-harness.json` with the check commands, and `harness/HARNESS_VERSION` with the commit they came from (from git, or `--commit <sha>` when copying from an archive). It writes nothing if any of those already exist (`--force` replaces them), never writes outside the repo, and never copies app files: Dockerfiles, compose files and app code are written for each project. The `timed` profile (`profiles/timed.txt`) picks the skills for a timed build scored from the repo, sets a 180-second test timeout, starts the compose stack before each test run (`test_setup`), lets a commit of only `tests/` and `docs/TRACE.md` through while those tests fail (`test_paths`), and starts `compose-check` without a `.env`.
 
 Or copy only `AGENTS.md` (and `CLAUDE.md`, which points to it) into a project to give it the same rules.
+
+## Try the four blind checks in one repo
+
+The core of the harness is four checks. Each is blind to something the builder knows, so "done" is never only the builder's word:
+
+| Check | Blind to | Lives in |
+|---|---|---|
+| A test writer | The implementation: it gets the spec and the interface, nothing else | `agents/test-writer.md` |
+| A commit gate | The agent's own report: it runs `commands.test` itself | `hooks/ship-gate.mjs` |
+| A reviewer on a second model | The conversation that produced the change | `scripts/review.sh`, `agents/reviewer.md` |
+| A landing script | Each builder's own view: it rebases on everyone's work and runs every test file | `scripts/land.sh` |
+
+To watch each one fire, copy the harness into a small repo of your own that has a spec and a test command. The copy registers the hooks for Claude Code in that repo's `.claude/settings.json`:
+
+```sh
+./install.sh vendor <repo-path> --dry-run
+./install.sh vendor <repo-path>
+```
+
+Then, inside that repo:
+
+1. Set `commands.test` in `.agent-harness.json` and keep its `land` block (the header of `harness/scripts/land.sh` lists the keys). Add `.env` to `.gitignore`, which `new-worktree.sh` requires, and commit.
+2. **Test writer.** In Claude Code, ask for the `test-writer` agent and give it the spec path, the signatures it may call and the test folder. It may not open the implementation.
+3. **Commit gate.** With a test failing, ask the agent to commit: the commit is blocked and the failing test's output is the reason. To see it without an agent, send the hook the message Claude Code sends before a tool runs:
+
+   ```sh
+   printf '{"tool_name":"Bash","cwd":"%s","tool_input":{"command":"git commit -m wip"}}' "$PWD" \
+     | node harness/hooks/ship-gate.mjs; echo "exit $?"
+   ```
+
+   Exit 2 with a reason means blocked, exit 0 means allowed. An edit that adds `|| true` to the test script, `git commit --no-verify`, and any edit to `.agent-harness.json` or a hook are refused the same way.
+4. **Second-model review.** With the Codex CLI signed in, run `harness/scripts/review.sh main` on a branch. The reviewer reads the diff and the repo in a read-only sandbox, and the report path is printed last.
+5. **Landing.** Run `harness/scripts/land.sh --baseline` on `main`, make a worktree with `harness/scripts/new-worktree.sh <name> <port>`, commit a change there and run `harness/scripts/land.sh` from the worktree. A branch that turns a test file red that is green on `main` is refused, even when its own tests pass.
+
+What the gate does not stop: a shell command that deletes a failing test, or an edit that skips one. The builder agent's instructions forbid both and the review reads the diff, but no hook blocks them.
 
 ## Settings
 
@@ -218,7 +257,7 @@ One written spec, a requirement change partway through, and scoring on hidden te
 
 ## Agents
 
-Each agent is written once in `agents/<name>.md` and rendered by `node scripts/sync-agents.mjs` into `.claude/agents/<name>.md` (Claude Code subagent) and `.codex/agents/<name>.toml` (Codex custom agent). The rules an agent needs (the AGENTS.md hard rules, or `skills/designer/hard-rules.md`) are copied into its body. `node scripts/sync-agents.mjs --check` fails when a generated file is stale.
+Each agent is written once in `agents/<name>.md` and rendered by `node scripts/sync-agents.mjs` into `.claude/agents/<name>.md` (Claude Code subagent), `.codex/agents/<name>.toml` (Codex custom agent) and `.opencode/agents/<name>.md` (OpenCode subagent). The rules an agent needs (the AGENTS.md hard rules, or `skills/designer/hard-rules.md`) are copied into its body. `node scripts/sync-agents.mjs --check` fails when a generated file is stale.
 
 | Agent | Sees | Returns |
 |---|---|---|
