@@ -12,7 +12,7 @@ A full-stack developer's daily setup for coding agents in TypeScript and Python,
 
 ## Install
 
-Needs git, bash and Node 20 or later. Nothing to `npm install`: the hooks, scripts and tests use only Node's standard library. Optional: the Codex CLI for `scripts/review.sh`, gitleaks for the secret scan, and ShellCheck, Python 3 and Docker for `npm run ci`.
+Needs git, bash and Node 20 or later (CI runs on Node 22). Nothing to `npm install`: the hooks and scripts use only Node's standard library. `npm test` also needs Python 3, `scripts/check-clean.sh` needs Perl, and the landing script's default test runner uses `node --test --test-force-exit`, which needs Node 20.14 or later. Optional: the Codex CLI for `scripts/review.sh`, gitleaks for the secret scan, and ShellCheck and Docker for `npm run ci`.
 
 ```sh
 git clone https://github.com/Zen-cronic/agent-harness.git
@@ -36,7 +36,7 @@ Links point into this clone, so `git pull` updates every tool. Hooks are registe
 
 `profiles/global.txt` lists what `global` links: one skill name per line, and `agent:<name>` lines for the agents (every agent when it names none). `./install.sh list [profile]` prints the skills and agents a profile links, one `skill <name>` or `agent <file>` per line.
 
-For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the profile's agents into `.claude/agents` and `.codex/agents`, the workflows and scripts it names (`workflow:<name>`, `script:<file>`) into `harness/workflows/` and `harness/scripts/`, and hides every link with `.git/info/exclude`, so nothing is committed. A skill or agent already linked globally from this clone is skipped, so no tool sees it twice. `./install.sh unproject <repo-path>` removes the links.
+For one project only: `./install.sh project <repo-path> [profile]` links the skills in `profiles/<profile>.txt` into the repo's `.claude/skills` and `.agents/skills`, the profile's agents into `.claude/agents`, `.codex/agents` and `.opencode/agents`, the workflows and scripts it names (`workflow:<name>`, `script:<file>`) into `harness/workflows/` and `harness/scripts/`, and hides every link with `.git/info/exclude`, so nothing is committed. A skill or agent already linked globally from this clone is skipped, so no tool sees it twice. `./install.sh unproject <repo-path>` removes the links.
 
 ### A work repo
 
@@ -83,10 +83,10 @@ The core of the harness is four checks. Each is blind to something the builder k
 
 | Check | Blind to | Lives in |
 |---|---|---|
-| A test writer | The implementation: it gets the spec and the interface, nothing else | `agents/test-writer.md` |
+| A test writer | The implementation: it works from the spec and the interface, and may not open the code under test | `agents/test-writer.md` |
 | A commit gate | The agent's own report: it runs `commands.test` itself | `hooks/ship-gate.mjs` |
 | A reviewer on a second model | The conversation that produced the change | `scripts/review.sh`, `agents/reviewer.md` |
-| A landing script | Each builder's own view: it rebases on everyone's work and runs every test file | `scripts/land.sh` |
+| A landing script | Each builder's own view: it rebases the branch on everyone's work and runs every test file | `scripts/land.sh` |
 
 To watch each one fire, copy the harness into a small repo of your own that has a spec and a test command. The copy registers the hooks for Claude Code in that repo's `.claude/settings.json`:
 
@@ -97,18 +97,18 @@ To watch each one fire, copy the harness into a small repo of your own that has 
 
 Then, inside that repo:
 
-1. Set `commands.test` in `.agent-harness.json` and keep its `land` block (the header of `harness/scripts/land.sh` lists the keys). Add `.env` to `.gitignore`, which `new-worktree.sh` requires, and commit.
-2. **Test writer.** In Claude Code, ask for the `test-writer` agent and give it the spec path, the signatures it may call and the test folder. It may not open the implementation.
-3. **Commit gate.** With a test failing, ask the agent to commit: the commit is blocked and the failing test's output is the reason. To see it without an agent, send the hook the message Claude Code sends before a tool runs:
+1. Set `commands.test` in `.agent-harness.json` and keep its `land` block. The landing script finds and runs test files on its own: by default every `*.test.*` file under `tests/`, each with `node --test`. For another runner or layout set `land.list_tests` and `land.run_test` (the header of `harness/scripts/land.sh` lists the keys). Add `.env` to `.gitignore`, which `new-worktree.sh` requires, and commit.
+2. **Test writer.** In Claude Code, ask for the `test-writer` agent and give it the spec path, the signatures it may call and the test folder. It may read the existing tests and the test setup, never the implementation.
+3. **Commit gate.** With a test failing and a change to the code staged, ask the agent to commit: the commit is blocked and the failing test's output is the reason. A commit whose staged files all sit under `commands.test_paths` is let through, so tests written first can be committed while they fail. To see the gate without an agent, send the hook the message Claude Code sends before a tool runs:
 
    ```sh
    printf '{"tool_name":"Bash","cwd":"%s","tool_input":{"command":"git commit -m wip"}}' "$PWD" \
      | node harness/hooks/ship-gate.mjs; echo "exit $?"
    ```
 
-   Exit 2 with a reason means blocked, exit 0 means allowed. An edit that adds `|| true` to the test script, `git commit --no-verify`, and any edit to `.agent-harness.json` or a hook are refused the same way.
-4. **Second-model review.** With the Codex CLI signed in, run `harness/scripts/review.sh main` on a branch. The reviewer reads the diff and the repo in a read-only sandbox, and the report path is printed last.
-5. **Landing.** Run `harness/scripts/land.sh --baseline` on `main`, make a worktree with `harness/scripts/new-worktree.sh <name> <port>`, commit a change there and run `harness/scripts/land.sh` from the worktree. A branch that turns a test file red that is green on `main` is refused, even when its own tests pass.
+   Exit 2 with a reason means blocked, exit 0 means allowed. An edit that adds `|| true` to the test script, `git commit --no-verify`, and any edit to `.agent-harness.json` or to the gate's own files (`ship-gate.mjs`, `guards.mjs`, `done-check.mjs`, `lib.mjs`) are refused the same way.
+4. **Second-model review.** With the Codex CLI signed in, run `harness/scripts/review.sh main` on a branch that has at least one commit `main` does not. The reviewer reads the diff and the repo in a read-only sandbox, and the report path is printed last.
+5. **Landing.** Run `harness/scripts/land.sh --baseline` on `main` and check that it reports more than zero test files. Make a worktree with `harness/scripts/new-worktree.sh <name> <port>`, commit a change there and run `harness/scripts/land.sh --check` from the worktree: it rebases and tests, and lands nothing. A branch is refused when a test file that is green on `main`, and that the branch did not change, turns red, even when the branch's own tests pass. Without `--check` a branch that passes is fast-forwarded onto `main`, `main` is pushed to `origin` when the repo has one, and a review of the landed range starts unless `land.review` is `false`.
 
 What the gate does not stop: a shell command that deletes a failing test, or an edit that skips one. The builder agent's instructions forbid both and the review reads the diff, but no hook blocks them.
 
