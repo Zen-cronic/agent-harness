@@ -1,6 +1,7 @@
 # Skills linked into ~/.agents/skills and ~/.claude/skills by ./install.sh global.
 # One name per line; "*" means every skill in skills/.
-# "agent:<name>" lines pick the agents linked into ~/.claude/agents and ~/.codex/agents (all when none).
+# "agent:<name>" lines pick the agents linked into ~/.claude/agents, ~/.codex/agents and
+# ~/.config/opencode/agents (all when none).
 attempts-log
 change-request
 commit-split

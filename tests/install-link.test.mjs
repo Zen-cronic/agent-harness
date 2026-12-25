@@ -38,6 +38,23 @@ test('global links the profile skills and only the agents it names', () => {
   }
 });
 
+test('a global dry run says what it would do and changes nothing', () => {
+  const t = fixture();
+  try {
+    const r = install(t.base, 'global', '--dry-run');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /would link ~\/\.claude\/skills\/commit-split/);
+    assert.doesNotMatch(r.stdout, /^\s+(linked|relink|backed up|removed)\b/m, 'a dry run reported a change as done');
+    assert.match(r.stdout, /Dry run: nothing was changed\./);
+    assert.ok(!existsSync(path.join(r.home, '.claude')) && !existsSync(path.join(r.home, '.agents')), 'a dry run created folders');
+    const real = install(t.base, 'global');
+    assert.match(real.stdout, /^\s+linked\s+~\/\.claude\/skills\/commit-split$/m);
+    assert.match(real.stdout, /The hooks are not: register them by hand/);
+  } finally {
+    t.cleanup();
+  }
+});
+
 test('list prints what a profile links, and agrees with global', () => {
   const t = fixture();
   try {
@@ -61,7 +78,7 @@ test('project work links skills, agents, workflows and scripts, hidden from git'
     const r = install(t.base, 'project', t.repo, 'work');
     assert.equal(r.status, 0, r.stdout + r.stderr);
     for (const rel of ['.agents/skills/spec-to-tests', '.claude/skills/review-lgtm', '.claude/agents/test-writer.md',
-      '.codex/agents/reviewer.toml', 'harness/workflows/feature-to-merge.md', 'harness/workflows/review-after-change.md',
+      '.codex/agents/reviewer.toml', '.opencode/agents/test-writer.md', 'harness/workflows/feature-to-merge.md', 'harness/workflows/review-after-change.md',
       'harness/scripts/land.sh', 'harness/scripts/new-worktree.sh', 'harness/scripts/review.sh']) {
       assert.ok(lstatSync(path.join(t.repo, rel), { throwIfNoEntry: false })?.isSymbolicLink(), `${rel} is not linked`);
     }
@@ -73,8 +90,8 @@ test('project work links skills, agents, workflows and scripts, hidden from git'
 
     const un = install(t.base, 'unproject', t.repo);
     assert.equal(un.status, 0, un.stdout + un.stderr);
-    for (const rel of ['harness/scripts/land.sh', 'harness/workflows/feature-to-merge.md', '.claude/agents/test-writer.md']) {
-      assert.ok(!existsSync(path.join(t.repo, rel)), `${rel} was not removed`);
+    for (const rel of ['harness/scripts/land.sh', 'harness/workflows/feature-to-merge.md', '.claude/agents/test-writer.md', '.opencode/agents/test-writer.md']) {
+      assert.ok(!lstatSync(path.join(t.repo, rel), { throwIfNoEntry: false }), `${rel} was not removed`);
     }
   } finally {
     t.cleanup();
@@ -91,6 +108,9 @@ test('project skips skills and agents already linked globally, so no tool sees t
     assert.match(r.stdout, /agent reviewer\.md: skipped, already installed globally/);
     assert.ok(!existsSync(path.join(t.repo, '.claude/skills/review-lgtm')));
     assert.ok(!existsSync(path.join(t.repo, '.claude/agents/reviewer.md')));
+    // OpenCode keeps global agents in ~/.config/opencode/agents, not ~/.opencode/agents
+    assert.ok(isLinkTo(path.join(r.home, '.config/opencode/agents/reviewer.md'), path.join(ROOT, '.opencode/agents/reviewer.md')), 'reviewer not linked for OpenCode');
+    assert.ok(!lstatSync(path.join(t.repo, '.opencode/agents/reviewer.md'), { throwIfNoEntry: false }), 'an OpenCode agent linked globally was linked again in the project');
     assert.ok(existsSync(path.join(t.repo, 'harness/scripts/land.sh')), 'scripts are still linked');
   } finally {
     t.cleanup();

@@ -4,13 +4,13 @@
 #   ./install.sh global [--dry-run]
 #       Link every skill named in profiles/global.txt into ~/.agents/skills (Codex,
 #       OpenCode) and ~/.claude/skills (Claude Code, OpenCode), and the rendered agents it
-#       names ("agent:<name>", every agent when it names none) into ~/.claude/agents and
-#       ~/.codex/agents. Removes duplicate skill copies from
+#       names ("agent:<name>", every agent when it names none) into ~/.claude/agents,
+#       ~/.codex/agents and ~/.config/opencode/agents. Removes duplicate skill copies from
 #       ~/.codex/skills, which Codex also scans.
 #   ./install.sh project <repo-path> [profile] [--dry-run]
 #       Link the skills named in profiles/<profile>.txt (default: global) into
 #       <repo-path>/.agents/skills and <repo-path>/.claude/skills, the profile's agents into
-#       <repo-path>/.claude/agents and <repo-path>/.codex/agents, and the workflows and
+#       <repo-path>/.claude/agents, <repo-path>/.codex/agents and <repo-path>/.opencode/agents, and the workflows and
 #       scripts it names ("workflow:<name>", "script:<file>") into <repo-path>/harness/.
 #       Hides every link from git with .git/info/exclude. Skips a skill or agent already
 #       installed globally from here.
@@ -51,6 +51,8 @@ CODEX=0
 say() { printf '%s\n' "$*"; }
 run() { if [ "$DRY" = 1 ]; then say "  would: $*"; else "$@"; fi; }
 tilde() { case "$1" in "$HOME"*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
+# did <done> <would>: the word for an action, so a dry run never reports a change it did not make.
+did() { if [ "$DRY" = 1 ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 
 # Print the skill names in a profile file: one per line, # comments, "*" means all.
 names_in() {
@@ -119,7 +121,7 @@ backup() {
   local path="$1" tag="$2"
   run mkdir -p "$BACKUP/$tag"
   run mv "$path" "$BACKUP/$tag/"
-  say "  backed up $(tilde "$path") -> $(tilde "$BACKUP/$tag")/"
+  say "  $(did "backed up" "would back up") $(tilde "$path") -> $(tilde "$BACKUP/$tag")/"
 }
 
 # Link <src> at <dir>/<name>.
@@ -131,25 +133,25 @@ link_one() {
     local old; old="$(readlink "$dest")"
     if [ "$old" = "$src" ]; then say "  ok      $(tilde "$dest")"; return; fi
     run rm "$dest"
-    say "  relink  $(tilde "$dest") (was -> $(tilde "$old"))"
+    say "  $(did "relink " "would relink") $(tilde "$dest") (was -> $(tilde "$old"))"
   elif [ -e "$dest" ]; then
     backup "$dest" "$tag"
   fi
   run ln -s "$src" "$dest"
-  say "  linked  $(tilde "$dest")"
+  say "  $(did "linked " "would link") $(tilde "$dest")"
 }
 
 drop_codex_dup() {
   local dest="$HOME/.codex/skills/$1"
   if [ -L "$dest" ]; then
-    run rm "$dest"; say "  removed duplicate link $(tilde "$dest")"
+    run rm "$dest"; say "  $(did "removed" "would remove") duplicate link $(tilde "$dest")"
   elif [ -e "$dest" ]; then
     backup "$dest" codex-skills
   fi
 }
 
 is_global() { [ "$(readlink "$HOME/.agents/skills/$1" 2>/dev/null)" = "$SKILLS/$1" ]; }
-is_global_agent() { [ "$(readlink "$HOME/.$2/agents/$(basename "$1")" 2>/dev/null)" = "$1" ]; }
+is_global_agent() { [ "$(readlink "$(agent_dir "$2")/$(basename "$1")" 2>/dev/null)" = "$1" ]; }
 
 cmd_global() {
   say "Installing global skills and agents from $(tilde "$REPO")$([ "$DRY" = 1 ] && printf ' (dry run)')"
@@ -165,6 +167,12 @@ cmd_global() {
     say "agent $name"
     link_one "$src" "$(agent_dir "$tool")" "$name" "$tool-agents"
   done < <(agent_files "$REPO/profiles/global.txt")
+  if [ "$DRY" = 1 ]; then
+    say "Dry run: nothing was changed. Run ./install.sh global to make these links."
+  else
+    say "Done. Skills and agents are linked. The hooks are not: register them by hand (README, \"Hooks\"),"
+    say "or copy the harness into one repo with its hooks registered: ./install.sh vendor <repo-path>."
+  fi
 }
 
 project_dirs() {
@@ -230,7 +238,7 @@ cmd_unproject() {
   local root="${1:?usage: install.sh unproject <repo-path>}"
   root="$(cd "$root" && pwd -P)"
   local d l
-  for d in "$root/.agents/skills" "$root/.claude/skills" "$root/.claude/agents" "$root/.codex/agents" "$root/harness/workflows" "$root/harness/scripts"; do
+  for d in "$root/.agents/skills" "$root/.claude/skills" "$root/.claude/agents" "$root/.codex/agents" "$root/.opencode/agents" "$root/harness/workflows" "$root/harness/scripts"; do
     [ -d "$d" ] || continue
     for l in "$d"/*; do
       [ -L "$l" ] || continue
