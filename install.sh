@@ -194,7 +194,7 @@ exclude_line() {
   local excl="$1" rel="$2"
   if ! grep -qxF "/$rel" "$excl" 2>/dev/null; then
     if [ "$DRY" = 1 ]; then say "  would: add /$rel to .git/info/exclude"; else printf '/%s\n' "$rel" >> "$excl"; fi
-    say "  git-excluded /$rel"
+    say "  $(did "git-excluded" "would git-exclude") /$rel"
   fi
 }
 
@@ -240,9 +240,11 @@ cmd_unproject() {
   local d l
   for d in "$root/.agents/skills" "$root/.claude/skills" "$root/.claude/agents" "$root/.codex/agents" "$root/.opencode/agents" "$root/harness/workflows" "$root/harness/scripts"; do
     [ -d "$d" ] || continue
+    # A folder that is itself a link leads out of the repo, for example to a tool's global folder: leave it alone
+    [ -L "$d" ] && continue
     for l in "$d"/*; do
       [ -L "$l" ] || continue
-      case "$(readlink "$l")" in "$REPO"/*) run rm "$l"; say "  removed $(tilde "$l")";; esac
+      case "$(readlink "$l")" in "$REPO"/*) run rm "$l"; say "  $(did "removed" "would remove") $(tilde "$l")";; esac
     done
   done
   say "The lines in .git/info/exclude stay; they are harmless."
@@ -361,6 +363,10 @@ cmd_vendor() {
     [ -z "$links" ] || say "warning: symlinks were copied, which a clone may not resolve: $links" >&2
     ignored="$(for p in "${plan[@]}"; do printf '%s\n' "${p#*|}"; done | git -C "$root" check-ignore --stdin 2>/dev/null)" || true
     [ -z "$ignored" ] || { say "warning: git ignores these, so they would not be committed:" >&2; say "$ignored" | sed 's/^/  /' >&2; }
+  fi
+  if [ "$DRY" = 1 ]; then
+    say "Dry run: nothing was written. Run again without --dry-run to copy these files."
+    return
   fi
   say "Done. Review, then commit: git -C $(tilde "$root") add -A && git -C $(tilde "$root") commit -m \"chore(harness): add the agent harness\""
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, fixture, sh } from './helpers.mjs';
 
@@ -38,18 +38,94 @@ test('global links the profile skills and only the agents it names', () => {
   }
 });
 
+// Every path under a folder with what it is (a link's target, or "dir" or "file"), to compare before and after
+function listing(dir) {
+  const out = [];
+  const walk = d => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isSymbolicLink()) out.push(`${p} -> ${readlinkSync(p)}`);
+      else if (e.isDirectory()) { out.push(`${p} dir`); walk(p); }
+      else out.push(`${p} file`);
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out.sort();
+}
+
 test('a global dry run says what it would do and changes nothing', () => {
   const t = fixture();
   try {
     const r = install(t.base, 'global', '--dry-run');
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /would link ~\/\.claude\/skills\/commit-split/);
+    assert.match(r.stdout, /would link ~\/\.config\/opencode\/agents\/reviewer\.md/);
     assert.doesNotMatch(r.stdout, /^\s+(linked|relink|backed up|removed)\b/m, 'a dry run reported a change as done');
     assert.match(r.stdout, /Dry run: nothing was changed\./);
-    assert.ok(!existsSync(path.join(r.home, '.claude')) && !existsSync(path.join(r.home, '.agents')), 'a dry run created folders');
+    assert.deepEqual(listing(r.home), [], 'a dry run created something in the home folder');
+
+    // A home that already holds a wrong link, a real folder in the way and a duplicate Codex copy
+    mkdirSync(path.join(r.home, '.claude/skills/pr-brief'), { recursive: true });
+    mkdirSync(path.join(r.home, '.agents/skills'), { recursive: true });
+    symlinkSync('/nowhere/commit-split', path.join(r.home, '.agents/skills/commit-split'));
+    mkdirSync(path.join(r.home, '.codex/skills'), { recursive: true });
+    symlinkSync(path.join(ROOT, 'skills/commit-split'), path.join(r.home, '.codex/skills/commit-split'));
+    const before = listing(r.home);
+    const again = install(t.base, 'global', '--dry-run');
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    assert.match(again.stdout, /would relink ~\/\.agents\/skills\/commit-split/);
+    assert.match(again.stdout, /would back up ~\/\.claude\/skills\/pr-brief/);
+    assert.match(again.stdout, /would remove duplicate link ~\/\.codex\/skills\/commit-split/);
+    assert.doesNotMatch(again.stdout, /^\s+(linked|relink|backed up|removed)\b/m, 'a dry run reported a change as done');
+    assert.deepEqual(listing(r.home), before, 'a dry run changed the home folder');
+
     const real = install(t.base, 'global');
+    assert.equal(real.status, 0, real.stdout + real.stderr);
     assert.match(real.stdout, /^\s+linked\s+~\/\.claude\/skills\/commit-split$/m);
     assert.match(real.stdout, /The hooks are not: register them by hand/);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('project, unproject and vendor dry runs report planned work only', () => {
+  const t = fixture();
+  try {
+    const project = install(t.base, 'project', t.repo, 'work', '--dry-run');
+    assert.equal(project.status, 0, project.stdout + project.stderr);
+    assert.match(project.stdout, /would git-exclude \/harness\/scripts\/land\.sh/);
+    assert.doesNotMatch(project.stdout, /^\s+(linked|git-excluded)\b/m);
+    assert.ok(!existsSync(path.join(t.repo, 'harness')), 'a project dry run wrote into the repo');
+
+    assert.equal(install(t.base, 'project', t.repo, 'work').status, 0);
+    const un = install(t.base, 'unproject', t.repo, '--dry-run');
+    assert.equal(un.status, 0, un.stdout + un.stderr);
+    assert.match(un.stdout, /would remove .*harness\/scripts\/land\.sh/);
+    assert.doesNotMatch(un.stdout, /^\s+removed\b/m);
+    assert.ok(lstatSync(path.join(t.repo, 'harness/scripts/land.sh')).isSymbolicLink(), 'an unproject dry run removed a link');
+    assert.equal(install(t.base, 'unproject', t.repo).status, 0);
+
+    const vendor = install(t.base, 'vendor', t.repo, '--dry-run');
+    assert.equal(vendor.status, 0, vendor.stdout + vendor.stderr);
+    assert.match(vendor.stdout, /Dry run: nothing was written\./);
+    assert.doesNotMatch(vendor.stdout, /Done\. Review, then commit/);
+    assert.ok(!existsSync(path.join(t.repo, 'AGENTS.md')), 'a vendor dry run wrote into the repo');
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('unproject leaves a folder alone when the folder itself is a link out of the repo', () => {
+  const t = fixture();
+  try {
+    const g = install(t.base, 'global');
+    assert.equal(g.status, 0, g.stdout + g.stderr);
+    const globalAgents = path.join(g.home, '.config/opencode/agents');
+    mkdirSync(path.join(t.repo, '.opencode'), { recursive: true });
+    symlinkSync(globalAgents, path.join(t.repo, '.opencode/agents'));
+    const un = install(t.base, 'unproject', t.repo);
+    assert.equal(un.status, 0, un.stdout + un.stderr);
+    assert.ok(isLinkTo(path.join(globalAgents, 'reviewer.md'), path.join(ROOT, '.opencode/agents/reviewer.md')), 'unproject removed a global agent link');
   } finally {
     t.cleanup();
   }
