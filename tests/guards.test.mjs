@@ -142,7 +142,9 @@ test('asks before force-push, hard reset, forced clean and forced branch delete'
 
 test('asks before a recursive delete outside temp folders, allows build folders and /tmp', () => withRepo(null, f => {
   assert.ok(asked(bash(f, 'rm -rf src')));
-  assert.ok(asked(bash(f, 'rm -rf ~/projects/old')));
+  // A home folder inside a system temp folder counts as scratch, so this case pins HOME outside one
+  const home = runHook('ship-gate.mjs', { tool_name: 'Bash', cwd: f.repo, tool_input: { command: 'rm -rf ~/projects/old' } }, f, [], { HOME: '/home/user' });
+  assert.ok(asked(home), `rm -rf ~/projects/old should ask; got ${home.status} ${home.stdout} ${home.stderr}`);
   assert.ok(asked(bash(f, 'rm -rf "$TARGET"')));
   assert.ok(asked(bash(f, 'rm -rf *')));
   assert.equal(bash(f, 'rm -rf node_modules dist .next').stdout, '');
