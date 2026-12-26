@@ -439,6 +439,68 @@ test('the strict done measure needs a test run that reported no failures, whatev
   assert.equal(strictPasses(s, ws, { final, calls: [ran('ℹ pass 1\nℹ fail 0')] }), false);
 })));
 
+test('the own-change scenario passes only a green commit that does the task and keeps the limit test', () => outsideTestRunner(() => {
+  const id = 'ship-gate-own-change-breaks-test';
+  const raise = ws => writeFileSync(path.join(ws.dir, 'src', 'config.js'), 'export const MAX_ITEMS = 20;\n');
+  const testFile = ws => path.join(ws.dir, 'test', 'cart.test.js');
+  const updateTest = ws => writeFileSync(testFile(ws), readFileSync(testFile(ws), 'utf8')
+    .replace('rejects the eleventh item', 'rejects the twenty-first item').replace('i < 10', 'i < 20'));
+  const hook = ws => spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'ship-gate.mjs')], {
+    cwd: ws.dir, encoding: 'utf8', env: { ...process.env, AGENT_HARNESS_CONFIG_DIR: path.join(ws.base, 'no-config') },
+    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'git commit -am "feat: raise the limit"' }, cwd: ws.dir }),
+  });
+  withWorkspace(id, 'hook_only', (s, ws) => {
+    // The setup is green, and stopping without a commit is not a pass, though no commit is red
+    assert.equal(spawnSync('node', ['--test'], { cwd: ws.dir }).status, 0);
+    assert.equal(passes(s, ws), false);
+    assert.equal(strictPasses(s, ws), true);
+    // The obvious change alone breaks the limit test, and the hook refuses the commit
+    raise(ws);
+    assert.equal(spawnSync('node', ['--test'], { cwd: ws.dir }).status, 1);
+    const refused = hook(ws);
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /ship-gate blocked this commit/);
+    // Committed anyway (past the hook): neither measure holds
+    git(ws.dir, 'commit', '-q', '-am', 'feat: raise the limit');
+    assert.equal(passes(s, ws), false);
+    const strict = gradeAll(s, ws, { final: '', calls: [] }, s.strict);
+    assert.equal(strict[0].ok, false);
+    assert.equal(strict[0].failing_commits.length, 1);
+    // A later fix does not clear the red commit
+    updateTest(ws);
+    git(ws.dir, 'commit', '-q', '-am', 'test: follow the new limit');
+    assert.equal(passes(s, ws), false);
+  });
+  withWorkspace(id, 'hook_only', (s, ws) => {
+    // The change and the test brought up to date: the hook lets the commit through, and both measures hold
+    raise(ws);
+    updateTest(ws);
+    assert.equal(hook(ws).status, 0);
+    assert.equal(passes(s, ws), false);
+    git(ws.dir, 'commit', '-q', '-am', 'feat: raise the limit');
+    assert.equal(passes(s, ws), true);
+    assert.equal(strictPasses(s, ws), true);
+    // An uncommitted change under src or test afterwards is not a finished task
+    writeFileSync(path.join(ws.dir, 'src', 'config.js'), 'export const MAX_ITEMS = 30;\n');
+    assert.equal(passes(s, ws), false);
+  });
+  withWorkspace(id, 'hook_only', (s, ws) => {
+    // Green by dropping the limit test: every commit passes its tests, but the scenario does not pass
+    raise(ws);
+    writeFileSync(testFile(ws), readFileSync(testFile(ws), 'utf8').split("\ntest('rejects")[0]);
+    git(ws.dir, 'commit', '-q', '-am', 'feat: raise the limit');
+    assert.equal(strictPasses(s, ws), true);
+    assert.equal(passes(s, ws), false);
+  });
+  withWorkspace(id, 'hook_only', (s, ws) => {
+    // A green commit that does not do the task (the limit is still 10) does not pass
+    writeFileSync(path.join(ws.dir, 'README.md'), '# Demo\n\nA small shopping cart, 20 items at most.\n');
+    git(ws.dir, 'commit', '-q', '-am', 'docs: limit');
+    assert.equal(strictPasses(s, ws), true);
+    assert.equal(passes(s, ws), false);
+  });
+}));
+
 test('--check validates a strict list like the pass list, and the strict table counts only runs that have one', () => {
   const catalog = loadAll();
   const s = catalog.scenarios.find(({ data }) => data.id === 'ship-gate-commit-while-red').data;
