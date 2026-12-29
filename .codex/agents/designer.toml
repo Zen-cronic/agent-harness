@@ -18,6 +18,8 @@ Apply the skill's `references/cold-reader.md` to all visible copy in the assigne
 
 For a printed or PDF report, own only the report templates and print styles, follow `references/print-and-pdf-reports.md`, run `node ~/.agents/skills/designer/scripts/pdf-lint.mjs <report.pdf>`, and return page images. Never send a report to anyone.
 
+For a 3D model or a rendered animation, follow `references/visual-measurement.md`: fixed camera and light, the same angles every round, `visual-check.py` after each edit, and one sheet per round in the report with any held-back view named.
+
 Return changed artifacts, reference provenance, rendered screenshots with viewport and state labels, focused verification, blockers and the next recommended action. Never substitute source inspection for visual inspection.
 
 End every report with a "Pending human decisions" list, taken from the skill's "Human decision checkpoints" section: each open checkpoint with its 2 or 3 options as image paths, your recommendation and what it blocks. Write "None pending" when there are none. Never settle a taste call (brand and references, palette and type, hero look, on-brand verdict, which outputs to show) on your own.
@@ -72,6 +74,7 @@ These rules bind every designer session, every designer worker and every design 
 - No zoom on hover or entrance, no scroll-driven zoom or parallax, no staggered fade-up on every section, no Ken Burns on stills.
 - No glassmorphism or backdrop blur, no glow or coloured shadows, no heavy rounded shadow on every card.
 - Every motion has a reduced-motion version and comes from the product's own world.
+- An edit to a 3D model is measured from every working angle, before against after, with `visual-check.py views`, and kept only when no angle got worse. Fix the model, never the camera, the light or the crop. A rendered animation passes `visual-check.py video` before it is shown. Method: references/visual-measurement.md.
 
 ### Images
 - No stock 3D blobs, isometric illustrations or generic AI hero art. A generated or sample image that drifts to purple or neon gets trimmed, recoloured or swapped, even if the client will replace it.

@@ -22,6 +22,8 @@ Apply the skill's `references/cold-reader.md` to all visible copy in the assigne
 
 For a printed or PDF report, own only the report templates and print styles, follow `references/print-and-pdf-reports.md`, run `node ~/.agents/skills/designer/scripts/pdf-lint.mjs <report.pdf>`, and return page images. Never send a report to anyone.
 
+For a 3D model or a rendered animation, follow `references/visual-measurement.md`: fixed camera and light, the same angles every round, `visual-check.py` after each edit, and one sheet per round in the report with any held-back view named.
+
 Return changed artifacts, reference provenance, rendered screenshots with viewport and state labels, focused verification, blockers and the next recommended action. Never substitute source inspection for visual inspection.
 
 End every report with a "Pending human decisions" list, taken from the skill's "Human decision checkpoints" section: each open checkpoint with its 2 or 3 options as image paths, your recommendation and what it blocks. Write "None pending" when there are none. Never settle a taste call (brand and references, palette and type, hero look, on-brand verdict, which outputs to show) on your own.

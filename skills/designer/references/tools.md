@@ -14,6 +14,7 @@ The core workflow needs reference access, rendered screenshots, image inspection
 | Image inspection | The harness's image-aware file reader | View one image in the intended critic context | Hand the image to a fresh multimodal session. Never score an unseen image |
 | Independent critic | The `design-critic` agent, or another fresh isolated session | It receives only the permitted images and prompt | Sequential fresh sessions. Else `INLINE_DEGRADED`, and do not claim independence |
 | Image generation | The harness's built-in image tool, or an image API such as fal | Authentication, cost, output download, input-image support | Approved existing assets, or a static mock |
+| 3D and video measurement | `scripts/visual-check.py` through `uv` (OpenCV) | `uv --version`. The input needs a fixed camera and a plain or transparent background | `ffmpeg` frame grabs side by side, compared by eye and labelled unmeasured |
 | Figma documents | A Figma integration, only for a Figma task | File access, and whether the task reads designs or edits documents | Browser-based implementation needs no Figma connector |
 | Video generation | A provider API such as fal, plus `ffmpeg` and `ffprobe` locally | The exact model's inputs, price, first and last frame controls, matting | CSS, Canvas or WebGL motion, an approved clip, or a still |
 

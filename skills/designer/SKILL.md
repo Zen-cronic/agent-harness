@@ -57,6 +57,7 @@ These rules bind every designer session, every designer worker and every design 
 - No zoom on hover or entrance, no scroll-driven zoom or parallax, no staggered fade-up on every section, no Ken Burns on stills.
 - No glassmorphism or backdrop blur, no glow or coloured shadows, no heavy rounded shadow on every card.
 - Every motion has a reduced-motion version and comes from the product's own world.
+- An edit to a 3D model is measured from every working angle, before against after, with `visual-check.py views`, and kept only when no angle got worse. Fix the model, never the camera, the light or the crop. A rendered animation passes `visual-check.py video` before it is shown. Method: references/visual-measurement.md.
 
 ### Images
 - No stock 3D blobs, isometric illustrations or generic AI hero art. A generated or sample image that drifts to purple or neon gets trimmed, recoloured or swapped, even if the client will replace it.
@@ -187,6 +188,8 @@ Verify that the critic actually received and inspected the images. A screenshot 
 
 Read [references/media.md](references/media.md) when imagery or motion would strengthen the chosen direction. Consider image generation before defaulting to CSS blobs, gradients or placeholder icons. Generate palette-locked, following [references/generated-art-off-default.md](references/generated-art-off-default.md): hex values through the endpoint's colour settings, an approved style reference, a prompt that describes how it is drawn rather than a mood, then `node <skill>/scripts/art-palette.mjs <image> --palette "<hexes>"` must pass before the image reaches a sheet. Use video generation only for an animation or transition whose value is clear. Every media choice needs a static and reduced-motion version, a performance treatment and a browser check. Omit media that adds nothing.
 
+**3D models and rendered animation are measured, not eyeballed.** Read [references/visual-measurement.md](references/visual-measurement.md) before the first model edit. Fix the camera, lens, size and light, render the same angles every round, and run `uv run --script <skill>/scripts/visual-check.py views --ref <dir> --before <dir> --after <dir> --holdout <names> --out <dir>`. Read its one sheet, not every render. For an animation or a loop, run `visual-check.py video <file> [--loop] --out <dir>`. A finding is a place to look. Fix it or say why it is meant.
+
 An architecture diagram uses the official logo or icon of each service and a few words per box. The narration or caption carries the detail. Its shape follows the product's flow (a fork where a decision splits, two accounts side by side, numbered steps), never a chain of plain blocks. Concurrent projects get diagrams in different styles. Official icons keep their own colours, except one inside the purple ban, which takes the product's ink.
 
 **When the generated images are the deliverable** (product photography, a model wearing a brand's items, campaign shots), read [references/generated-product-imagery.md](references/generated-product-imagery.md) before the first prompt. The images are the product: get one output that could sit among the brand's own photos before building tooling around it. Check product fidelity (colour, texture, opacity, shape, finish, shadows) against the brand's photo at 100%, scale and fit on the person, real skin, the brand's own lighting and model type, and the brand's real image size. Write the workflow so someone else can repeat it.
@@ -284,3 +287,4 @@ Run `node <skill>/scripts/design-lint.mjs <repo root>` (opt in with a `.design-l
 | `scripts/design-lint.mjs`, `scripts/design-gate.mjs` | Hard-rule lint and the commit or deploy gate |
 | `scripts/pdf-lint.mjs` | PDF report checks |
 | `scripts/art-palette.mjs` | Generated-image palette check and recolour |
+| `references/visual-measurement.md`, `scripts/visual-check.py` | Measuring 3D model edits, animations and video with OpenCV |

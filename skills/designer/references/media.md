@@ -19,7 +19,7 @@ Before any paid job, check the model's current inputs and outputs, duration and 
 - **Layered loop:** generate a looping subject over a controlled solid background, then key it out or use a matting model. For translucent or refractive effects, render against the intended page colours first so their influence survives compositing. Check edges, shadows and the loop seam. The loop must not show a rectangle or a jump.
 - **State transition:** start from an approved still, generate the move to the next state, extract the actual last frame, and use it to seed the next clip. Check continuity. Bind playback to the intended click or scroll with fixed endpoints, and keep navigation working without the video.
 
-Inspect first, middle, last and seam frames, then real playback in the browser: snapshots alone do not prove smooth motion. Check scroll scrubbing, buffering, seeking and touch input at the relevant viewports. Cap retries and reuse accepted media.
+Run `scripts/visual-check.py video <file> [--loop]` (`visual-measurement.md`) and read its findings. Inspect first, middle, last and seam frames, then real playback in the browser: snapshots alone do not prove smooth motion. Check scroll scrubbing, buffering, seeking and touch input at the relevant viewports. Cap retries and reuse accepted media.
 
 ## Asset manifest
 

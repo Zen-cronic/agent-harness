@@ -43,6 +43,7 @@ These rules bind every designer session, every designer worker and every design 
 - No zoom on hover or entrance, no scroll-driven zoom or parallax, no staggered fade-up on every section, no Ken Burns on stills.
 - No glassmorphism or backdrop blur, no glow or coloured shadows, no heavy rounded shadow on every card.
 - Every motion has a reduced-motion version and comes from the product's own world.
+- An edit to a 3D model is measured from every working angle, before against after, with `visual-check.py views`, and kept only when no angle got worse. Fix the model, never the camera, the light or the crop. A rendered animation passes `visual-check.py video` before it is shown. Method: references/visual-measurement.md.
 
 ### Images
 - No stock 3D blobs, isometric illustrations or generic AI hero art. A generated or sample image that drifts to purple or neon gets trimmed, recoloured or swapped, even if the client will replace it.
