@@ -261,6 +261,9 @@ test('still allows a commit command that changes no repo file first', () => {
     'ruff format --diff && git commit -am x',
     'ruff check . && git commit -am x',
     'poetry run black --check . && git commit -am x',
+    'black --version && git commit -am x',
+    'isort -c . && git commit -am x',
+    'ruff format - < src/app.js && git commit -am x',
     "python3 - <<'PY'\nprint('a')\nPY\npython3 - <<'PY'\nprint('b')\nPY\ngit commit -am x",
   ];
   const f = fixture({ commands: { test: pass } });
@@ -411,6 +414,17 @@ test('a push runs the tests even when only test files changed', () => {
   const f = fixture(testFirst);
   try {
     const r = runHook({ tool_input: { command: 'git push origin main' }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /Tests failed/);
+  } finally { f.cleanup(); }
+});
+
+test('a commit of only test files followed by a push still runs the tests', () => {
+  const f = fixture(testFirst);
+  try {
+    stage(f, { 'tests/r1.test.mjs': 'x\n' });
+    sh(f.repo, 'add', 'tests');
+    const r = runHook({ tool_input: { command: 'git commit -m tests && git push' }, cwd: f.repo }, f.config);
     assert.equal(r.status, 2);
     assert.match(r.stderr, /Tests failed/);
   } finally { f.cleanup(); }

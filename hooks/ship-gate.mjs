@@ -140,7 +140,8 @@ function testOnlyCommit(raw, project, cwd, commands) {
 // The ship gate proper: tests and secret scan before a commit or push
 function shipGate(action, project, loaded, raw, dir, cwd) {
   const commands = loaded.settings.commands || {};
-  const testOnly = action === 'commit' && testOnlyCommit(raw, project, dir, commands);
+  // Only a commit may carry failing tests; one that also pushes runs them
+  const testOnly = action === 'commit' && !actionsOf(raw).includes('push') && testOnlyCommit(raw, project, dir, commands);
   if (commands.test && action === 'commit' && !testOnly) {
     const changed = changesBeforeCommit(raw, cwd, project);
     if (changed.length) {

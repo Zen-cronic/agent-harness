@@ -550,7 +550,7 @@ function inlineScript({ words, heredoc }) {
 
 const FORMATTERS = /^(npx|npm|pnpm|yarn|bunx|bun|prettier|eslint|biome|ruff|black|isort)$/;
 const FORMAT_SCRIPT = /^(format|fmt|fix|[\w-]+:fix|(format|fmt):(write|fix|all))$/;
-const REPORT_ONLY = new Set(['--check', '--check-only', '--diff', '--list-different']);
+const REPORT_ONLY = new Set(['--check', '--check-only', '--diff', '--list-different', '--version', '--help', '-']); // `-` reads stdin
 
 // What a formatter command rewrites files with, as a short label, or null when it only reports
 function formatterEdit(allTexts) {
@@ -563,7 +563,7 @@ function formatterEdit(allTexts) {
   const script = args.find(t => t !== 'run' && !t.startsWith('-'));
   const flag = args.find(t => t === '--write' || t === '--fix' || (t === '-w' && texts.includes('prettier')));
   if (flag) return `${script && name !== 'prettier' ? script : name} ${flag}`;
-  if (args.some(t => REPORT_ONLY.has(t))) return null;
+  if (args.some(t => REPORT_ONLY.has(t) || (name === 'isort' && t === '-c'))) return null;
   if (name === 'black' || name === 'isort') return name;
   if (name === 'ruff') return script === 'format' ? 'ruff format' : null;
   return /^(npm|pnpm|yarn|bun)$/.test(name) && FORMAT_SCRIPT.test(script || '') ? `${name} run ${script}` : null;
