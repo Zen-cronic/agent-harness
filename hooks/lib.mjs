@@ -26,6 +26,15 @@ export const unquote = s => s.replace(/^(['"])(.*)\1$/, '$2');
 export const expand = p => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
 export const tail = (text, lines = 30) => String(text || '').trimEnd().split('\n').slice(-lines).join('\n');
 
+// The end of a test run's output, with the failing tests it would cut off named first. TAP, which Node 22 prints
+// when no terminal is attached, reports a failure where it happens and not again at the end.
+export function testTail(text, lines = 30) {
+  const end = tail(text, lines);
+  const failed = String(text || '').split('\n').map(l => l.trim())
+    .filter(l => /^not ok \d+/.test(l) && !/# (TODO|SKIP)\b/i.test(l) && !end.includes(l));
+  return failed.length ? [...failed.slice(0, 5), ...(failed.length > 5 ? [`(+${failed.length - 5} more)`] : []), '...', end].join('\n') : end;
+}
+
 // Strip quoted strings so `echo "git commit"` or a commit message mentioning `git push` does not match
 export function withoutQuotes(command) {
   return command.replace(/'[^']*'/g, "''").replace(/"(?:[^"\\]|\\.)*"/g, '""');

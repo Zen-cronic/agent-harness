@@ -41,7 +41,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  builtinSecretScan, expand, git, isMain, loadSettings, projectOf, readStdin, recordCheck, runShell, runTestCommand, tail, unquote,
+  builtinSecretScan, expand, git, isMain, loadSettings, projectOf, readStdin, recordCheck, runShell, runTestCommand, tail, testTail, unquote,
   withoutQuotes,
 } from './lib.mjs';
 import { changesBeforeCommit, configGuardEdit, configGuardShell, destructiveGuard, gitCommandsOf } from './guards.mjs';
@@ -168,7 +168,7 @@ function shipGate(action, project, loaded, raw, dir, cwd) {
       problems.push(`${test.timedOut ? 'The test setup command hung' : 'The test setup command failed'} (\`${commands.test_setup}\`), so the tests did not run:\n${tail(test.output)}`);
     } else {
       recordCheck(project, 'tests', { ...test, command: commands.test });
-      if (!test.ok) problems.push(`${test.timedOut ? 'The test command hung' : 'Tests failed'} (\`${commands.test}\`):\n${tail(test.output)}`);
+      if (!test.ok) problems.push(`${test.timedOut ? 'The test command hung' : 'Tests failed'} (\`${commands.test}\`):\n${testTail(test.output)}`);
     }
   }
   if (!problems.length) return null;

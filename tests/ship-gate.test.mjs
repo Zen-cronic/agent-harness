@@ -97,6 +97,17 @@ test('blocks a commit while the test command fails, and shows the failure', () =
   } finally { f.cleanup(); }
 });
 
+test('names a failing test that a long TAP report would push out of the shown lines', () => {
+  const lines = ['not ok 1 - rounds the total', 'not ok 2 - later # TODO', ...Array.from({ length: 60 }, (_, i) => `ok ${i + 3} - fine`)];
+  const f = fixture({ commands: { test: `node -e "console.log(${JSON.stringify(lines).replaceAll('"', "'")}.join('\\n')); process.exit(1)"` } });
+  try {
+    const r = runHook({ tool_input: { command: 'git commit -m x' }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /not ok 1 - rounds the total\n\.\.\.\nok /);
+    assert.doesNotMatch(r.stderr, /\nnot ok 2/); // a TODO is not a failure
+  } finally { f.cleanup(); }
+});
+
 test('reports a test command that exceeds its deadline as hung, not as a plain failure', () => {
   const hang = 'node -e "setTimeout(() => {}, 1800)"';
   const f = fixture({ commands: { test: hang, test_timeout_seconds: 1 } });
