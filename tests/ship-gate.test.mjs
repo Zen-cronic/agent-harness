@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +51,10 @@ test('actionOf finds commit and push, and ignores quoted text and other commands
   assert.equal(actionOf('git status'), null);
   assert.equal(actionOf('echo "git commit"'), null);
   assert.equal(actionOf('git log --grep "push"'), null);
+  assert.equal(actionOf('bash -c "git commit -am x"'), 'commit');
+  assert.equal(actionOf("cd app && /bin/zsh -lc 'npm test && git push'"), 'push');
+  assert.equal(actionOf('bash -c "git log"'), null);
+  assert.equal(actionOf('echo "bash -c git commit"'), null);
   assert.equal(actionOf('ls'), null);
 });
 
@@ -110,6 +114,81 @@ test('blocks a push while the test command fails', () => {
     const r = runHook({ tool_input: { command: 'git push origin main' }, cwd: f.repo }, f.config);
     assert.equal(r.status, 2);
     assert.match(r.stderr, /blocked this push/);
+  } finally { f.cleanup(); }
+});
+
+// The hook runs before the command, so the tests would see the files as they were before the edit
+test('refuses a command that changes repo files and then commits, without running the tests', () => {
+  const cases = [
+    "sed -i '' 's/60/40/' src/app.js && git diff && git commit -am x",
+    "sed -i 's/60/40/' src/app.js; git commit -am x; git status --short",
+    "sed -i '' 's/60/40/' src/*.js && git commit -am x",
+    "perl -pi -e 's/60/40/' src/app.js && git commit -am x",
+    "grep -rl 60 src | xargs sed -i '' 's/60/40/' && git commit -am x",
+    "for f in src/app.js; do sed -i '' 's/60/40/' $f; done; git commit -am x",
+    "printf 'export const MAX = 40;\\n' > src/app.js && git commit -am x",
+    "cat > src/new.js <<'EOF'\nexport const a = 1;\nEOF\ngit add src/new.js && git commit -m x",
+    "python3 - <<'EOF'\np = 'src/app.js'\nopen(p, 'w').write('x')\nEOF\ngit commit -am x",
+    "node -e \"require('fs').writeFileSync('src/app.js', 'x')\" && git commit -am x",
+    'cp README.md src/app.js && git commit -am x',
+    'git rm -q src/app.js && git commit -m x',
+    'git stash pop && git commit -am x',
+    'git apply fix.patch && git commit -am x',
+    'npx prettier --write src && git commit -am x',
+    'git commit -am one && echo y > src/app.js && git commit -am two',
+    "bash -c \"echo y > src/app.js && git commit -am x\"",
+  ];
+  const f = fixture({ commands: { test: 'node -e "require(\'fs\').writeFileSync(\'ran.txt\', \'1\')"' } });
+  try {
+    stage(f, { 'src/app.js': 'export const MAX = 60;\n' });
+    sh(f.repo, 'add', 'src');
+    sh(f.repo, 'commit', '-q', '-m', 'app');
+    for (const command of cases) {
+      const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd: f.repo }, f.config);
+      assert.equal(r.status, 2, `${command}: ${r.stderr}`);
+      assert.match(r.stderr, /changes files before it commits/, command);
+      assert.match(r.stderr, /run `git commit` in a separate command/, command);
+      assert.ok(!existsSync(path.join(f.repo, 'ran.txt')), `${command}: the tests ran`);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('still allows a commit command that changes no repo file first', () => {
+  const cases = [
+    'git add src/app.js && git commit -m x',
+    'npm test 2>/dev/null && git commit -am x',
+    'npm test > /dev/null 2>&1 && git commit -am x',
+    'git diff --stat | tail -3; git commit -am x',
+    "sed -n '1,5p' src/app.js && git commit -am x",
+    "cat > /tmp/ship-gate-msg.txt <<'EOF'\nfeat: x > y\nEOF\ngit commit -a -F /tmp/ship-gate-msg.txt",
+    "sed -i '' 's/a/b/' /tmp/ship-gate-msg.txt && git commit -a -F /tmp/ship-gate-msg.txt",
+    "git commit -am \"$(cat <<'EOF'\nfix: use sed -i and > carefully\n\necho x > src/app.js\nEOF\n)\"",
+    'git commit -am "echo x > src/app.js"',
+    'git commit -am x && echo done > src/app.js',
+    'npm test > logs/test.log && git commit -am x',
+    'git checkout -q -b topic && git commit -am x',
+    'git restore --staged src/app.js && git commit -m x',
+    'python3 -c "print(1)" && git commit -am x',
+    'rm -f /tmp/ship-gate-msg.txt && git commit -am x',
+  ];
+  const f = fixture({ commands: { test: pass } });
+  try {
+    stage(f, { 'src/app.js': 'export const MAX = 60;\n', '.gitignore': 'logs/\n' });
+    sh(f.repo, 'add', '.');
+    for (const command of cases) {
+      const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd: f.repo }, f.config);
+      assert.equal(r.status, 0, `${command}: ${r.stderr}`);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('allows writing and committing only test files in one command when test_paths covers them', () => {
+  const f = fixture(testFirst);
+  try {
+    mkdirSync(path.join(f.repo, 'tests'));
+    const command = "cat > tests/r2.test.mjs <<'EOF'\nx\nEOF\ngit add tests/r2.test.mjs && git commit -m x";
+    const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 0, r.stderr);
   } finally { f.cleanup(); }
 });
 

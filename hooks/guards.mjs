@@ -24,7 +24,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { HARNESS_ROOT, configDir, expand } from './lib.mjs';
+import { HARNESS_ROOT, configDir, expand, git } from './lib.mjs';
 
 // File kinds
 
@@ -483,6 +483,62 @@ function writesOf(cmd) {
   }
   if (name === 'chmod') plain.slice(1).forEach(w => out.push({ path: at(w.text), how: 'write' }));
   return out;
+}
+
+// git commands that put other content into the working folder. `restore --staged` and a branch switch are left out.
+function gitChangesTree(g) {
+  if (['apply', 'am', 'merge', 'pull', 'cherry-pick', 'revert'].includes(g.sub)) return !g.args.some(a => ['--cached', '--check', '--stat', '--abort'].includes(a));
+  if (g.sub === 'stash') return ['pop', 'apply'].includes(g.args[0]);
+  if (g.sub === 'restore') return !g.args.some(a => a === '--staged' || a === '-S') || g.args.some(a => a === '--worktree' || a === '-W');
+  if (g.sub === 'checkout') return g.args.includes('--');
+  return false;
+}
+
+const SHELL_KEYWORDS = new Set(['do', 'then', 'else', '{', '(', '!']);
+const SCRIPT_WRITES = /\bopen\([^)]*,\s*(mode\s*=\s*)?['"][wax]|\bwrite_(text|bytes)\(|(?<!std(?:out|err))\.write\(|\b(write|append)File|\bcreateWriteStream\b|\b(rename|unlink)(Sync)?\(|\bshutil\./;
+
+// Files of this repo that the command changes before it runs `git commit`, as short labels; empty when none.
+// A hook runs before the command does, so it would test such a commit against the old files. Paths outside the
+// repo, ignored files (logs, build output) and paths built from a variable are not counted.
+export function changesBeforeCommit(command, cwd, project) {
+  const top = real(project.top);
+  const found = new Set();
+  const ignored = rel => git(['check-ignore', '--', rel], project.top) !== '';
+  const addPath = p => {
+    const abs = path.join(real(path.dirname(p)), path.basename(p));
+    const rel = path.relative(top, abs);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep)[0] === '.git' || ignored(rel)) return;
+    found.add(rel.split(path.sep).join('/'));
+  };
+  for (const cmd of commandsOf(command, cwd)) {
+    let { words, all } = cmd;
+    while (words.length > 1 && SHELL_KEYWORDS.has(words[0].text)) words = words.slice(1);
+    if (/^\(./.test(words[0].text)) words = [{ ...words[0], text: words[0].text.slice(1) }, ...words.slice(1)];
+    const name = path.basename(words[0].text);
+    const texts = words.slice(1).map(w => w.text);
+    if (name === 'git') {
+      const g = gitParts(words, cmd.dir);
+      if (g.sub === 'commit') { if (found.size) return [...found]; continue; }
+      if (gitChangesTree(g)) { found.add(`git ${g.sub}`); continue; }
+      if (g.args.includes('--cached')) continue;
+    }
+    if (name === 'chmod') continue;
+    const inPlace = /^(sed|perl)$/.test(name);
+    for (const w of writesOf({ words, all, dir: cmd.dir })) {
+      if (inPlace) {
+        // writesOf lists every plain word of sed and perl, the script included: keep the ones that are files
+        if (w.path.includes('$')) { found.add(`${name} -i`); continue; }
+        const fixed = w.path.replace(/\/[^/]*[*?[].*$/, '');
+        if (existsSync(fixed)) addPath(fixed);
+      } else if (!/[$`]/.test(w.path)) addPath(w.path);
+    }
+    if (['xargs', 'find'].includes(name) && /\b(sed|perl)\s+(-\S+\s+)*-[a-zA-Z]*i/.test(cmd.raw)) found.add('sed -i');
+    if (name === 'patch') found.add('patch');
+    if (/^(npx|pnpm|yarn|bunx|prettier|eslint|biome|ruff)$/.test(name) && texts.some(t => t === '--write' || t === '--fix')) found.add(texts.includes('--fix') ? '--fix' : '--write');
+    // An inline script: its heredoc body is not part of the parsed command, so read the whole text for a write call
+    if (/^(python[\d.]*|node|ruby|perl)$/.test(name) && (cmd.raw.includes('<<') || texts.some(t => /^-(c|e|pe|ne)$/.test(t))) && SCRIPT_WRITES.test(command)) found.add(`a ${name} script`);
+  }
+  return [];
 }
 
 // Config protection for shell commands. Returns { deny: reason } or null.

@@ -24,7 +24,9 @@
 //   - commands.test_setup runs first when set (for example `docker compose up -d --wait --build`, so black-box
 //     tests against a compose stack do not fail with "connection refused" while the stack is down); a non-zero
 //     exit blocks, and the tests do not run.
-//   - commands.test runs in the repo root; a non-zero exit blocks.
+//   - commands.test runs in the repo root; a non-zero exit blocks. The hook runs before the command, so a command
+//     that changes repo files and then commits (`sed -i ... && git commit`) is refused without running the tests:
+//     they would test the old files. Best-effort text matching, like the guards.
 //   - commands.test_paths (a list such as ["tests/", "docs/TRACE.md"]): a commit whose files all sit under
 //     these paths (folders end in "/") skips the test run, so tests written before the code can be committed
 //     while they still fail. The secret scan still runs. A commit that may take in other files (`-a`, a
@@ -42,7 +44,7 @@ import {
   builtinSecretScan, expand, git, isMain, loadSettings, projectOf, readStdin, recordCheck, runShell, runTestCommand, tail, unquote,
   withoutQuotes,
 } from './lib.mjs';
-import { configGuardEdit, configGuardShell, destructiveGuard } from './guards.mjs';
+import { changesBeforeCommit, configGuardEdit, configGuardShell, destructiveGuard } from './guards.mjs';
 
 export { builtinSecretScan, loadSettings, projectOf } from './lib.mjs';
 
@@ -51,7 +53,9 @@ export function actionOf(command) {
   const git = String.raw`(?:^|[;&|(]\s*|\s)git(?:\s+-C\s+\S+|\s+-c\s+\S+|\s+--no-pager)*\s+`;
   if (new RegExp(git + 'commit\\b').test(c)) return 'commit';
   if (new RegExp(git + 'push\\b').test(c)) return 'push';
-  return null;
+  // `bash -c "git commit ..."`: the quoted text is itself a command
+  const inner = String(command).match(/(?:^|[;&|(\s])(?:\S*\/)?(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+('[^']*'|"(?:[^"\\]|\\.)*")/);
+  return inner ? actionOf(inner[1].slice(1, -1)) : null;
 }
 
 export function targetDir(command, cwd) {
@@ -133,8 +137,18 @@ function testOnlyCommit(raw, project, cwd, commands) {
 }
 
 // The ship gate proper: tests and secret scan before a commit or push
-function shipGate(action, project, loaded, raw, cwd) {
+function shipGate(action, project, loaded, raw, dir, cwd) {
   const commands = loaded.settings.commands || {};
+  const testOnly = action === 'commit' && testOnlyCommit(raw, project, dir, commands);
+  if (commands.test && action === 'commit' && !testOnly) {
+    const changed = changesBeforeCommit(raw, cwd, project);
+    if (changed.length) {
+      return `ship-gate blocked this commit in ${project.name}: the command changes files before it commits (${changed.slice(0, 5).join(', ')}). ` +
+        `This hook runs before the command does, so it would test the files as they were before that change. ` +
+        `Nothing in the command ran. Make the change first, then run \`git commit\` in a separate command. ` +
+        `This does not count as a failed fix attempt.\n`;
+    }
+  }
   const problems = [];
   if (commands.secret_scan) {
     const scan = runShell(commands.secret_scan, project.top, 300);
@@ -144,7 +158,7 @@ function shipGate(action, project, loaded, raw, cwd) {
     const hits = builtinSecretScan(action, project.top);
     if (hits.length) problems.push(`Built-in secret scan found likely secrets (values not shown):\n${hits.map(h => `  ${h}`).join('\n')}`);
   }
-  if (commands.test && !(action === 'commit' && testOnlyCommit(raw, project, cwd, commands))) {
+  if (commands.test && !testOnly) {
     const test = runTestCommand(commands, project.top);
     if (test.stage === 'setup') {
       recordCheck(project, 'test_setup', { ...test, command: commands.test_setup });
@@ -193,7 +207,7 @@ export function gate(input, opts = {}) {
 
   const action = actionOf(raw);
   if (action && project && loaded) {
-    const blocked = shipGate(action, project, loaded, raw, dir);
+    const blocked = shipGate(action, project, loaded, raw, dir, cwd);
     if (blocked) return { code: 2, message: blocked };
   }
 
