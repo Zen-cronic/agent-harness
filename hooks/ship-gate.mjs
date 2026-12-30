@@ -48,13 +48,15 @@ import { changesBeforeCommit, configGuardEdit, configGuardShell, destructiveGuar
 
 export { builtinSecretScan, loadSettings, projectOf } from './lib.mjs';
 
-export function actionOf(command) {
+// The git actions a command line takes that need checks, commit first: [], ['commit'], ['push'] or both
+function actionsOf(command) {
   const c = withoutQuotes(command);
   const git = String.raw`(?:^|[;&|(]\s*|\s)git(?:\s+-C\s+\S+|\s+-c\s+\S+|\s+--no-pager)*\s+`;
   const subs = gitCommandsOf(command, process.cwd()).map(g => g.sub); // sees inside `bash -c "git commit ..."` too
-  for (const action of ['commit', 'push']) if (subs.includes(action) || new RegExp(git + action + '\\b').test(c)) return action;
-  return null;
+  return ['commit', 'push'].filter(action => subs.includes(action) || new RegExp(git + action + '\\b').test(c));
 }
+
+export const actionOf = command => actionsOf(command)[0] || null;
 
 export function targetDir(command, cwd) {
   const c = withoutQuotes(command);
@@ -83,7 +85,7 @@ const VALUE_FLAGS = new Set(['-m', '-F', '-C', '-c', '-t', '--message', '--file'
 // (or cannot be read safely). Follows `git add <paths>` earlier in the same command; quoted text is ignored.
 export function commitFiles(command, project, cwd) {
   // A message passed as a heredoc (`-m "$(cat <<'EOF' ... EOF)"` or `-F - <<'EOF'`) is text, not arguments
-  const noHeredoc = String(command).replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, '');
+  const noHeredoc = String(command).replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2\b/g, '$3'); // the rest of its line still runs
   const c = withoutQuotes(noHeredoc);
   let base = cwd;
   try { base = realpathSync(cwd); } catch { /* keep cwd */ } // git reports real paths (/private/var on macOS)
@@ -154,7 +156,8 @@ function shipGate(action, project, loaded, raw, dir, cwd) {
     recordCheck(project, 'secret_scan', { ...scan, command: commands.secret_scan });
     if (!scan.ok) problems.push(`Secret scan failed (\`${commands.secret_scan}\`):\n${tail(scan.output, 20)}`);
   } else {
-    const hits = builtinSecretScan(action, project.top);
+    // A command that commits and pushes sends out the staged change and every commit not pushed yet
+    const hits = [...new Set(actionsOf(raw).flatMap(a => builtinSecretScan(a, project.top)))];
     if (hits.length) problems.push(`Built-in secret scan found likely secrets (values not shown):\n${hits.map(h => `  ${h}`).join('\n')}`);
   }
   if (commands.test && !testOnly) {

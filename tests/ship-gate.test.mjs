@@ -153,6 +153,15 @@ test('refuses a command that changes repo files and then commits, without runnin
     'git checkout HEAD~1 src/app.js && git commit -m x',
     'git checkout src/app.js && git commit -am x',
     "python3 -c \"import shutil; shutil.copy('README.md', 'src/app.js')\" && git commit -am x",
+    'git log -n 10 --oneline > CHANGELOG.md && git commit -am x',
+    'git rm -n src/app.js > removed.txt && git commit -am x',
+    "python3 - <<'PY'\nprint('checking')\nPY\npython3 - <<'PY'\nopen('src/app.js', 'w').write('x')\nPY\ngit commit -am x",
+    "cat <<'A' | python3 - <<'B' && git commit -am x\nprint(1)\nA\nopen('src/app.js', 'w').write('x')\nB",
+    'ruff format && git commit -am x',
+    'poetry run ruff format . && git commit -am x',
+    'uv run black . && git commit -am x',
+    'python3 -m isort . && git commit -am x',
+    'ruff check --fix . && git commit -am x',
   ];
   const f = fixture({ commands: { test: 'node -e "require(\'fs\').writeFileSync(\'ran.txt\', \'1\')"' } });
   try {
@@ -182,6 +191,46 @@ test('a commit inside bash -c is tested in the folder it changes to, and never p
   } finally { f.cleanup(); }
 });
 
+test('a quoted environment value does not hide the commit after it', () => {
+  const f = fixture({ commands: { test: fail } });
+  try {
+    for (const command of [`bash -c 'GIT_AUTHOR_NAME="Jane Doe" git commit -am x'`, `GIT_AUTHOR_NAME="Jane Doe" git commit -am x`]) {
+      const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd: f.repo }, f.config);
+      assert.equal(r.status, 2, `${command}: ${r.stderr}`);
+      assert.match(r.stderr, /Tests failed/);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('a command that commits and pushes scans the staged change and the commits not pushed yet', () => {
+  const f = fixture({ commands: { test: pass } });
+  try {
+    stage(f, { 'old.js': `const k = "${'AKIA' + 'ABCDEFGHIJKLMNOP'}";\n` });
+    sh(f.repo, 'add', 'old.js');
+    sh(f.repo, 'commit', '-q', '-m', 'old');
+    for (const command of ["bash -c 'git commit -m x' && git push", 'git commit -m x && git push']) {
+      const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd: f.repo }, f.config);
+      assert.equal(r.status, 2, `${command}: ${r.stderr}`);
+      assert.match(r.stderr, /old\.js: AWS access key id/);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('a heredoc on the same line as the commit does not make it a test-only commit', () => {
+  const f = fixture(testFirst);
+  try {
+    stage(f, { 'src/app.js': 'x\n' });
+    sh(f.repo, 'add', 'src');
+    sh(f.repo, 'commit', '-q', '-m', 'app');
+    stage(f, { 'tests/r1.test.mjs': 'x\n' });
+    sh(f.repo, 'add', 'tests');
+    const command = "cat > src/app.js <<'EOF' && git commit -am x\nconst x = 42;\nEOF";
+    const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd: f.repo }, f.config);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /changes files before it commits/);
+  } finally { f.cleanup(); }
+});
+
 test('still allows a commit command that changes no repo file first', () => {
   const cases = [
     'git add src/app.js && git commit -m x',
@@ -205,6 +254,14 @@ test('still allows a commit command that changes no repo file first', () => {
     'git rm -n src/app.js && git commit -am x',
     'git checkout -q -b topic2 main && git commit -am x',
     'npm run format:check && git commit -am x',
+    'npm run format -- --check && git commit -am x',
+    'git rm -rn . && git commit -am x',
+    'git rm -r --dry-run . && git commit -am x',
+    'ruff format --check . && git commit -am x',
+    'ruff format --diff && git commit -am x',
+    'ruff check . && git commit -am x',
+    'poetry run black --check . && git commit -am x',
+    "python3 - <<'PY'\nprint('a')\nPY\npython3 - <<'PY'\nprint('b')\nPY\ngit commit -am x",
   ];
   const f = fixture({ commands: { test: pass } });
   try {
