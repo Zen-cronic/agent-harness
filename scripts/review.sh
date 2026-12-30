@@ -90,7 +90,7 @@ $(awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next 
 
 report="$out/$label.md"
 status=ok
-codex exec -m "$model" -c "model_reasoning_effort=\"$effort\"" -s read-only -C "$top" -o "$report" "$brief" >"$out/$label.log" 2>&1 || status=failed
+codex exec -m "$model" -c "model_reasoning_effort=\"$effort\"" -s read-only -C "$top" -o "$report" "$brief" </dev/null >"$out/$label.log" 2>&1 || status=failed
 [ -s "$report" ] || status=failed
 printf '%s\t%s\tcodex %s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%MZ')" "$label" "$model" "$effort" "$status" "$report" >> "$out/log.tsv"
 [ "$status" = ok ] || echo "review: codex failed; its output is in $out/$label.log" >&2
