@@ -1,6 +1,6 @@
 # agent-harness
 
-A full-stack developer's daily setup for coding agents in TypeScript and Python, packaged so Claude Code, Codex and OpenCode follow the same rules. It holds:
+An open-source kit that checks a coding agent's work before the code is merged. It is a full-stack developer's daily setup for TypeScript and Python, packaged so Claude Code, Codex and OpenCode follow the same rules. It holds:
 
 - **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, stop when an action is blocked instead of routing around it, and the checks to run before "done". It also says how to brief another agent (limits up front, the doc to update, what to report).
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
