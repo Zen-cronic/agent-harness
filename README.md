@@ -1,6 +1,14 @@
 # agent-harness
 
-An open-source kit that checks a coding agent's work before the code is merged. It is a full-stack developer's daily setup for TypeScript and Python, packaged so Claude Code, Codex and OpenCode follow the same rules. It holds:
+A customizable, open-source harness for coding agents. A harness is the setup around an agent: the rules it follows, the skills it can use and the checks its work has to pass. This one takes a written spec through tests, building and a second model's review, designs screens from references, and writes the pull request, its Notion page and the team message.
+
+It is one full-stack developer's daily setup for TypeScript and Python. Use it as it is, or take the parts you want and write your own:
+
+- **Set it up per project.** Test commands, protected files, Slack and Notion ids and extra notes live in one [settings file](#settings) per project, so the same skills work differently in each one.
+- **Add your own layer.** Keep private skills and settings [on top of this clone](#one-home-per-skill-and-an-optional-private-layer), or [add a skill](#add-a-skill) here.
+- **See where the ideas came from.** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the harnesses it borrows from, such as gstack, superpowers and compound-engineering. They are good places to start your own.
+
+Skills and agents work in Claude Code, Codex and OpenCode. Hooks work in Claude Code and Codex. It holds:
 
 - **Rules** in [AGENTS.md](AGENTS.md), the hard rules: read before writing, tests first, a retry cap of 3 with an attempts log, secrets only from the environment, stop when an action is blocked instead of routing around it, and the checks to run before "done". It also says how to brief another agent (limits up front, the doc to update, what to report).
 - **Skills** in `skills/`: one folder per task, in the [Agent Skills](https://agentskills.io) format (`SKILL.md` with a `name` and a `description` of when to use it).
