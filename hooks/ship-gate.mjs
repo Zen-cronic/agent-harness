@@ -44,18 +44,16 @@ import {
   builtinSecretScan, expand, git, isMain, loadSettings, projectOf, readStdin, recordCheck, runShell, runTestCommand, tail, unquote,
   withoutQuotes,
 } from './lib.mjs';
-import { changesBeforeCommit, configGuardEdit, configGuardShell, destructiveGuard } from './guards.mjs';
+import { changesBeforeCommit, configGuardEdit, configGuardShell, destructiveGuard, gitCommandsOf } from './guards.mjs';
 
 export { builtinSecretScan, loadSettings, projectOf } from './lib.mjs';
 
 export function actionOf(command) {
   const c = withoutQuotes(command);
   const git = String.raw`(?:^|[;&|(]\s*|\s)git(?:\s+-C\s+\S+|\s+-c\s+\S+|\s+--no-pager)*\s+`;
-  if (new RegExp(git + 'commit\\b').test(c)) return 'commit';
-  if (new RegExp(git + 'push\\b').test(c)) return 'push';
-  // `bash -c "git commit ..."`: the quoted text is itself a command
-  const inner = String(command).match(/(?:^|[;&|(\s])(?:\S*\/)?(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+('[^']*'|"(?:[^"\\]|\\.)*")/);
-  return inner ? actionOf(inner[1].slice(1, -1)) : null;
+  const subs = gitCommandsOf(command, process.cwd()).map(g => g.sub); // sees inside `bash -c "git commit ..."` too
+  for (const action of ['commit', 'push']) if (subs.includes(action) || new RegExp(git + action + '\\b').test(c)) return action;
+  return null;
 }
 
 export function targetDir(command, cwd) {
@@ -132,6 +130,7 @@ export function commitFiles(command, project, cwd) {
 function testOnlyCommit(raw, project, cwd, commands) {
   const testPaths = Array.isArray(commands.test_paths) ? commands.test_paths : [];
   if (!testPaths.length) return false;
+  if (/\b(ba|z|da)?sh\s+(-\w+\s+)*-\w*c\b|\beval\b/.test(withoutQuotes(raw))) return false; // the arguments sit inside quotes
   const files = commitFiles(raw, project, cwd);
   return Boolean(files) && files.every(f => underTestPaths(f, testPaths));
 }
@@ -194,10 +193,13 @@ export function gate(input, opts = {}) {
     const project = projectOf(file ? path.resolve(cwd, file) : cwd);
     const loaded = project ? loadSettings(project) : null;
     const verdict = configGuardEdit(input, project, loaded?.settings);
-    return verdict ? { code: 2, message: verdict.deny + '\n' } : { code: 0 };
+    if (verdict) return { code: 2, message: verdict.deny + '\n' };
+    // `apply_patch <<'EOF' ... EOF` typed in a shell may be followed by a commit, so it goes on to the checks below
+    if (!raw || input.tool_name === 'apply_patch' || !actionOf(raw)) return { code: 0 };
   }
 
-  const dir = targetDir(raw, cwd);
+  const action = actionOf(raw);
+  const dir = gitCommandsOf(raw, cwd).find(g => g.sub === action)?.dir || targetDir(raw, cwd);
   const project = projectOf(dir) || projectOf(cwd);
   const loaded = project ? loadSettings(project) : null;
   const settings = loaded?.settings;
@@ -205,7 +207,6 @@ export function gate(input, opts = {}) {
   const config = configGuardShell(raw, cwd, project, settings);
   if (config) return { code: 2, message: config.deny + '\n' };
 
-  const action = actionOf(raw);
   if (action && project && loaded) {
     const blocked = shipGate(action, project, loaded, raw, dir, cwd);
     if (blocked) return { code: 2, message: blocked };

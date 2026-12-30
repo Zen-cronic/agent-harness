@@ -245,6 +245,7 @@ export function segmentsOf(command) {
   const segs = [];
   let cur = '';
   let q = null;
+  let heredocs = []; // delimiters opened on this line; their bodies start after its newline
   const s = String(command);
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
@@ -255,28 +256,26 @@ export function segmentsOf(command) {
       continue;
     }
     if (c === "'" || c === '"') { q = c; cur += c; continue; }
+    if (c === '\\' && s[i + 1] === '\n') { cur += ' '; i++; continue; } // a line continuation
     if (c === '\\' && i + 1 < s.length) { cur += c + s[++i]; continue; }
     if (c === '<' && s[i + 1] === '<' && s[i + 2] !== '<') {
       const m = s.slice(i).match(/^<<-?\s*(['"]?)([\w.-]+)\1/);
       if (m) {
         cur += m[0];
         i += m[0].length - 1;
-        const rest = s.slice(i + 1);
-        const nl = rest.indexOf('\n');
-        if (nl >= 0) {
-          // keep the remainder of this line, skip the body up to the delimiter line
-          const lineRest = rest.slice(0, nl);
-          const body = rest.slice(nl + 1);
-          const endRe = new RegExp(`^\\s*${m[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm');
-          const end = body.search(endRe);
-          cur += lineRest;
-          if (end < 0) { i = s.length; break; }
-          const endLine = body.slice(end).indexOf('\n');
-          i = i + 1 + nl + 1 + end + (endLine < 0 ? body.length - end : endLine);
-          segs.push(cur); cur = '';
-        }
+        heredocs.push(m[2]);
         continue;
       }
+    }
+    if (c === '\n' && heredocs.length) {
+      for (const word of heredocs) {
+        const body = s.slice(i + 1);
+        const end = body.match(new RegExp(`^\\s*${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*?$`, 'm'));
+        i = end ? i + 1 + end.index + end[0].length : s.length;
+      }
+      heredocs = [];
+      segs.push(cur); cur = '';
+      continue;
     }
     if (c === ';' || c === '\n' || c === '|' || c === '&') {
       if (c === '&' && (s[i - 1] === '>' || s[i + 1] === '>')) { cur += c; continue; } // >&2, &>file
@@ -485,58 +484,118 @@ function writesOf(cmd) {
   return out;
 }
 
+const SHELL_KEYWORDS = new Set(['do', 'then', 'else', 'if', 'while', '{', '(', '!']);
+
+// commandsOf, with a leading shell keyword or bracket taken off each command
+function plainCommandsOf(command, cwd) {
+  return commandsOf(command, cwd).map(cmd => {
+    let { words } = cmd;
+    while (words.length > 1 && SHELL_KEYWORDS.has(words[0].text)) words = words.slice(1);
+    if (/^\(./.test(words[0].text)) words = [{ ...words[0], text: words[0].text.slice(1) }, ...words.slice(1)];
+    return { ...cmd, words, name: path.basename(words[0].text) };
+  });
+}
+
+// Every git command in a command line, those inside `bash -c` included: [{ sub, args, dir }]
+export function gitCommandsOf(command, cwd) {
+  return plainCommandsOf(command, cwd).filter(c => c.name === 'git').map(c => gitParts(c.words, c.dir));
+}
+
 // git commands that put other content into the working folder. `restore --staged` and a branch switch are left out.
 function gitChangesTree(g) {
-  if (['apply', 'am', 'merge', 'pull', 'cherry-pick', 'revert'].includes(g.sub)) return !g.args.some(a => ['--cached', '--check', '--stat', '--abort'].includes(a));
+  const has = (...flags) => g.args.some(a => flags.includes(a));
+  if (['apply', 'am', 'merge', 'pull', 'cherry-pick', 'revert'].includes(g.sub)) return !has('--cached', '--check', '--stat', '--abort');
   if (g.sub === 'stash') return ['pop', 'apply'].includes(g.args[0]);
-  if (g.sub === 'restore') return !g.args.some(a => a === '--staged' || a === '-S') || g.args.some(a => a === '--worktree' || a === '-W');
-  if (g.sub === 'checkout') return g.args.includes('--');
+  if (g.sub === 'restore') return !has('--staged', '-S') || has('--worktree', '-W');
+  if (g.sub === 'checkout') {
+    if (has('--')) return true;
+    if (has('-b', '-B', '--orphan', '-t', '--track')) return false;
+    const plain = g.args.filter(a => !a.startsWith('-'));
+    return plain.length > 1 || (plain.length === 1 && existsSync(path.resolve(g.dir, plain[0])));
+  }
   return false;
 }
 
-const SHELL_KEYWORDS = new Set(['do', 'then', 'else', '{', '(', '!']);
-const SCRIPT_WRITES = /\bopen\([^)]*,\s*(mode\s*=\s*)?['"][wax]|\bwrite_(text|bytes)\(|(?<!std(?:out|err))\.write\(|\b(write|append)File|\bcreateWriteStream\b|\b(rename|unlink)(Sync)?\(|\bshutil\./;
+// The files `sed -i` and `perl -i` edit: the plain words left once the script is taken out
+function inPlaceFiles(words) {
+  const args = words.slice(1);
+  if (!args.some(w => /^-[a-zA-Z]*i/.test(w.text) || w.text.startsWith('--in-place'))) return [];
+  const files = [];
+  let script = false;
+  for (let i = 0; i < args.length; i++) {
+    const t = args[i].text;
+    if (args[i].op) { i++; continue; }
+    if (/^-[a-zA-Z]*e$/.test(t) || t === '--expression' || t === '-f') { script = true; i++; continue; }
+    if (t === '-i' && args[i + 1]?.text === '') { i++; continue; } // macOS: sed -i ''
+    if (t.startsWith('-')) continue;
+    files.push(args[i]);
+  }
+  return script ? files : files.slice(1);
+}
+
+const SCRIPT_WRITES = /\bopen\([^)]*,\s*(mode\s*=\s*)?['"][wax]|\bwrite_(text|bytes)\(|(?<!std(?:out|err))\.write\(|\b(write|append)File|\bcreateWriteStream\b|\b(rename|unlink)(Sync)?\(|\bshutil\.(copy|move|rmtree)/;
+
+// The text an interpreter runs: the word after -c or -e, or the body of its heredoc
+function inlineScript(cmd, command) {
+  const { words, raw } = cmd;
+  const at = words.findIndex(w => /^-(c|e|pe|ne)$/.test(w.text));
+  if (at > 0) return words[at + 1]?.text || '';
+  const opener = raw.match(/<<-?\s*(['"]?)([\w.-]+)\1/);
+  if (!opener) return '';
+  const body = String(command).split(opener[0]).slice(1).join(opener[0]);
+  const lines = body.split('\n').slice(1);
+  const end = lines.findIndex(l => l.trim() === opener[2]);
+  return lines.slice(0, end < 0 ? undefined : end).join('\n');
+}
+
+const FORMATTERS = /^(npx|npm|pnpm|yarn|bunx|bun|prettier|eslint|biome|ruff)$/;
+const FORMAT_SCRIPT = /^(format|fmt|fix|[\w-]+:fix|(format|fmt):(write|fix|all))$/;
 
 // Files of this repo that the command changes before it runs `git commit`, as short labels; empty when none.
 // A hook runs before the command does, so it would test such a commit against the old files. Paths outside the
-// repo, ignored files (logs, build output) and paths built from a variable are not counted.
+// repo, ignored files (logs, build output) and redirections to a path held in a variable are not counted.
 export function changesBeforeCommit(command, cwd, project) {
   const top = real(project.top);
   const found = new Set();
-  const ignored = rel => git(['check-ignore', '--', rel], project.top) !== '';
   const addPath = p => {
-    const abs = path.join(real(path.dirname(p)), path.basename(p));
+    const abs = p === top ? top : path.join(real(path.dirname(p)), path.basename(p));
     const rel = path.relative(top, abs);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep)[0] === '.git' || ignored(rel)) return;
-    found.add(rel.split(path.sep).join('/'));
+    if (rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep)[0] === '.git') return;
+    if (rel && git(['check-ignore', '--', rel], project.top) !== '') return;
+    found.add(rel ? rel.split(path.sep).join('/') : 'files in the repo root');
   };
-  for (const cmd of commandsOf(command, cwd)) {
-    let { words, all } = cmd;
-    while (words.length > 1 && SHELL_KEYWORDS.has(words[0].text)) words = words.slice(1);
-    if (/^\(./.test(words[0].text)) words = [{ ...words[0], text: words[0].text.slice(1) }, ...words.slice(1)];
-    const name = path.basename(words[0].text);
+  for (const cmd of plainCommandsOf(command, cwd)) {
+    const { words, name } = cmd;
     const texts = words.slice(1).map(w => w.text);
     if (name === 'git') {
       const g = gitParts(words, cmd.dir);
       if (g.sub === 'commit') { if (found.size) return [...found]; continue; }
       if (gitChangesTree(g)) { found.add(`git ${g.sub}`); continue; }
-      if (g.args.includes('--cached')) continue;
+      if (g.args.some(a => ['--cached', '-n', '--dry-run'].includes(a))) continue;
     }
-    if (name === 'chmod') continue;
-    const inPlace = /^(sed|perl)$/.test(name);
-    for (const w of writesOf({ words, all, dir: cmd.dir })) {
-      if (inPlace) {
-        // writesOf lists every plain word of sed and perl, the script included: keep the ones that are files
-        if (w.path.includes('$')) { found.add(`${name} -i`); continue; }
-        const fixed = w.path.replace(/\/[^/]*[*?[].*$/, '');
-        if (existsSync(fixed)) addPath(fixed);
-      } else if (!/[$`]/.test(w.path)) addPath(w.path);
+    const inPlace = name === 'sed' || name === 'perl';
+    if (inPlace) {
+      for (const w of inPlaceFiles(words)) {
+        if (/^\$\{?(TMPDIR|TMP|TEMP)\b/.test(w.text)) continue;
+        if (w.dynamic && /[$`]/.test(w.text)) { found.add(`${name} -i`); continue; }
+        const abs = path.resolve(cmd.dir, expand(w.text));
+        const fixed = w.dynamic ? abs.replace(/\/[^/]*[*?[].*$/, '') : abs; // a glob is weighed by its fixed prefix
+        if (existsSync(fixed)) addPath(real(fixed));
+      }
     }
+    if (name !== 'chmod') {
+      const redirects = inPlace ? { ...cmd, words: [words[0]] } : cmd;
+      for (const w of writesOf(redirects)) if (!/[$`]/.test(w.path)) addPath(w.path);
+    }
+    if (name === 'patch' || name === 'apply_patch') found.add(name);
     if (['xargs', 'find'].includes(name) && /\b(sed|perl)\s+(-\S+\s+)*-[a-zA-Z]*i/.test(cmd.raw)) found.add('sed -i');
-    if (name === 'patch') found.add('patch');
-    if (/^(npx|pnpm|yarn|bunx|prettier|eslint|biome|ruff)$/.test(name) && texts.some(t => t === '--write' || t === '--fix')) found.add(texts.includes('--fix') ? '--fix' : '--write');
-    // An inline script: its heredoc body is not part of the parsed command, so read the whole text for a write call
-    if (/^(python[\d.]*|node|ruby|perl)$/.test(name) && (cmd.raw.includes('<<') || texts.some(t => /^-(c|e|pe|ne)$/.test(t))) && SCRIPT_WRITES.test(command)) found.add(`a ${name} script`);
+    if (FORMATTERS.test(name)) {
+      const flag = texts.find(t => t === '--write' || t === '--fix' || (t === '-w' && [name, ...texts].includes('prettier')));
+      const script = texts.find(t => t !== 'run' && !t.startsWith('-'));
+      if (flag) found.add(`${script && name !== 'prettier' ? script : name} ${flag}`);
+      else if (/^(npm|pnpm|yarn|bun)$/.test(name) && FORMAT_SCRIPT.test(script || '')) found.add(`${name} run ${script}`);
+    }
+    if (/^(python[\d.]*|node|ruby|perl)$/.test(name) && SCRIPT_WRITES.test(inlineScript(cmd, command))) found.add(`a ${name} script`);
   }
   return [];
 }

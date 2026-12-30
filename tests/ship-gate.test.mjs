@@ -55,6 +55,9 @@ test('actionOf finds commit and push, and ignores quoted text and other commands
   assert.equal(actionOf("cd app && /bin/zsh -lc 'npm test && git push'"), 'push');
   assert.equal(actionOf('bash -c "git log"'), null);
   assert.equal(actionOf('echo "bash -c git commit"'), null);
+  assert.equal(actionOf(`echo 'run bash -c "git commit -m x"'`), null);
+  assert.equal(actionOf("bash -c 'git diff --check' && bash -c 'git commit -am x'"), 'commit');
+  assert.equal(actionOf("bash -c 'git commit -am x' && git push"), 'commit');
   assert.equal(actionOf('ls'), null);
 });
 
@@ -137,6 +140,19 @@ test('refuses a command that changes repo files and then commits, without runnin
     'npx prettier --write src && git commit -am x',
     'git commit -am one && echo y > src/app.js && git commit -am two',
     "bash -c \"echo y > src/app.js && git commit -am x\"",
+    'echo y > src/app.js && \\\n  git commit -am x',
+    "cat > src/app.js <<'EOF' && git commit -am x\ny\nEOF",
+    "apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: src/app.js\n@@\n-export const MAX = 60;\n+export const MAX = 40;\n*** End Patch\nPATCH\ngit commit -am x",
+    "bash -c 'echo y > src/app.js && git commit -am x' && git push",
+    "perl -pi -e 's/60/40/' *.md && git commit -am x",
+    "sed -i '' 's/60/40/' *.md && git commit -am x",
+    "sed -i.bak -e 's/60/40/' src/app.js && git commit -am x",
+    'npx prettier -w . && git commit -am x',
+    'npm run lint -- --fix && git commit -am x',
+    'npm run format && git commit -am x',
+    'git checkout HEAD~1 src/app.js && git commit -m x',
+    'git checkout src/app.js && git commit -am x',
+    "python3 -c \"import shutil; shutil.copy('README.md', 'src/app.js')\" && git commit -am x",
   ];
   const f = fixture({ commands: { test: 'node -e "require(\'fs\').writeFileSync(\'ran.txt\', \'1\')"' } });
   try {
@@ -149,6 +165,19 @@ test('refuses a command that changes repo files and then commits, without runnin
       assert.match(r.stderr, /changes files before it commits/, command);
       assert.match(r.stderr, /run `git commit` in a separate command/, command);
       assert.ok(!existsSync(path.join(f.repo, 'ran.txt')), `${command}: the tests ran`);
+    }
+  } finally { f.cleanup(); }
+});
+
+test('a commit inside bash -c is tested in the folder it changes to, and never passes as test-only', () => {
+  const f = fixture(testFirst);
+  try {
+    stage(f, { 'tests/r1.test.mjs': 'x\n' });
+    sh(f.repo, 'add', 'tests');
+    for (const [command, cwd] of [["bash -c 'git commit -am x'", f.repo], [`bash -c 'cd ${f.repo} && git commit -am x'`, os.tmpdir()]]) {
+      const r = runHook({ tool_name: 'Bash', tool_input: { command }, cwd }, f.config);
+      assert.equal(r.status, 2, `${command}: ${r.stderr}`);
+      assert.match(r.stderr, /Tests failed/);
     }
   } finally { f.cleanup(); }
 });
@@ -170,6 +199,12 @@ test('still allows a commit command that changes no repo file first', () => {
     'git restore --staged src/app.js && git commit -m x',
     'python3 -c "print(1)" && git commit -am x',
     'rm -f /tmp/ship-gate-msg.txt && git commit -am x',
+    "node -e 'console.log(process.version)' && git commit -am 'fix: handle writeFileSync errors'",
+    "python3 -c 'import shutil; assert shutil.which(\"git\")' && git commit -am x",
+    "sed -i '' 's/ *$//' /tmp/ship-gate-msg.txt && git commit -a -F /tmp/ship-gate-msg.txt",
+    'git rm -n src/app.js && git commit -am x',
+    'git checkout -q -b topic2 main && git commit -am x',
+    'npm run format:check && git commit -am x',
   ];
   const f = fixture({ commands: { test: pass } });
   try {
