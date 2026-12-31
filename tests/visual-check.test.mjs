@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const SCRIPT = 'skills/designer/scripts/visual-check.py';
 const CASES = 'tests/visual_check_cases.py';
+// Without uv the cases are skipped on a laptop, but fail in CI, where a skip would go unseen
 const hasUv = spawnSync('uv', ['--version']).status === 0;
 
 test('the cases run on the versions the script pins', () => {
@@ -13,7 +14,7 @@ test('the cases run on the versions the script pins', () => {
   assert.equal(pins(CASES), pins(SCRIPT));
 });
 
-test('visual-check finds planted faults and leaves clean input alone', { skip: hasUv ? false : 'uv is not installed' }, () => {
+test('visual-check finds planted faults and leaves clean input alone', { skip: hasUv || process.env.CI ? false : 'uv is not installed' }, () => {
   const run = spawnSync('uv', ['run', '--script', CASES], { encoding: 'utf8', timeout: 180_000 });
   assert.equal(run.status, 0, run.stderr || String(run.error));
 });

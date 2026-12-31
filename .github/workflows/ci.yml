@@ -20,6 +20,12 @@ jobs:
         with:
           node-version: 22
 
+      # Runs the OpenCV cases in tests/visual-check.test.mjs
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: false
+
       - name: Skill frontmatter (name, description)
         run: node scripts/check-skills.mjs
 
