@@ -59,13 +59,13 @@ test('CLI decodes a real PNG with ffmpeg, blocks purple and writes a snapped fil
   if (spawnSync('ffmpeg', ['-version']).status !== 0) return t.skip('ffmpeg not installed');
   const dir = await mkdtemp(path.join(os.tmpdir(), 'art-palette-'));
   const purple = path.join(dir, 'purple.png');
-  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x7C3AED:s=64x64', '-frames:v', '1', purple]);
+  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x7C3AED:s=64x64,format=rgb24', '-frames:v', '1', purple]);
   const bad = spawnSync('node', [SCRIPT, purple], { encoding: 'utf8' });
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
   assert.match(bad.stdout, /purple cast/);
 
   const blue = path.join(dir, 'blue.png'), snapped = path.join(dir, 'snapped.png');
-  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x50A0F0:s=64x64', '-frames:v', '1', blue]);
+  spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x50A0F0:s=64x64,format=rgb24', '-frames:v', '1', blue]);
   const ok = spawnSync('node', [SCRIPT, blue, '--palette', '#F8F8F8,#58A8F8', '--max-colour-share', '100', '--snap', snapped, '--json'], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   const again = spawnSync('node', [SCRIPT, snapped, '--palette', '#F8F8F8,#58A8F8', '--max-colour-share', '100', '--json'], { encoding: 'utf8' });
